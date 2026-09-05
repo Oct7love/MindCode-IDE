@@ -778,13 +778,13 @@ export interface IPCInvokeChannelMap {
   "debug:stepInto": { params: [string?]; result: IPCResult };
   "debug:stepOut": { params: [string?]; result: IPCResult };
   "debug:pause": { params: [string?]; result: IPCResult };
-  "debug:restart": { params: [string?]; result: IPCResult };
+  "debug:restart": { params: [string?]; result: DebugStartResult };
   "debug:setBreakpoints": {
     params: [string, Array<{ line: number; condition?: string }>];
     result: { success: boolean; breakpoints?: DebugBreakpoint[]; error?: string };
   };
   "debug:addBreakpoint": {
-    params: [string, number, BreakpointOptions?];
+    params: [string, number, { condition?: string }?];
     result: { success: boolean; breakpoint?: DebugBreakpoint; error?: string };
   };
   "debug:removeBreakpoint": { params: [string]; result: IPCResult };

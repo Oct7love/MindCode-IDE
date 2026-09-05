@@ -153,9 +153,11 @@ describe("IPC 类型安全", () => {
       }
     });
 
-    it("send 与 event 两表可以共享通道名（theme:change），invoke 与 send 不可", () => {
+    it("invoke 与 send 两表通道名不得重叠；send 与 event 可共享（theme:change）", () => {
       const invoke = new Set<string>(INVOKE_CHANNELS);
       for (const ch of SEND_CHANNELS) expect(invoke.has(ch)).toBe(false);
+      expect(SEND_CHANNELS).toContain("theme:change");
+      expect(EVENT_CHANNELS).toContain("theme:change");
     });
   });
 

@@ -43,7 +43,7 @@
 - `validateSender` 只出现在 32 处：fs 17/18、ai 4/7、terminal 3/7、debug 2/20、git 2/12、marketplace 全覆盖；**index / lsp / plugin / settings / dashboard / window 为 0**。
 - 信任门：debug 已用 `isWithinWorkspace`（M1）；terminal 2 处检查 `getWorkspacePath()`；lsp 无；git 只做 `sanitizeSecretEnv`。
 - `src/shared/types/ipc.ts`（663 行）已有 `IPCInvokeChannelMap` / `IPCEventChannelMap`，但**与实际注册已漂移**（缺 `ai-chat-stream`、`ai-stream-cancel`、`debug:detect`、`dashboard:stats`、`marketplace:search`、`plugins:*` 等），且**只被 `test/unit/ipc/type-safety.test.ts` 引用**；preload 123 处 `ipcRenderer.invoke/on` 全是裸字符串。
-- 返回值形状：96 个 invoke 通道中约 80 个返回 `IPCResult` 形状；约 11 个返回裸值（`get-app-version` string、`fs:openFolder` string|null、`settings:get` SettingValue、`lsp:status`、`lsp:detect`、三个对话框 `{canceled,...}`、`void` 等）。
+- 返回值形状：96 个 invoke 通道中约 80 个返回 `IPCResult` 形状；约 16 个返回裸值（`get-app-version` string、`fs:openFolder` string|null、`settings:get` SettingValue、`lsp:status`、`lsp:detect`、三个对话框 `{canceled,...}`、`void` 等）。
 - 两个 tsconfig 都 `exclude: src/test`，测试代码从不经过 tsc。
 
 ### 1.3 AI 子系统现状
