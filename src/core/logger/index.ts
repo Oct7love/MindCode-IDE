@@ -4,18 +4,8 @@
  */
 
 import { redact, redactString } from "./redact";
-
-export type LogLevel = "debug" | "info" | "warn" | "error";
-
-export interface LogEntry {
-  level: LogLevel;
-  message: string;
-  timestamp: number;
-  source?: string;
-  traceId?: string;
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  data?: any;
-}
+import type { LogLevel, LogEntry } from "../../shared/types/log";
+export type { LogLevel, LogEntry };
 
 /** 日志输出目标抽象 */
 export interface LogTransport {

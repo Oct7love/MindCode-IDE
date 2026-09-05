@@ -7,6 +7,7 @@ import { spawn as cpSpawn } from "child_process";
 import { EventEmitter } from "events";
 import { getSupportedLanguages, getAdapter } from "./adapter-registry";
 import { logger } from "../../core/logger";
+import type { DebugBreakpoint, DebugStackFrame, DebugVariable } from "../../shared/types/ipc";
 
 const log = logger.child("DAP");
 
@@ -51,25 +52,10 @@ export interface DAPCapabilities {
 }
 
 /** 断点信息 */
-export interface DAPBreakpoint {
-  id?: number;
-  verified: boolean;
-  line?: number;
-  column?: number;
-  message?: string;
-  source?: { name?: string; path?: string };
-}
+export type DAPBreakpoint = DebugBreakpoint;
 
 /** 栈帧 */
-export interface DAPStackFrame {
-  id: number;
-  name: string;
-  source?: { name?: string; path?: string; sourceReference?: number };
-  line: number;
-  column: number;
-  endLine?: number;
-  endColumn?: number;
-}
+export type DAPStackFrame = DebugStackFrame;
 
 /** 作用域 */
 export interface DAPScope {
@@ -79,12 +65,7 @@ export interface DAPScope {
 }
 
 /** 变量 */
-export interface DAPVariable {
-  name: string;
-  value: string;
-  type?: string;
-  variablesReference: number;
-}
+export type DAPVariable = DebugVariable;
 
 // ============ DAP 客户端 ============
 

@@ -1,4 +1,5 @@
 import { describe, it, expect } from "vitest";
+import { INVOKE_CHANNELS, SEND_CHANNELS, EVENT_CHANNELS } from "@shared/types/ipc";
 import type {
   IPCResult,
   SettingValue,
@@ -6,8 +7,6 @@ import type {
   FileStat,
   GitFileStatus,
   GitBranch,
-  BreakpointInfo,
-  DebugSessionInfo,
   MenuEvent,
   StreamTokenData,
   StreamCompleteData,
@@ -21,6 +20,7 @@ import type {
   TerminalExitEvent,
   LSPNotificationData,
   IPCInvokeChannelMap,
+  IPCSendChannelMap,
   IPCEventChannelMap,
 } from "@shared/types/ipc";
 
@@ -140,82 +140,22 @@ describe("IPC 类型安全", () => {
     });
   });
 
-  describe("调试器类型", () => {
-    it("BreakpointInfo 包含所有必需字段", () => {
-      const bp: BreakpointInfo = {
-        id: "bp-1",
-        file: "test.ts",
-        line: 10,
-        verified: true,
-        enabled: true,
-      };
-      expect(bp.enabled).toBe(true);
-      expect(bp.verified).toBe(true);
+  describe("Channel 常量表", () => {
+    it("三张常量表数量与设计文档一致（96 / 10 / 35）", () => {
+      expect(INVOKE_CHANNELS).toHaveLength(96);
+      expect(SEND_CHANNELS).toHaveLength(10);
+      expect(EVENT_CHANNELS).toHaveLength(35);
     });
 
-    it("BreakpointInfo 支持可选字段", () => {
-      const bp: BreakpointInfo = {
-        id: "bp-2",
-        file: "test.ts",
-        line: 20,
-        column: 5,
-        verified: false,
-        enabled: true,
-        condition: "x > 10",
-        hitCondition: "3",
-        logMessage: "hit breakpoint",
-      };
-      expect(bp.condition).toBe("x > 10");
+    it("常量表内无重复", () => {
+      for (const list of [INVOKE_CHANNELS, SEND_CHANNELS, EVENT_CHANNELS]) {
+        expect(new Set(list).size).toBe(list.length);
+      }
     });
 
-    it("DebugSessionInfo 结构正确", () => {
-      const session: DebugSessionInfo = {
-        id: "session-1",
-        name: "Debug Test",
-        type: "node",
-        config: {
-          name: "Debug Test",
-          type: "node",
-          request: "launch",
-          program: "index.js",
-        },
-        state: "running",
-        breakpoints: [
-          {
-            id: "bp-1",
-            file: "index.js",
-            line: 5,
-            verified: true,
-            enabled: true,
-          },
-        ],
-        stackFrames: [
-          {
-            id: 1,
-            name: "main",
-            file: "index.js",
-            line: 5,
-            column: 1,
-          },
-        ],
-        variables: [
-          {
-            name: "x",
-            value: "42",
-            type: "number",
-            variablesReference: 0,
-          },
-        ],
-      };
-      expect(session.state).toBe("running");
-      expect(session.breakpoints).toHaveLength(1);
-      expect(session.stackFrames).toHaveLength(1);
-      expect(session.variables).toHaveLength(1);
-    });
-
-    it("DebugSessionInfo.state 只接受合法值", () => {
-      const states: DebugSessionInfo["state"][] = ["inactive", "running", "paused", "stopped"];
-      expect(states).toHaveLength(4);
+    it("send 与 event 两表可以共享通道名（theme:change），invoke 与 send 不可", () => {
+      const invoke = new Set<string>(INVOKE_CHANNELS);
+      for (const ch of SEND_CHANNELS) expect(invoke.has(ch)).toBe(false);
     });
   });
 
@@ -383,9 +323,30 @@ describe("IPC 类型安全", () => {
       type _LSP = AssertChannel<"lsp:start">;
       type _Debug = AssertChannel<"debug:start">;
       type _Index = AssertChannel<"index:search">;
+      type _Dashboard = AssertChannel<"dashboard:stats">;
+      type _Plugins = AssertChannel<"plugins:list">;
+      type _Marketplace = AssertChannel<"marketplace:search">;
+      type _Log = AssertChannel<"log:getBuffer">;
+      type _DebugBp = AssertChannel<"debug:setBreakpoints">;
 
       // 消除未使用类型警告
-      const _: [_App, _AI, _FS, _Settings, _Terminal, _Git, _Dialog, _LSP, _Debug, _Index] = [
+      const _: [
+        _App,
+        _AI,
+        _FS,
+        _Settings,
+        _Terminal,
+        _Git,
+        _Dialog,
+        _LSP,
+        _Debug,
+        _Index,
+        _Dashboard,
+        _Plugins,
+        _Marketplace,
+        _Log,
+        _DebugBp,
+      ] = [
         "get-app-version",
         "ai-chat",
         "fs:readDir",
@@ -396,8 +357,23 @@ describe("IPC 类型安全", () => {
         "lsp:start",
         "debug:start",
         "index:search",
+        "dashboard:stats",
+        "plugins:list",
+        "marketplace:search",
+        "log:getBuffer",
+        "debug:setBreakpoints",
       ];
-      expect(_).toHaveLength(10);
+      expect(_).toHaveLength(15);
+    });
+
+    it("IPCSendChannelMap 包含全部单向通道", () => {
+      type AssertSend<K extends keyof IPCSendChannelMap> = K;
+      const _: [
+        AssertSend<"ai-chat-stream">,
+        AssertSend<"log:write">,
+        AssertSend<"window:showMenu">,
+      ] = ["ai-chat-stream", "log:write", "window:showMenu"];
+      expect(_).toHaveLength(3);
     });
 
     it("IPCEventChannelMap 包含所有事件通道", () => {
@@ -409,6 +385,8 @@ describe("IPC 类型安全", () => {
       type _TermExit = AssertEvent<"terminal:exit">;
       type _LSPNotify = AssertEvent<"lsp:notification">;
       type _IndexProg = AssertEvent<"index:progress">;
+      type _DebugEvent = AssertEvent<"debug:event">;
+      type _MenuOpen = AssertEvent<"menu:openFile">;
 
       const _: [
         _StreamToken,
@@ -418,6 +396,8 @@ describe("IPC 类型安全", () => {
         _TermExit,
         _LSPNotify,
         _IndexProg,
+        _DebugEvent,
+        _MenuOpen,
       ] = [
         "ai-stream-token",
         "ai-stream-complete",
@@ -426,8 +406,10 @@ describe("IPC 类型安全", () => {
         "terminal:exit",
         "lsp:notification",
         "index:progress",
+        "debug:event",
+        "menu:openFile",
       ];
-      expect(_).toHaveLength(7);
+      expect(_).toHaveLength(9);
     });
   });
 });

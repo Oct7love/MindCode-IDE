@@ -38,12 +38,12 @@
 
 ### 1.2 IPC 现状
 
-- 渲染→主进程：**66 个 `ipcMain.handle` + 8 个 `ipcMain.on`**（`ai-chat-stream`、`ai-chat-stream-with-tools`、`ai-stream-cancel`、`theme:change`、`window:close/maximize/minimize/showMenu`），分布在 `src/main/ipc/` 13 个文件与 `src/main/index.ts`（5 个）。
-- 主→渲染推送：**34 个通道**（ai 流 8、菜单 18、索引 3、终端 2、fs/lsp/theme 各 1）。
+- 渲染→主进程：**96 个 `ipcMain.handle` + 10 个 `ipcMain.on`**（`ai-chat-stream`、`ai-chat-stream-with-tools`、`ai-stream-cancel`、`ai:completion-stream`、`log:write`、`theme:change`、`window:close/maximize/minimize/showMenu`），分布在 `src/main/ipc/` 11 个 handler 文件、`src/main/log-setup.ts`（4 个）与 `src/main/index.ts`（5 个）。
+- 主→渲染推送：**35 个通道**（ai 流 8、菜单 18、索引 3、终端 2、fs/lsp/theme/debug:event 各 1）。
 - `validateSender` 只出现在 32 处：fs 17/18、ai 4/7、terminal 3/7、debug 2/20、git 2/12、marketplace 全覆盖；**index / lsp / plugin / settings / dashboard / window 为 0**。
 - 信任门：debug 已用 `isWithinWorkspace`（M1）；terminal 2 处检查 `getWorkspacePath()`；lsp 无；git 只做 `sanitizeSecretEnv`。
 - `src/shared/types/ipc.ts`（663 行）已有 `IPCInvokeChannelMap` / `IPCEventChannelMap`，但**与实际注册已漂移**（缺 `ai-chat-stream`、`ai-stream-cancel`、`debug:detect`、`dashboard:stats`、`marketplace:search`、`plugins:*` 等），且**只被 `test/unit/ipc/type-safety.test.ts` 引用**；preload 123 处 `ipcRenderer.invoke/on` 全是裸字符串。
-- 返回值形状：66 个 invoke 通道中约 55 个返回 `IPCResult` 形状；约 11 个返回裸值（`get-app-version` string、`fs:openFolder` string|null、`settings:get` SettingValue、`lsp:status`、`lsp:detect`、三个对话框 `{canceled,...}`、`void` 等）。
+- 返回值形状：96 个 invoke 通道中约 80 个返回 `IPCResult` 形状；约 11 个返回裸值（`get-app-version` string、`fs:openFolder` string|null、`settings:get` SettingValue、`lsp:status`、`lsp:detect`、三个对话框 `{canceled,...}`、`void` 等）。
 - 两个 tsconfig 都 `exclude: src/test`，测试代码从不经过 tsc。
 
 ### 1.3 AI 子系统现状
@@ -109,9 +109,9 @@
 ### 3.2 契约单一源
 
 - `src/shared/types/ipc.ts` 重整为三张 map：
-  - `IPCInvokeChannelMap`：66 个 `ipcMain.handle` 通道，`{ params: [...]; result: T }`；
-  - `IPCSendChannelMap`：8 个 `ipcMain.on` 通道，`{ params: [...] }`；
-  - `IPCEventChannelMap`：34 个主→渲染推送通道，`payload`。
+  - `IPCInvokeChannelMap`：96 个 `ipcMain.handle` 通道，`{ params: [...]; result: T }`；
+  - `IPCSendChannelMap`：10 个 `ipcMain.on` 通道，`{ params: [...] }`；
+  - `IPCEventChannelMap`：35 个主→渲染推送通道，`payload`。
 - key 集合 **以实际注册为准**：删除未注册的幽灵条目，补齐缺失条目（含 `index.ts` 直接注册的 5 个 window/app 通道与 18 个 `menu:*` 推送）。
 - 参数/返回类型从现有 handler 签名与 preload 用法反推，不臆造字段。
 
@@ -119,7 +119,7 @@
 
 - shared 只放类型辅助：`InvokeParams<K>`、`InvokeResult<K>`、`SendParams<K>`、`EventPayload<K>`。
 - main：新增 `src/main/ipc/_typed.ts`，导出 `typedHandle(channel, fn)` 与 `typedOn(channel, fn)`，是对 `ipcMain.handle/on` 的**零行为**薄包装，同时把通道名登记进一个可枚举的注册表（供 3.4 测试）。**这是临时脚手架，M3 用 `_middleware.ts` 取代并删除。**
-- preload：本地 `typedInvoke / typedSend / typedOn`，123 处裸字符串调用全部改走；main 侧 34 个推送通道的全部 `webContents.send` 调用点改走 `sendToRenderer(win, channel, payload)`（名字与 preload 的 `typedSend` 区分：前者主→渲染，后者渲染→主）。
+- preload：本地 `typedInvoke / typedSend / typedOn`，123 处裸字符串调用全部改走；main 侧 35 个推送通道的全部 `webContents.send` 调用点改走 `sendToRenderer(win, channel, payload)`（名字与 preload 的 `typedSend` 区分：前者主→渲染，后者渲染→主）。
 - 两端任何拼错的通道名、不匹配的参数形状都在 `tsc` 阶段失败。
 
 ### 3.4 契约一致性测试
@@ -161,7 +161,7 @@
 
 ### 4.1 目标 / 非目标
 
-目标：全部 74 个渲染→主进程通道经统一中间件（来源 + 入参 + 信任门）；`index.ts` 菜单拆出；死模块清零并与 README 一致；P1-6 回归确认。
+目标：全部 106 个渲染→主进程通道经统一中间件（来源 + 入参 + 信任门）；`index.ts` 菜单拆出；死模块清零并与 README 一致；P1-6 回归确认。
 非目标：不搬大目录；不做 store 拆分；不补插件沙箱（M7）；不改 AI 调用链（M4）；路径围栏本身（`security/guards.ts`）不重写。
 
 ### 4.2 中间件 `src/main/ipc/_middleware.ts`
@@ -175,6 +175,8 @@ spec = {
   trust?: "none" | "workspace";  // 默认 "none"；"workspace" 要求 ctx.getWorkspacePath() 非空
 }
 ```
+
+M2 实测 `ipcMain.on` 通道为 10 个（含 `log:write`、`ai:completion-stream`），本文早先按 grep 单行统计的 66+8 口径作废。
 
 - 执行顺序：sender → guard → trust → impl。任一失败**不调用 impl**。
 - 拒绝语义：返回 `IPCResult` 形状的通道返回 `{ success:false, errorCode }`，沿用现有 `ERR_UNAUTHORIZED / ERR_INVALID_PARAM / ERR_NO_WORKSPACE`；返回裸值的约 11 个通道**直接 reject**（抛 `IPCError(code)`），让调用方 bug 或恶意来源暴露而不是被吞掉。不新增第四种错误形态。
@@ -218,7 +220,7 @@ P2-7 顺带修前三项：`lsp:start` 加 sender + 信任门，`cwd` 用现有 `
 ### 4.7 测试
 
 - `test/unit/ipc/middleware.test.ts`：sender 拒绝、guard 拒绝（缺参 / 多参 / 类型错）、信任门拒绝、放行并透传返回值、裸值通道 reject 语义、拒绝不调用 impl、日志不含入参。
-- `test/unit/ipc/all-channels-sender.test.ts`：复用 fake `ipcMain` 模式加载全部注册函数，用非主窗口 sender 遍历契约 map 全部 74 个通道，断言全部拒绝且底层副作用（spawn / fs 写）零次。
+- `test/unit/ipc/all-channels-sender.test.ts`：复用 fake `ipcMain` 模式加载全部注册函数，用非主窗口 sender 遍历契约 map 全部 106 个通道，断言全部拒绝且底层副作用（spawn / fs 写）零次。
 - 每个 handler 文件挑 1–2 个代表通道测 guard 边界。
 - 删除类：每步 build + test；最终四道门禁。
 
@@ -228,7 +230,7 @@ P2-7 顺带修前三项：`lsp:start` 加 sender + 信任门，`cwd` 用现有 `
 
 ### 4.9 验收与回滚
 
-- 验收：全部 74 个通道走中间件（`grep -c 'ipcMain\.(handle|on)\(' src/main` 在 `_middleware.ts` 之外为 0）；遍历测试通过；删除后 build/test 绿；README 与代码一致；四道门禁绿。
+- 验收：全部 106 个通道走中间件（`grep -c 'ipcMain\.(handle|on)\(' src/main` 在 `_middleware.ts` 之外为 0）；遍历测试通过；删除后 build/test 绿；README 与代码一致；四道门禁绿。
 - 回滚：中间件按 handler 文件逐个 commit；删除按模块逐个 commit；菜单拆分单独 commit。任一 `git revert` 可独立恢复。
 
 ---

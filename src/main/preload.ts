@@ -27,13 +27,12 @@ import type {
   SearchInFilesParams,
   AIChatResult,
   AIStatsResult,
-  BreakpointInfo,
+  DebugBreakpoint,
   CompletionResult,
   CompletionSettings,
   DebugSessionInfo,
   DebugVariable,
   EncodingInfo,
-  EvaluateResult,
   FileChunkData,
   FileEntry,
   FileListEntry,
@@ -596,9 +595,13 @@ declare global {
         ) => Promise<IPCResult & { id?: string }>;
         removeBreakpoint: (breakpointId: string) => Promise<IPCResult>;
         toggleBreakpoint: (file: string, line: number) => Promise<IPCResult>;
-        getBreakpoints: (file?: string) => Promise<IPCResult<BreakpointInfo[]>>;
+        getBreakpoints: (file?: string) => Promise<IPCResult<DebugBreakpoint[]>>;
         getVariables: (frameId?: number) => Promise<IPCResult<DebugVariable[]>>;
-        evaluate: (expression: string, frameId?: number) => Promise<IPCResult<EvaluateResult>>;
+        // 沿用旧声明内联（与 debug-handlers 真实返回不一致），preload 契约化时改为 InvokeResult<"debug:evaluate">
+        evaluate: (
+          expression: string,
+          frameId?: number,
+        ) => Promise<IPCResult<{ result: string; type?: string; variablesReference: number }>>;
         getSession: (sessionId?: string) => Promise<IPCResult<DebugSessionInfo>>;
         listSessions: () => Promise<IPCResult<DebugSessionInfo[]>>;
       };

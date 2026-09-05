@@ -7,16 +7,10 @@ import { DAPClient } from "./dap-client";
 import { getAdapter, detectAdapter, type LaunchParams } from "./adapter-registry";
 import type { BrowserWindow } from "electron";
 import { logger } from "../../core/logger";
+import type { DebugSessionInfo } from "../../shared/types/ipc";
+export type { DebugSessionInfo };
 
 const log = logger.child("Debug");
-
-export interface DebugSessionInfo {
-  id: string;
-  language: string;
-  state: "initializing" | "running" | "paused" | "stopped";
-  config: Record<string, unknown>;
-  threadId: number;
-}
 
 export class DebugSessionManager {
   private sessions = new Map<string, { client: DAPClient; info: DebugSessionInfo }>();

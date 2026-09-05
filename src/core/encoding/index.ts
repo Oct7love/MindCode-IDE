@@ -2,6 +2,8 @@
 
 import iconvLite from "iconv-lite";
 import fs from "fs";
+import type { EncodingId } from "../../shared/types/encoding";
+export type { EncodingId };
 
 const iconv = iconvLite as {
   decode: (buf: Buffer, enc: string) => string;
@@ -33,9 +35,7 @@ export const SUPPORTED_ENCODINGS = [
   { id: "windows1256", label: "Windows 1256 (Arabic)", aliases: ["cp1256"] },
   { id: "koi8r", label: "KOI8-R", aliases: ["koi8-r"] },
   { id: "koi8u", label: "KOI8-U", aliases: ["koi8-u"] },
-] as const;
-
-export type EncodingId = (typeof SUPPORTED_ENCODINGS)[number]["id"];
+] as const satisfies readonly { id: EncodingId; label: string; aliases: string[] }[];
 
 // 将内部 ID 转换为 iconv-lite 兼容的编码名
 function toIconvEncoding(id: string): string {

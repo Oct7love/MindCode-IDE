@@ -2,6 +2,8 @@
  * Open VSX 主进程代理的纯函数：URL 白名单、查询校验、响应裁剪。
  * 渲染进程不得直连 open-vsx.org。
  */
+import type { SanitizedExtension, SearchParams } from "../../shared/types/ipc";
+export type { SanitizedExtension, SearchParams };
 
 export const OPEN_VSX_ORIGIN = "https://open-vsx.org";
 export const OPEN_VSX_API_PREFIX = "/api/";
@@ -19,27 +21,6 @@ export const MARKETPLACE_ERROR = {
   BAD_JSON: "ERR_BAD_JSON",
   UNAUTHORIZED: "ERR_UNAUTHORIZED",
 } as const;
-
-export interface SanitizedExtension {
-  id: string;
-  name: string;
-  namespace: string;
-  displayName: string;
-  description: string;
-  version: string;
-  author: string;
-  category: "theme" | "language" | "snippet" | "tool" | "ai" | "other";
-  tags: string[];
-  downloads: number;
-  rating: number;
-  repository?: string;
-}
-
-export interface SearchParams {
-  query: string;
-  category?: string;
-  size?: number;
-}
 
 export function isSafeIdPart(value: string): boolean {
   return /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/.test(value);
