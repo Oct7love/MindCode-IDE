@@ -2,13 +2,13 @@
  * UserMessage - 用户消息组件
  * 右对齐的简洁卡片风格
  */
-import React, { memo, useState } from 'react';
-import { MessageActions } from './MessageActions';
-import './UserMessage.css';
+import React, { memo, useState } from "react";
+import { MessageActions } from "./MessageActions";
+import "./UserMessage.css";
 
 interface Message {
   id: string;
-  role: 'user' | 'assistant' | 'system';
+  role: "user" | "assistant" | "system";
   content: string;
 }
 
@@ -18,11 +18,7 @@ interface UserMessageProps {
   onEdit?: (messageId: string) => void;
 }
 
-export const UserMessage: React.FC<UserMessageProps> = memo(({
-  message,
-  onCopy,
-  onEdit
-}) => {
+export const UserMessage: React.FC<UserMessageProps> = memo(({ message, onCopy, onEdit }) => {
   const [isHovered, setIsHovered] = useState(false);
 
   return (
@@ -44,9 +40,7 @@ export const UserMessage: React.FC<UserMessageProps> = memo(({
 
         {/* 消息卡片 */}
         <div className="message-card">
-          <div className="message-content">
-            {message.content}
-          </div>
+          <div className="message-content">{message.content}</div>
         </div>
       </div>
 
@@ -58,4 +52,4 @@ export const UserMessage: React.FC<UserMessageProps> = memo(({
   );
 });
 
-UserMessage.displayName = 'UserMessage';
+UserMessage.displayName = "UserMessage";

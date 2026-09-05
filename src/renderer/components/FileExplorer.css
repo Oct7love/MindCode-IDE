@@ -149,7 +149,7 @@
 }
 
 .tree-item.selected::before {
-  content: '';
+  content: "";
   position: absolute;
   left: 0;
   top: 0;
@@ -216,7 +216,7 @@
 
 /* 文件夹图标颜色 */
 .folder-icon {
-  color: #C09553;
+  color: #c09553;
 }
 
 .folder-icon-open {
@@ -224,22 +224,54 @@
 }
 
 /* 文件图标颜色（按类型） */
-.file-icon-ts { color: #3178c6; }
-.file-icon-tsx { color: #3178c6; }
-.file-icon-js { color: #f1e05a; }
-.file-icon-jsx { color: #f1e05a; }
-.file-icon-json { color: #cbcb41; }
-.file-icon-css { color: #563d7c; }
-.file-icon-scss { color: #c6538c; }
-.file-icon-html { color: #e34c26; }
-.file-icon-md { color: #083fa1; }
-.file-icon-py { color: #3572a5; }
-.file-icon-go { color: #00add8; }
-.file-icon-rs { color: #dea584; }
-.file-icon-c { color: #555555; }
-.file-icon-cpp { color: #f34b7d; }
-.file-icon-java { color: #b07219; }
-.file-icon-default { color: #8b8b8b; }
+.file-icon-ts {
+  color: #3178c6;
+}
+.file-icon-tsx {
+  color: #3178c6;
+}
+.file-icon-js {
+  color: #f1e05a;
+}
+.file-icon-jsx {
+  color: #f1e05a;
+}
+.file-icon-json {
+  color: #cbcb41;
+}
+.file-icon-css {
+  color: #563d7c;
+}
+.file-icon-scss {
+  color: #c6538c;
+}
+.file-icon-html {
+  color: #e34c26;
+}
+.file-icon-md {
+  color: #083fa1;
+}
+.file-icon-py {
+  color: #3572a5;
+}
+.file-icon-go {
+  color: #00add8;
+}
+.file-icon-rs {
+  color: #dea584;
+}
+.file-icon-c {
+  color: #555555;
+}
+.file-icon-cpp {
+  color: #f34b7d;
+}
+.file-icon-java {
+  color: #b07219;
+}
+.file-icon-default {
+  color: #8b8b8b;
+}
 
 /* 拖放指示器 */
 .tree-item.drag-over {

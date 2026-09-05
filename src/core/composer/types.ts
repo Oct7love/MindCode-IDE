@@ -29,28 +29,28 @@ export interface ImpactAnalysis {
   /** 受影响的文件列表 */
   affectedFiles: Array<{
     filePath: string;
-    changeType: 'modify' | 'create' | 'delete';
+    changeType: "modify" | "create" | "delete";
     reason: string;
-    riskLevel: 'low' | 'medium' | 'high';
+    riskLevel: "low" | "medium" | "high";
   }>;
   /** 依赖关系 */
   dependencies: Array<{
     from: string;
     to: string;
-    type: 'import' | 'call' | 'inherit';
+    type: "import" | "call" | "inherit";
   }>;
   /** 风险评估 */
   riskSummary: {
     totalFiles: number;
     highRiskFiles: number;
-    estimatedComplexity: 'simple' | 'moderate' | 'complex';
+    estimatedComplexity: "simple" | "moderate" | "complex";
   };
 }
 
 // ============ 执行计划 ============
 
 /** 执行步骤状态 */
-export type StepStatus = 'pending' | 'running' | 'completed' | 'failed' | 'skipped' | 'rolled_back';
+export type StepStatus = "pending" | "running" | "completed" | "failed" | "skipped" | "rolled_back";
 
 /** 执行步骤 */
 export interface ExecutionStep {
@@ -83,7 +83,7 @@ export interface ExecutionStep {
 /** 步骤操作 */
 export interface StepAction {
   /** 操作类型 */
-  type: 'create' | 'modify' | 'delete' | 'rename' | 'move';
+  type: "create" | "modify" | "delete" | "rename" | "move";
   /** 目标文件 */
   filePath: string;
   /** 新内容（create/modify） */
@@ -122,7 +122,7 @@ export interface ExecutionPlan {
   /** 执行步骤 */
   steps: ExecutionStep[];
   /** 计划状态 */
-  status: 'draft' | 'ready' | 'running' | 'paused' | 'completed' | 'failed' | 'rolled_back';
+  status: "draft" | "ready" | "running" | "paused" | "completed" | "failed" | "rolled_back";
   /** 当前步骤索引 */
   currentStepIndex: number;
   /** 创建时间 */
@@ -138,7 +138,14 @@ export interface ExecutionPlan {
 // ============ Composer 状态 ============
 
 /** Composer 模式 */
-export type ComposerMode = 'input' | 'analyzing' | 'planning' | 'reviewing' | 'executing' | 'complete' | 'error';
+export type ComposerMode =
+  | "input"
+  | "analyzing"
+  | "planning"
+  | "reviewing"
+  | "executing"
+  | "complete"
+  | "error";
 
 /** Composer 状态 */
 export interface ComposerState {

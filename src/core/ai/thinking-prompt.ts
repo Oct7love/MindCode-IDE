@@ -5,21 +5,21 @@
 
 export interface ThinkingUIOutput {
   ui: {
-    title: string;           // 状态条标题，如 "Thinking • 7.2s"
-    mode: 'thinking' | 'answering' | 'done';
+    title: string; // 状态条标题，如 "Thinking • 7.2s"
+    mode: "thinking" | "answering" | "done";
     model: string;
     language: string;
     time_ms: number;
   };
-  thought_summary: string[];  // 3~8 条简短思考摘要
-  trace: TraceEvent[];        // Timeline 事件
-  final_answer: string;       // 最终回复（Markdown）
+  thought_summary: string[]; // 3~8 条简短思考摘要
+  trace: TraceEvent[]; // Timeline 事件
+  final_answer: string; // 最终回复（Markdown）
 }
 
 export interface TraceEvent {
-  stage: 'read' | 'analyze' | 'search' | 'plan' | 'edit' | 'test' | 'answer';
+  stage: "read" | "analyze" | "search" | "plan" | "edit" | "test" | "answer";
   label: string;
-  status: 'running' | 'ok' | 'warn' | 'fail';
+  status: "running" | "ok" | "warn" | "fail";
 }
 
 export const THINKING_UI_SYSTEM_PROMPT = `你是一个 IDE 内置的 AI 编程助手。你的输出会被前端程序解析并渲染成 UI。
@@ -103,16 +103,15 @@ export function buildThinkingUserPrompt(params: {
   relatedSnippets?: string;
   toolResults?: string;
 }): string {
-  return THINKING_UI_USER_TEMPLATE
-    .replace('{model}', params.model || 'claude')
-    .replace('{language}', params.language || 'unknown')
-    .replace('{user_request}', params.userRequest)
-    .replace('{style_hints}', params.styleHints || '无')
-    .replace('{diagnostics}', params.diagnostics || '无')
-    .replace('{prefix}', params.prefix || '')
-    .replace('{suffix}', params.suffix || '')
-    .replace('{related_snippets}', params.relatedSnippets || '无')
-    .replace('{tool_results}', params.toolResults || '无');
+  return THINKING_UI_USER_TEMPLATE.replace("{model}", params.model || "claude")
+    .replace("{language}", params.language || "unknown")
+    .replace("{user_request}", params.userRequest)
+    .replace("{style_hints}", params.styleHints || "无")
+    .replace("{diagnostics}", params.diagnostics || "无")
+    .replace("{prefix}", params.prefix || "")
+    .replace("{suffix}", params.suffix || "")
+    .replace("{related_snippets}", params.relatedSnippets || "无")
+    .replace("{tool_results}", params.toolResults || "无");
 }
 
 /**
@@ -137,18 +136,18 @@ export function parseThinkingOutput(text: string): ThinkingUIOutput | null {
       } catch {}
     }
   }
-  
+
   // 解析失败，返回降级格式
   return {
     ui: {
-      title: 'Done',
-      mode: 'done',
-      model: 'unknown',
-      language: 'unknown',
+      title: "Done",
+      mode: "done",
+      model: "unknown",
+      language: "unknown",
       time_ms: 0,
     },
     thought_summary: [],
-    trace: [{ stage: 'answer', label: '生成回复', status: 'ok' }],
+    trace: [{ stage: "answer", label: "生成回复", status: "ok" }],
     final_answer: text, // 把原始文本作为答案
   };
 }
@@ -156,12 +155,12 @@ export function parseThinkingOutput(text: string): ThinkingUIOutput | null {
 function isValidThinkingOutput(obj: any): obj is ThinkingUIOutput {
   return (
     obj &&
-    typeof obj === 'object' &&
+    typeof obj === "object" &&
     obj.ui &&
-    typeof obj.ui.title === 'string' &&
+    typeof obj.ui.title === "string" &&
     Array.isArray(obj.thought_summary) &&
     Array.isArray(obj.trace) &&
-    typeof obj.final_answer === 'string'
+    typeof obj.final_answer === "string"
   );
 }
 
@@ -169,20 +168,20 @@ function isValidThinkingOutput(obj: any): obj is ThinkingUIOutput {
  * 流式解析器 - 逐步构建 ThinkingUIOutput
  */
 export class ThinkingStreamParser {
-  private buffer = '';
+  private buffer = "";
   private partialOutput: Partial<ThinkingUIOutput> = {
-    ui: { title: 'Thinking…', mode: 'thinking', model: '', language: '', time_ms: 0 },
+    ui: { title: "Thinking…", mode: "thinking", model: "", language: "", time_ms: 0 },
     thought_summary: [],
     trace: [],
-    final_answer: '',
+    final_answer: "",
   };
-  
+
   /**
    * 追加流式文本，返回当前解析状态
    */
   append(chunk: string): Partial<ThinkingUIOutput> {
     this.buffer += chunk;
-    
+
     // 尝试解析已有内容
     try {
       // 检测 thought_summary 数组
@@ -193,7 +192,7 @@ export class ThinkingStreamParser {
           this.partialOutput.thought_summary = thoughts;
         } catch {}
       }
-      
+
       // 检测 trace 数组
       const traceMatch = this.buffer.match(/"trace"\s*:\s*\[([\s\S]*?)\]/);
       if (traceMatch) {
@@ -202,50 +201,50 @@ export class ThinkingStreamParser {
           this.partialOutput.trace = trace;
         } catch {}
       }
-      
+
       // 检测 final_answer（可能不完整）
       const answerMatch = this.buffer.match(/"final_answer"\s*:\s*"([\s\S]*?)(?:"|$)/);
       if (answerMatch) {
         // 处理转义字符
         this.partialOutput.final_answer = answerMatch[1]
-          .replace(/\\n/g, '\n')
-          .replace(/\\t/g, '\t')
+          .replace(/\\n/g, "\n")
+          .replace(/\\t/g, "\t")
           .replace(/\\"/g, '"')
-          .replace(/\\\\/g, '\\');
+          .replace(/\\\\/g, "\\");
       }
-      
+
       // 检测 ui 对象
       const uiMatch = this.buffer.match(/"ui"\s*:\s*\{[\s\S]*?"mode"\s*:\s*"(\w+)"/);
       if (uiMatch && this.partialOutput.ui) {
         this.partialOutput.ui.mode = uiMatch[1] as any;
-        if (uiMatch[1] === 'done') {
-          this.partialOutput.ui.title = 'Done';
-        } else if (uiMatch[1] === 'answering') {
-          this.partialOutput.ui.title = 'Answering…';
+        if (uiMatch[1] === "done") {
+          this.partialOutput.ui.title = "Done";
+        } else if (uiMatch[1] === "answering") {
+          this.partialOutput.ui.title = "Answering…";
         }
       }
     } catch {}
-    
+
     return this.partialOutput;
   }
-  
+
   /**
    * 完成解析
    */
   finish(): ThinkingUIOutput {
     return parseThinkingOutput(this.buffer) || (this.partialOutput as ThinkingUIOutput);
   }
-  
+
   /**
    * 重置
    */
   reset(): void {
-    this.buffer = '';
+    this.buffer = "";
     this.partialOutput = {
-      ui: { title: 'Thinking…', mode: 'thinking', model: '', language: '', time_ms: 0 },
+      ui: { title: "Thinking…", mode: "thinking", model: "", language: "", time_ms: 0 },
       thought_summary: [],
       trace: [],
-      final_answer: '',
+      final_answer: "",
     };
   }
 }

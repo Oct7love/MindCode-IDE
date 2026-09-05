@@ -11,7 +11,15 @@ export interface AutoSaveTarget {
 export interface AutoSaveDeps {
   delayMs: number;
   isEnabled: () => boolean;
-  getFile: (fileId: string) => { path: string; content: string; generation: number; isUntitled?: boolean; isPreview?: boolean } | undefined;
+  getFile: (fileId: string) =>
+    | {
+        path: string;
+        content: string;
+        generation: number;
+        isUntitled?: boolean;
+        isPreview?: boolean;
+      }
+    | undefined;
   save: (fileId: string, path: string, content: string) => Promise<boolean>;
   schedule?: (fn: () => void, ms: number) => ReturnType<typeof setTimeout>;
   cancel?: (id: ReturnType<typeof setTimeout>) => void;

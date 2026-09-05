@@ -19,8 +19,12 @@
 }
 
 @keyframes fadeIn {
-  from { opacity: 0; }
-  to { opacity: 1; }
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
 }
 
 /* 面板 */
@@ -39,11 +43,11 @@
 }
 
 @keyframes slideUp {
-  from { 
+  from {
     opacity: 0;
     transform: translateY(20px);
   }
-  to { 
+  to {
     opacity: 1;
     transform: translateY(0);
   }
@@ -191,7 +195,9 @@
 }
 
 @keyframes spin {
-  to { transform: rotate(360deg); }
+  to {
+    transform: rotate(360deg);
+  }
 }
 
 .composer-loading p {
@@ -267,7 +273,7 @@
   flex: 1;
   font-size: 13px;
   color: #cccccc;
-  font-family: 'Consolas', 'Monaco', monospace;
+  font-family: "Consolas", "Monaco", monospace;
 }
 
 .risk-badge {
@@ -383,7 +389,7 @@
   background: #2d2d2d;
   border-radius: 4px;
   color: #8a8a8a;
-  font-family: 'Consolas', 'Monaco', monospace;
+  font-family: "Consolas", "Monaco", monospace;
 }
 
 .step-file-more {
@@ -410,8 +416,13 @@
 }
 
 @keyframes pulse {
-  0%, 100% { opacity: 1; }
-  50% { opacity: 0.5; }
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.5;
+  }
 }
 
 /* 执行中 */
@@ -439,7 +450,7 @@
   background: #1a1a1a;
   border-radius: 8px;
   padding: 12px;
-  font-family: 'Consolas', 'Monaco', monospace;
+  font-family: "Consolas", "Monaco", monospace;
   font-size: 13px;
   max-height: 300px;
   overflow-y: auto;
@@ -478,7 +489,7 @@
 
 .error-message {
   color: #f44336 !important;
-  font-family: 'Consolas', 'Monaco', monospace;
+  font-family: "Consolas", "Monaco", monospace;
   font-size: 13px;
   padding: 12px;
   background: rgba(244, 67, 54, 0.1);

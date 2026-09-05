@@ -1,6 +1,6 @@
 /**
  * 意图分类器 - Intent Classifier
- * 
+ *
  * 识别用户在编辑器中的意图：
  * - generate: 生成新代码
  * - complete: 补全当前代码
@@ -15,21 +15,21 @@
 // 类型定义
 // ============================================
 
-export type IntentType = 
-  | 'generate'    // 生成新代码/函数
-  | 'complete'    // 补全当前语句
-  | 'fix'         // 修复错误/bug
-  | 'refactor'    // 重构/优化
-  | 'explain'     // 解释代码
-  | 'test'        // 生成测试
-  | 'document'    // 生成文档
-  | 'unknown';    // 未知意图
+export type IntentType =
+  | "generate" // 生成新代码/函数
+  | "complete" // 补全当前语句
+  | "fix" // 修复错误/bug
+  | "refactor" // 重构/优化
+  | "explain" // 解释代码
+  | "test" // 生成测试
+  | "document" // 生成文档
+  | "unknown"; // 未知意图
 
 export interface IntentResult {
   type: IntentType;
-  confidence: number;      // 0-1 置信度
-  description: string;     // 中文描述
-  keywords: string[];      // 匹配到的关键词
+  confidence: number; // 0-1 置信度
+  description: string; // 中文描述
+  keywords: string[]; // 匹配到的关键词
   suggestedAction?: string; // 建议的操作
 }
 
@@ -46,7 +46,7 @@ interface IntentPattern {
 const INTENT_PATTERNS: IntentPattern[] = [
   // 生成意图 - 最常见
   {
-    type: 'generate',
+    type: "generate",
     keywords: [
       /实现|写一个|创建|生成|添加|新增|编写/,
       /implement|create|write|add|make|build|generate/i,
@@ -55,10 +55,10 @@ const INTENT_PATTERNS: IntentPattern[] = [
     ],
     priority: 10,
   },
-  
+
   // 修复意图
   {
-    type: 'fix',
+    type: "fix",
     keywords: [
       /修复|修正|解决|fix|bug|error|issue|problem/i,
       /错误|问题|异常|崩溃|失败/,
@@ -67,10 +67,10 @@ const INTENT_PATTERNS: IntentPattern[] = [
     ],
     priority: 20,
   },
-  
+
   // 重构意图
   {
-    type: 'refactor',
+    type: "refactor",
     keywords: [
       /重构|优化|改进|简化|提取|抽取/,
       /refactor|optimize|improve|simplify|extract|clean/i,
@@ -79,10 +79,10 @@ const INTENT_PATTERNS: IntentPattern[] = [
     ],
     priority: 15,
   },
-  
+
   // 测试意图
   {
-    type: 'test',
+    type: "test",
     keywords: [
       /测试|单元测试|集成测试|test|unit test|spec/i,
       /assert|expect|should|describe|it\(/i,
@@ -90,10 +90,10 @@ const INTENT_PATTERNS: IntentPattern[] = [
     ],
     priority: 18,
   },
-  
+
   // 文档意图
   {
-    type: 'document',
+    type: "document",
     keywords: [
       /文档|注释|说明|描述|document|comment|doc|jsdoc/i,
       /readme|changelog|api doc/i,
@@ -101,24 +101,21 @@ const INTENT_PATTERNS: IntentPattern[] = [
     ],
     priority: 12,
   },
-  
+
   // 解释意图
   {
-    type: 'explain',
+    type: "explain",
     keywords: [
       /解释|说明|是什么|怎么|为什么|explain|what|how|why/i,
       /这段代码|this code|这个函数|this function/i,
     ],
     priority: 8,
   },
-  
+
   // 补全意图 - 默认
   {
-    type: 'complete',
-    keywords: [
-      /补全|完成|继续|complete|continue|finish/i,
-      /\.{3}|…|todo|待完成/i,
-    ],
+    type: "complete",
+    keywords: [/补全|完成|继续|complete|continue|finish/i, /\.{3}|…|todo|待完成/i],
     priority: 5,
   },
 ];
@@ -128,25 +125,25 @@ const INTENT_PATTERNS: IntentPattern[] = [
 // ============================================
 
 const INTENT_DESCRIPTIONS: Record<IntentType, string> = {
-  generate: '生成新代码',
-  complete: '补全代码',
-  fix: '修复问题',
-  refactor: '重构优化',
-  explain: '解释代码',
-  test: '生成测试',
-  document: '生成文档',
-  unknown: '未知意图',
+  generate: "生成新代码",
+  complete: "补全代码",
+  fix: "修复问题",
+  refactor: "重构优化",
+  explain: "解释代码",
+  test: "生成测试",
+  document: "生成文档",
+  unknown: "未知意图",
 };
 
 const INTENT_ACTIONS: Record<IntentType, string> = {
-  generate: '将生成完整的代码实现',
-  complete: '将补全当前语句',
-  fix: '将修复检测到的问题',
-  refactor: '将优化代码结构',
-  explain: '将添加解释性注释',
-  test: '将生成测试用例',
-  document: '将添加文档注释',
-  unknown: '将根据上下文补全',
+  generate: "将生成完整的代码实现",
+  complete: "将补全当前语句",
+  fix: "将修复检测到的问题",
+  refactor: "将优化代码结构",
+  explain: "将添加解释性注释",
+  test: "将生成测试用例",
+  document: "将添加文档注释",
+  unknown: "将根据上下文补全",
 };
 
 // ============================================
@@ -163,7 +160,7 @@ export function classifyIntent(
     previousLines?: string[];
     diagnostics?: Array<{ message: string; severity: string }>;
     fileName?: string;
-  }
+  },
 ): IntentResult {
   const normalizedText = text.toLowerCase();
   const matchedIntents: Array<{ type: IntentType; score: number; keywords: string[] }> = [];
@@ -194,30 +191,30 @@ export function classifyIntent(
   if (context) {
     // 有诊断错误 → 可能是 fix
     if (context.diagnostics && context.diagnostics.length > 0) {
-      const hasError = context.diagnostics.some(d => d.severity === 'error');
+      const hasError = context.diagnostics.some((d) => d.severity === "error");
       if (hasError) {
-        const existing = matchedIntents.find(i => i.type === 'fix');
+        const existing = matchedIntents.find((i) => i.type === "fix");
         if (existing) {
           existing.score += 30;
         } else {
-          matchedIntents.push({ type: 'fix', score: 25, keywords: ['diagnostic error'] });
+          matchedIntents.push({ type: "fix", score: 25, keywords: ["diagnostic error"] });
         }
       }
     }
 
     // 文件名包含 test → 可能是 test
     if (context.fileName && /test|spec/i.test(context.fileName)) {
-      const existing = matchedIntents.find(i => i.type === 'test');
+      const existing = matchedIntents.find((i) => i.type === "test");
       if (existing) {
         existing.score += 20;
       } else {
-        matchedIntents.push({ type: 'test', score: 15, keywords: ['test file'] });
+        matchedIntents.push({ type: "test", score: 15, keywords: ["test file"] });
       }
     }
 
     // 当前行是空的或只有缩进 → complete
-    if (context.currentLine && context.currentLine.trim() === '') {
-      const existing = matchedIntents.find(i => i.type === 'complete');
+    if (context.currentLine && context.currentLine.trim() === "") {
+      const existing = matchedIntents.find((i) => i.type === "complete");
       if (existing) {
         existing.score += 10;
       }
@@ -229,7 +226,7 @@ export function classifyIntent(
 
   if (matchedIntents.length === 0) {
     return {
-      type: 'complete', // 默认是补全
+      type: "complete", // 默认是补全
       confidence: 0.5,
       description: INTENT_DESCRIPTIONS.complete,
       keywords: [],
@@ -256,12 +253,12 @@ export function classifyIntent(
 export function extractIntentFromComment(comment: string): IntentResult {
   // 移除注释前缀
   const cleaned = comment
-    .replace(/^\/\/\s*/, '')
-    .replace(/^#\s*/, '')
-    .replace(/^\/\*\s*/, '')
-    .replace(/\s*\*\/$/, '')
-    .replace(/^"""\s*/, '')
-    .replace(/^'''\s*/, '')
+    .replace(/^\/\/\s*/, "")
+    .replace(/^#\s*/, "")
+    .replace(/^\/\*\s*/, "")
+    .replace(/\s*\*\/$/, "")
+    .replace(/^"""\s*/, "")
+    .replace(/^'''\s*/, "")
     .trim();
 
   return classifyIntent(cleaned);
@@ -272,25 +269,25 @@ export function extractIntentFromComment(comment: string): IntentResult {
  */
 export function getIntentPromptModifier(intent: IntentResult): string {
   switch (intent.type) {
-    case 'generate':
+    case "generate":
       return `用户意图：生成新代码。请提供完整、可运行的实现，包含必要的类型定义和错误处理。`;
-    
-    case 'fix':
+
+    case "fix":
       return `用户意图：修复问题。请分析可能的错误并提供修复代码，保持最小改动原则。`;
-    
-    case 'refactor':
+
+    case "refactor":
       return `用户意图：重构优化。请改进代码质量、可读性或性能，保持功能不变。`;
-    
-    case 'test':
+
+    case "test":
       return `用户意图：生成测试。请提供覆盖主要场景的测试用例，使用项目已有的测试框架风格。`;
-    
-    case 'document':
+
+    case "document":
       return `用户意图：生成文档。请添加清晰的文档注释，包含参数、返回值、示例等。`;
-    
-    case 'explain':
+
+    case "explain":
       return `用户意图：解释代码。请添加解释性注释，说明代码的作用和逻辑。`;
-    
-    case 'complete':
+
+    case "complete":
     default:
       return `用户意图：补全代码。请自然地补全当前语句或代码块。`;
   }
@@ -305,25 +302,25 @@ export function getIntentCompletionParams(intent: IntentResult): {
   temperature: number;
 } {
   switch (intent.type) {
-    case 'generate':
+    case "generate":
       return { maxLines: 30, maxTokens: 512, temperature: 0.1 };
-    
-    case 'fix':
+
+    case "fix":
       return { maxLines: 15, maxTokens: 256, temperature: 0 };
-    
-    case 'refactor':
+
+    case "refactor":
       return { maxLines: 40, maxTokens: 768, temperature: 0.1 };
-    
-    case 'test':
+
+    case "test":
       return { maxLines: 50, maxTokens: 1024, temperature: 0.2 };
-    
-    case 'document':
+
+    case "document":
       return { maxLines: 20, maxTokens: 384, temperature: 0.1 };
-    
-    case 'explain':
+
+    case "explain":
       return { maxLines: 10, maxTokens: 256, temperature: 0.1 };
-    
-    case 'complete':
+
+    case "complete":
     default:
       return { maxLines: 20, maxTokens: 256, temperature: 0 };
   }
@@ -333,7 +330,4 @@ export function getIntentCompletionParams(intent: IntentResult): {
 // 导出
 // ============================================
 
-export {
-  INTENT_DESCRIPTIONS,
-  INTENT_ACTIONS,
-};
+export { INTENT_DESCRIPTIONS, INTENT_ACTIONS };

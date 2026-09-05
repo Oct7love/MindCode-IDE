@@ -126,7 +126,8 @@ select,
 }
 
 @keyframes dot-pulse {
-  0%, 100% {
+  0%,
+  100% {
     opacity: 0.3;
     transform: scale(0.8);
   }
@@ -142,8 +143,14 @@ select,
 }
 
 @keyframes cursor-blink {
-  0%, 50% { opacity: 1; }
-  51%, 100% { opacity: 0; }
+  0%,
+  50% {
+    opacity: 1;
+  }
+  51%,
+  100% {
+    opacity: 0;
+  }
 }
 
 /* 骨架屏闪烁 */
@@ -170,7 +177,8 @@ select,
 }
 
 @keyframes gradient-shift {
-  0%, 100% {
+  0%,
+  100% {
     background-position: 0% 50%;
   }
   50% {
@@ -201,9 +209,23 @@ select,
 }
 
 @keyframes shake {
-  0%, 100% { transform: translateX(0); }
-  10%, 30%, 50%, 70%, 90% { transform: translateX(-4px); }
-  20%, 40%, 60%, 80% { transform: translateX(4px); }
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  10%,
+  30%,
+  50%,
+  70%,
+  90% {
+    transform: translateX(-4px);
+  }
+  20%,
+  40%,
+  60%,
+  80% {
+    transform: translateX(4px);
+  }
 }
 
 /* ============================================
@@ -265,7 +287,11 @@ select,
 /* 聚焦态光环 */
 .focus-ring:focus-visible {
   outline: none;
-  box-shadow: var(--cursor-focus-ring, 0 0 0 2px var(--cursor-bg-base), 0 0 0 4px rgba(59, 130, 246, 0.5));
+  box-shadow: var(
+    --cursor-focus-ring,
+    0 0 0 2px var(--cursor-bg-base),
+    0 0 0 4px rgba(59, 130, 246, 0.5)
+  );
 }
 
 /* 拖拽状态 */
@@ -290,7 +316,7 @@ select,
 }
 
 .loading::after {
-  content: '';
+  content: "";
   position: absolute;
   inset: 0;
   background: rgba(0, 0, 0, 0.3);

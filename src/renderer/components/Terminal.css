@@ -181,7 +181,7 @@
 
 /* xterm.js 自定义样式 */
 .xterm {
-  font-family: var(--cursor-font-mono, 'JetBrains Mono', monospace);
+  font-family: var(--cursor-font-mono, "JetBrains Mono", monospace);
   font-size: 13px;
   line-height: 1.4;
 }
@@ -275,7 +275,7 @@
 }
 
 .terminal-resizer::before {
-  content: '';
+  content: "";
   position: absolute;
   top: 2px;
   left: 50%;

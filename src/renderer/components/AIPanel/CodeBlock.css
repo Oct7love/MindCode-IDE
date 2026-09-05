@@ -14,19 +14,23 @@
 
 /* 顶部渐变线 */
 .code-block::before {
-  content: '';
+  content: "";
   position: absolute;
   top: 0;
   left: 0;
   right: 0;
   height: 1px;
-  background: var(--gradient-border, linear-gradient(90deg,
-    transparent 0%,
-    rgba(139, 92, 246, 0.5) 20%,
-    rgba(59, 130, 246, 0.5) 50%,
-    rgba(6, 182, 212, 0.5) 80%,
-    transparent 100%
-  ));
+  background: var(
+    --gradient-border,
+    linear-gradient(
+      90deg,
+      transparent 0%,
+      rgba(139, 92, 246, 0.5) 20%,
+      rgba(59, 130, 246, 0.5) 50%,
+      rgba(6, 182, 212, 0.5) 80%,
+      transparent 100%
+    )
+  );
   z-index: 2;
   opacity: 0.5;
 }
@@ -222,14 +226,31 @@
 }
 
 /* Syntax Highlighting - 使用 tokens */
-.code-block-content code .keyword { color: var(--color-syntax-keyword, #c678dd); }
-.code-block-content code .string { color: var(--color-syntax-string, #98c379); }
-.code-block-content code .number { color: var(--color-syntax-number, #d19a66); }
-.code-block-content code .comment { color: var(--color-syntax-comment, #5c6370); font-style: italic; }
-.code-block-content code .function { color: var(--color-syntax-function, #61afef); }
-.code-block-content code .operator { color: var(--color-syntax-operator, #56b6c2); }
-.code-block-content code .class-name { color: var(--color-syntax-type, #e5c07b); }
-.code-block-content code .property { color: var(--color-syntax-variable, #e5c07b); }
+.code-block-content code .keyword {
+  color: var(--color-syntax-keyword, #c678dd);
+}
+.code-block-content code .string {
+  color: var(--color-syntax-string, #98c379);
+}
+.code-block-content code .number {
+  color: var(--color-syntax-number, #d19a66);
+}
+.code-block-content code .comment {
+  color: var(--color-syntax-comment, #5c6370);
+  font-style: italic;
+}
+.code-block-content code .function {
+  color: var(--color-syntax-function, #61afef);
+}
+.code-block-content code .operator {
+  color: var(--color-syntax-operator, #56b6c2);
+}
+.code-block-content code .class-name {
+  color: var(--color-syntax-type, #e5c07b);
+}
+.code-block-content code .property {
+  color: var(--color-syntax-variable, #e5c07b);
+}
 
 /*
  * 主题覆盖现在通过 Design Tokens 自动处理
@@ -260,8 +281,12 @@
 }
 
 @keyframes spin {
-  from { transform: rotate(0deg); }
-  to { transform: rotate(360deg); }
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
 }
 
 /* 按钮分隔 */

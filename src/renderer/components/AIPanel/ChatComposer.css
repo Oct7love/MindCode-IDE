@@ -8,8 +8,9 @@
   border-radius: var(--composer-radius, 14px);
   margin: var(--space-3, 12px) var(--space-4, 16px) var(--space-4, 16px);
   overflow: hidden;
-  transition: border-color var(--duration-normal, 175ms) var(--ease-out),
-              box-shadow var(--duration-normal, 175ms) var(--ease-out);
+  transition:
+    border-color var(--duration-normal, 175ms) var(--ease-out),
+    box-shadow var(--duration-normal, 175ms) var(--ease-out);
 }
 
 /* 聚焦状态 - 发光效果 */
@@ -121,7 +122,9 @@
   border: 1px solid rgba(255, 255, 255, 0.12);
   background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
-  transition: transform 150ms ease, box-shadow 150ms ease;
+  transition:
+    transform 150ms ease,
+    box-shadow 150ms ease;
 }
 
 .composer-image-preview:hover {
@@ -154,7 +157,9 @@
   cursor: pointer;
   opacity: 0;
   transform: scale(0.8);
-  transition: opacity 150ms ease, transform 150ms ease;
+  transition:
+    opacity 150ms ease,
+    transform 150ms ease;
   z-index: 10;
 }
 

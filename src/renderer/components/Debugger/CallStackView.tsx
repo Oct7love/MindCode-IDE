@@ -2,8 +2,8 @@
  * 调用栈查看面板
  */
 
-import React from 'react';
-import type { StackFrame } from '../../../core/debugger';
+import React from "react";
+import type { StackFrame } from "../../../core/debugger";
 
 interface CallStackViewProps {
   frames: StackFrame[];
@@ -24,7 +24,7 @@ export const CallStackView: React.FC<CallStackViewProps> = ({ frames, onFrameCli
           frames.map((frame, index) => (
             <div
               key={frame.id}
-              className={`frame-item ${index === 0 ? 'current' : ''}`}
+              className={`frame-item ${index === 0 ? "current" : ""}`}
               onClick={() => onFrameClick(frame)}
             >
               <div className="frame-main">

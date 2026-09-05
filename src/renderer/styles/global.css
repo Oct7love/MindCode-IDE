@@ -9,15 +9,15 @@
   --bg-active: var(--bg-selected);
   --bg-primary: var(--bg-app);
   --bg-secondary: var(--bg-sidebar);
-  
+
   --text-normal: var(--text-primary);
   --text-muted: var(--text-secondary);
   --text-faint: var(--text-disabled);
-  
+
   --accent: var(--accent-primary);
-  
+
   --border: var(--border-default);
-  
+
   --success: var(--color-success);
   --warning: var(--color-warn);
   --error: var(--color-error);
@@ -29,7 +29,9 @@
   box-sizing: border-box;
 }
 
-html, body, #root {
+html,
+body,
+#root {
   height: 100%;
   overflow: hidden;
 }
@@ -44,17 +46,24 @@ body {
 }
 
 /* 滚动条 - 使用主题变量 */
-::-webkit-scrollbar { width: 10px; height: 10px; }
-::-webkit-scrollbar-track { background: transparent; }
-::-webkit-scrollbar-thumb { 
-  background: rgba(128, 128, 128, 0.2); 
-  border: 2px solid transparent; 
-  border-radius: 5px; 
-  background-clip: padding-box; 
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
 }
-::-webkit-scrollbar-thumb:hover { 
-  background: rgba(128, 128, 128, 0.4); 
-  border: 2px solid transparent; 
-  background-clip: padding-box; 
+::-webkit-scrollbar-track {
+  background: transparent;
 }
-::-webkit-scrollbar-corner { background: transparent; }
+::-webkit-scrollbar-thumb {
+  background: rgba(128, 128, 128, 0.2);
+  border: 2px solid transparent;
+  border-radius: 5px;
+  background-clip: padding-box;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(128, 128, 128, 0.4);
+  border: 2px solid transparent;
+  background-clip: padding-box;
+}
+::-webkit-scrollbar-corner {
+  background: transparent;
+}

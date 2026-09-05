@@ -14,8 +14,12 @@
 }
 
 @keyframes fadeIn {
-  from { opacity: 0; }
-  to { opacity: 1; }
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
 }
 
 .diff-preview-modal {
@@ -71,7 +75,7 @@
   font-size: 13px;
   font-weight: 500;
   color: var(--color-text-primary, #fafafa);
-  font-family: 'JetBrains Mono', monospace;
+  font-family: "JetBrains Mono", monospace;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -99,7 +103,7 @@
 .diff-stat {
   font-size: 12px;
   font-weight: 500;
-  font-family: 'JetBrains Mono', monospace;
+  font-family: "JetBrains Mono", monospace;
 }
 
 .diff-stat.additions {
@@ -212,11 +216,11 @@
     height: 90%;
     border-radius: 8px;
   }
-  
+
   .diff-preview-header {
     flex-wrap: wrap;
   }
-  
+
   .diff-preview-actions {
     width: 100%;
     justify-content: flex-end;

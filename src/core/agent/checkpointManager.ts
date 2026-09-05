@@ -3,25 +3,21 @@
  * 负责创建、存储和恢复检查点
  */
 
-import type { Checkpoint, CheckpointType } from './types';
+import type { Checkpoint, CheckpointType } from "./types";
 
 /** 检查点管理器 */
 export class CheckpointManager {
   private checkpoints: Map<string, Checkpoint> = new Map();
   private maxCheckpoints: number;
-  
+
   constructor(maxCheckpoints = 50) {
     this.maxCheckpoints = maxCheckpoints;
   }
-  
+
   /**
    * 创建检查点
    */
-  async create(
-    taskId: string,
-    type: CheckpointType,
-    files?: string[]
-  ): Promise<Checkpoint> {
+  async create(taskId: string, type: CheckpointType, files?: string[]): Promise<Checkpoint> {
     const checkpoint: Checkpoint = {
       id: `cp-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
       taskId,
@@ -29,11 +25,11 @@ export class CheckpointManager {
       createdAt: Date.now(),
       data: {},
     };
-    
+
     // 备份文件
-    if (type === 'file' || type === 'full') {
+    if (type === "file" || type === "full") {
       checkpoint.data.files = [];
-      
+
       if (files && files.length > 0 && window.mindcode?.fs) {
         for (const filePath of files) {
           try {
@@ -53,18 +49,20 @@ export class CheckpointManager {
         }
       }
     }
-    
+
     // 存储检查点
     this.checkpoints.set(checkpoint.id, checkpoint);
-    
+
     // 清理旧检查点
     this.cleanup();
-    
-    console.log(`[CheckpointManager] 创建检查点: ${checkpoint.id}, 备份 ${checkpoint.data.files?.length || 0} 个文件`);
-    
+
+    console.log(
+      `[CheckpointManager] 创建检查点: ${checkpoint.id}, 备份 ${checkpoint.data.files?.length || 0} 个文件`,
+    );
+
     return checkpoint;
   }
-  
+
   /**
    * 恢复检查点
    */
@@ -74,9 +72,9 @@ export class CheckpointManager {
       console.error(`[CheckpointManager] 检查点不存在: ${checkpointId}`);
       return false;
     }
-    
+
     console.log(`[CheckpointManager] 恢复检查点: ${checkpointId}`);
-    
+
     // 恢复文件
     if (checkpoint.data.files && window.mindcode?.fs) {
       for (const file of checkpoint.data.files) {
@@ -93,17 +91,17 @@ export class CheckpointManager {
         }
       }
     }
-    
+
     return true;
   }
-  
+
   /**
    * 删除检查点
    */
   delete(checkpointId: string): void {
     this.checkpoints.delete(checkpointId);
   }
-  
+
   /**
    * 删除任务的所有检查点
    */
@@ -114,51 +112,52 @@ export class CheckpointManager {
       }
     }
   }
-  
+
   /**
    * 获取检查点
    */
   get(checkpointId: string): Checkpoint | undefined {
     return this.checkpoints.get(checkpointId);
   }
-  
+
   /**
    * 列出检查点
    */
   list(taskId?: string): Checkpoint[] {
     const all = Array.from(this.checkpoints.values());
-    
+
     if (taskId) {
-      return all.filter(cp => cp.taskId === taskId);
+      return all.filter((cp) => cp.taskId === taskId);
     }
-    
+
     return all.sort((a, b) => b.createdAt - a.createdAt);
   }
-  
+
   /**
    * 清理旧检查点
    */
   private cleanup(): void {
     if (this.checkpoints.size <= this.maxCheckpoints) return;
-    
+
     // 按时间排序
-    const sorted = Array.from(this.checkpoints.entries())
-      .sort((a, b) => a[1].createdAt - b[1].createdAt);
-    
+    const sorted = Array.from(this.checkpoints.entries()).sort(
+      (a, b) => a[1].createdAt - b[1].createdAt,
+    );
+
     // 删除最旧的
     const toDelete = sorted.slice(0, sorted.length - this.maxCheckpoints);
     for (const [id] of toDelete) {
       this.checkpoints.delete(id);
     }
   }
-  
+
   /**
    * 清空所有检查点
    */
   clear(): void {
     this.checkpoints.clear();
   }
-  
+
   /**
    * 获取统计信息
    */
@@ -167,7 +166,7 @@ export class CheckpointManager {
     for (const cp of this.checkpoints.values()) {
       totalFiles += cp.data.files?.length || 0;
     }
-    
+
     return {
       count: this.checkpoints.size,
       totalFiles,

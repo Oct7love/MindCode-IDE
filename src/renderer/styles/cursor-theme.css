@@ -15,12 +15,12 @@
    * ============================================ */
 
   /* 背景层级 - 深邃的蓝黑色调 */
-  --cursor-bg-base: #09090b;              /* 最深 - 编辑器背景 */
-  --cursor-bg-surface: #0c0c0f;           /* 面板背景 */
-  --cursor-bg-elevated: #111114;          /* 卡片/弹层 */
-  --cursor-bg-floating: #141418;          /* 浮动面板 */
+  --cursor-bg-base: #09090b; /* 最深 - 编辑器背景 */
+  --cursor-bg-surface: #0c0c0f; /* 面板背景 */
+  --cursor-bg-elevated: #111114; /* 卡片/弹层 */
+  --cursor-bg-floating: #141418; /* 浮动面板 */
   --cursor-bg-overlay: rgba(0, 0, 0, 0.75);
-  
+
   /* 交互态背景 */
   --cursor-bg-hover: rgba(255, 255, 255, 0.04);
   --cursor-bg-active: rgba(255, 255, 255, 0.07);
@@ -28,12 +28,12 @@
   --cursor-bg-muted: rgba(255, 255, 255, 0.02);
 
   /* 文本层级 */
-  --cursor-text-primary: #fafafa;         /* 主要文本 */
-  --cursor-text-secondary: #a1a1aa;       /* 次要文本 */
-  --cursor-text-tertiary: #71717a;        /* 辅助文本 */
-  --cursor-text-muted: #52525b;           /* 静音 */
-  --cursor-text-disabled: #3f3f46;        /* 禁用 */
-  --cursor-text-inverse: #09090b;         /* 反色 */
+  --cursor-text-primary: #fafafa; /* 主要文本 */
+  --cursor-text-secondary: #a1a1aa; /* 次要文本 */
+  --cursor-text-tertiary: #71717a; /* 辅助文本 */
+  --cursor-text-muted: #52525b; /* 静音 */
+  --cursor-text-disabled: #3f3f46; /* 禁用 */
+  --cursor-text-inverse: #09090b; /* 反色 */
 
   /* 边框层级 - 极其微妙 */
   --cursor-border-subtle: rgba(255, 255, 255, 0.04);
@@ -42,16 +42,21 @@
   --cursor-border-focus: #3b82f6;
 
   /* 强调色系 */
-  --cursor-accent: #3b82f6;               /* 主强调蓝 */
-  --cursor-accent-hover: #60a5fa;         /* hover 态 */
+  --cursor-accent: #3b82f6; /* 主强调蓝 */
+  --cursor-accent-hover: #60a5fa; /* hover 态 */
   --cursor-accent-muted: rgba(59, 130, 246, 0.15);
-  
+
   /* AI 渐变色系 */
   --cursor-ai-purple: #8b5cf6;
   --cursor-ai-blue: #3b82f6;
   --cursor-ai-cyan: #06b6d4;
   --cursor-ai-gradient: linear-gradient(135deg, #8b5cf6 0%, #3b82f6 50%, #06b6d4 100%);
-  --cursor-ai-gradient-soft: linear-gradient(135deg, rgba(139, 92, 246, 0.15) 0%, rgba(59, 130, 246, 0.15) 50%, rgba(6, 182, 212, 0.15) 100%);
+  --cursor-ai-gradient-soft: linear-gradient(
+    135deg,
+    rgba(139, 92, 246, 0.15) 0%,
+    rgba(59, 130, 246, 0.15) 50%,
+    rgba(6, 182, 212, 0.15) 100%
+  );
 
   /* 语义色 */
   --cursor-success: #22c55e;
@@ -113,8 +118,10 @@
    * ============================================ */
 
   /* 字体族 */
-  --cursor-font-sans: 'SF Pro Display', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
-  --cursor-font-mono: 'JetBrains Mono', 'SF Mono', 'Fira Code', 'Cascadia Code', Consolas, monospace;
+  --cursor-font-sans:
+    "SF Pro Display", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+  --cursor-font-mono:
+    "JetBrains Mono", "SF Mono", "Fira Code", "Cascadia Code", Consolas, monospace;
 
   /* 字号 */
   --cursor-text-xs: 11px;
@@ -278,51 +285,95 @@
  * ============================================ */
 
 @keyframes cursor-fade-in {
-  from { opacity: 0; }
-  to { opacity: 1; }
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
 }
 
 @keyframes cursor-fade-out {
-  from { opacity: 1; }
-  to { opacity: 0; }
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
 }
 
 @keyframes cursor-slide-up {
-  from { opacity: 0; transform: translateY(8px); }
-  to { opacity: 1; transform: translateY(0); }
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
 @keyframes cursor-slide-down {
-  from { opacity: 0; transform: translateY(-8px); }
-  to { opacity: 1; transform: translateY(0); }
+  from {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
 @keyframes cursor-scale-in {
-  from { opacity: 0; transform: scale(0.95); }
-  to { opacity: 1; transform: scale(1); }
+  from {
+    opacity: 0;
+    transform: scale(0.95);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
 }
 
 @keyframes cursor-spin {
-  from { transform: rotate(0deg); }
-  to { transform: rotate(360deg); }
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
 }
 
 @keyframes cursor-pulse {
-  0%, 100% { opacity: 1; }
-  50% { opacity: 0.5; }
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.5;
+  }
 }
 
 @keyframes cursor-shimmer {
-  0% { background-position: -200% 0; }
-  100% { background-position: 200% 0; }
+  0% {
+    background-position: -200% 0;
+  }
+  100% {
+    background-position: 200% 0;
+  }
 }
 
 @keyframes cursor-glow-pulse {
-  0%, 100% { 
-    box-shadow: 0 0 20px rgba(139, 92, 246, 0.3), 0 0 40px rgba(59, 130, 246, 0.2);
+  0%,
+  100% {
+    box-shadow:
+      0 0 20px rgba(139, 92, 246, 0.3),
+      0 0 40px rgba(59, 130, 246, 0.2);
   }
-  50% { 
-    box-shadow: 0 0 30px rgba(139, 92, 246, 0.5), 0 0 60px rgba(59, 130, 246, 0.3);
+  50% {
+    box-shadow:
+      0 0 30px rgba(139, 92, 246, 0.5),
+      0 0 60px rgba(59, 130, 246, 0.3);
   }
 }
 

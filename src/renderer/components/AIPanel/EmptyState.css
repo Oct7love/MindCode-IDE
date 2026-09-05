@@ -12,8 +12,14 @@
 }
 
 @keyframes emptyIn {
-  from { opacity: 0; transform: translateY(10px); }
-  to { opacity: 1; transform: translateY(0); }
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
 /* 品牌区域 */
@@ -49,8 +55,13 @@
 }
 
 @keyframes logoFloat {
-  0%, 100% { transform: translateY(0); }
-  50% { transform: translateY(-3px); }
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-3px);
+  }
 }
 
 .empty-state-title {
@@ -135,6 +146,10 @@
 }
 
 @media (max-width: 380px) {
-  .empty-state { padding: 24px 12px 16px; }
-  .empty-state-actions { grid-template-columns: 1fr; }
+  .empty-state {
+    padding: 24px 12px 16px;
+  }
+  .empty-state-actions {
+    grid-template-columns: 1fr;
+  }
 }

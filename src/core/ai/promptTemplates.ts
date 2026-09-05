@@ -2,7 +2,13 @@
  * Prompt Templates - 提示词模板系统
  */
 
-export interface PromptTemplate { id: string; name: string; system: string; user?: string; variables?: string[]; }
+export interface PromptTemplate {
+  id: string;
+  name: string;
+  system: string;
+  user?: string;
+  variables?: string[];
+}
 
 export const SYSTEM_PROMPTS = {
   default: `你是 MindCode IDE 的 AI 助手，一位经验丰富的高级程序员。
@@ -74,21 +80,81 @@ export const SYSTEM_PROMPTS = {
 };
 
 export const PROMPT_TEMPLATES: PromptTemplate[] = [
-  { id: 'explain', name: '解释代码', system: SYSTEM_PROMPTS.explain, user: '请解释以下代码：\n\n{{code}}', variables: ['code'] },
-  { id: 'review', name: '代码审查', system: SYSTEM_PROMPTS.codeReview, user: '请审查以下代码：\n\n{{code}}', variables: ['code'] },
-  { id: 'refactor', name: '重构代码', system: SYSTEM_PROMPTS.refactor, user: '请重构以下代码：\n\n{{code}}', variables: ['code'] },
-  { id: 'debug', name: '调试错误', system: SYSTEM_PROMPTS.debug, user: '请帮我调试：\n\n错误信息：{{error}}\n\n代码：{{code}}', variables: ['error', 'code'] },
-  { id: 'generate', name: '生成代码', system: SYSTEM_PROMPTS.generate, user: '请根据以下需求生成代码：\n\n{{requirement}}', variables: ['requirement'] },
-  { id: 'test', name: '生成测试', system: SYSTEM_PROMPTS.test, user: '请为以下代码生成测试：\n\n{{code}}', variables: ['code'] },
-  { id: 'document', name: '生成文档', system: SYSTEM_PROMPTS.document, user: '请为以下代码生成文档：\n\n{{code}}', variables: ['code'] },
-  { id: 'optimize', name: '优化性能', system: SYSTEM_PROMPTS.default, user: '请优化以下代码的性能：\n\n{{code}}', variables: ['code'] },
-  { id: 'translate', name: '转换语言', system: SYSTEM_PROMPTS.default, user: '请将以下代码转换为 {{targetLang}}：\n\n{{code}}', variables: ['code', 'targetLang'] },
+  {
+    id: "explain",
+    name: "解释代码",
+    system: SYSTEM_PROMPTS.explain,
+    user: "请解释以下代码：\n\n{{code}}",
+    variables: ["code"],
+  },
+  {
+    id: "review",
+    name: "代码审查",
+    system: SYSTEM_PROMPTS.codeReview,
+    user: "请审查以下代码：\n\n{{code}}",
+    variables: ["code"],
+  },
+  {
+    id: "refactor",
+    name: "重构代码",
+    system: SYSTEM_PROMPTS.refactor,
+    user: "请重构以下代码：\n\n{{code}}",
+    variables: ["code"],
+  },
+  {
+    id: "debug",
+    name: "调试错误",
+    system: SYSTEM_PROMPTS.debug,
+    user: "请帮我调试：\n\n错误信息：{{error}}\n\n代码：{{code}}",
+    variables: ["error", "code"],
+  },
+  {
+    id: "generate",
+    name: "生成代码",
+    system: SYSTEM_PROMPTS.generate,
+    user: "请根据以下需求生成代码：\n\n{{requirement}}",
+    variables: ["requirement"],
+  },
+  {
+    id: "test",
+    name: "生成测试",
+    system: SYSTEM_PROMPTS.test,
+    user: "请为以下代码生成测试：\n\n{{code}}",
+    variables: ["code"],
+  },
+  {
+    id: "document",
+    name: "生成文档",
+    system: SYSTEM_PROMPTS.document,
+    user: "请为以下代码生成文档：\n\n{{code}}",
+    variables: ["code"],
+  },
+  {
+    id: "optimize",
+    name: "优化性能",
+    system: SYSTEM_PROMPTS.default,
+    user: "请优化以下代码的性能：\n\n{{code}}",
+    variables: ["code"],
+  },
+  {
+    id: "translate",
+    name: "转换语言",
+    system: SYSTEM_PROMPTS.default,
+    user: "请将以下代码转换为 {{targetLang}}：\n\n{{code}}",
+    variables: ["code", "targetLang"],
+  },
 ];
 
-export function getTemplate(id: string): PromptTemplate | undefined { return PROMPT_TEMPLATES.find(t => t.id === id); }
-export function applyTemplate(template: PromptTemplate, variables: Record<string, string>): { system: string; user: string } {
-  let user = template.user || '';
-  for (const [key, value] of Object.entries(variables)) user = user.replace(new RegExp(`\\{\\{${key}\\}\\}`, 'g'), value);
+export function getTemplate(id: string): PromptTemplate | undefined {
+  return PROMPT_TEMPLATES.find((t) => t.id === id);
+}
+export function applyTemplate(
+  template: PromptTemplate,
+  variables: Record<string, string>,
+): { system: string; user: string } {
+  let user = template.user || "";
+  for (const [key, value] of Object.entries(variables))
+    user = user.replace(new RegExp(`\\{\\{${key}\\}\\}`, "g"), value);
   return { system: template.system, user };
 }
 

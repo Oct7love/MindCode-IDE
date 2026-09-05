@@ -16,7 +16,7 @@
 
 /* 背景装饰 */
 .welcome-page::before {
-  content: '';
+  content: "";
   position: absolute;
   top: 20%;
   left: 50%;
@@ -34,10 +34,10 @@
 }
 
 .welcome-page::after {
-  content: '';
+  content: "";
   position: absolute;
   inset: 0;
-  background-image: 
+  background-image:
     linear-gradient(rgba(255, 255, 255, 0.01) 1px, transparent 1px),
     linear-gradient(90deg, rgba(255, 255, 255, 0.01) 1px, transparent 1px);
   background-size: 48px 48px;
@@ -64,8 +64,13 @@
 }
 
 @keyframes float {
-  0%, 100% { transform: translateY(0); }
-  50% { transform: translateY(-8px); }
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-8px);
+  }
 }
 
 /* 标题 */
@@ -305,19 +310,19 @@
   .welcome-page {
     padding: 32px 16px;
   }
-  
+
   .welcome-title {
     font-size: 24px;
   }
-  
+
   .welcome-actions {
     max-width: 100%;
   }
-  
+
   .welcome-action {
     padding: 12px 16px;
   }
-  
+
   .welcome-action-icon {
     width: 36px;
     height: 36px;

@@ -23,7 +23,7 @@
 }
 
 .ai-panel-resizer::after {
-  content: '';
+  content: "";
   position: absolute;
   left: 2px;
   top: 50%;
@@ -175,10 +175,10 @@
 
 /* Cursor 风格的背景纹理 - 微妙的网格 */
 .ai-messages::before {
-  content: '';
+  content: "";
   position: absolute;
   inset: 0;
-  background-image: 
+  background-image:
     linear-gradient(rgba(255, 255, 255, 0.008) 1px, transparent 1px),
     linear-gradient(90deg, rgba(255, 255, 255, 0.008) 1px, transparent 1px);
   background-size: 40px 40px;
@@ -189,7 +189,7 @@
 
 /* 微妙的渐变光晕 */
 .ai-messages::after {
-  content: '';
+  content: "";
   position: absolute;
   top: 20%;
   left: 50%;
@@ -328,17 +328,13 @@
 
 /* 代码块顶部渐变光 */
 .ai-msg-body pre::before {
-  content: '';
+  content: "";
   position: absolute;
   top: 0;
   left: 0;
   right: 0;
   height: 1px;
-  background: linear-gradient(90deg,
-    transparent 0%,
-    rgba(139, 92, 246, 0.3) 50%,
-    transparent 100%
-  );
+  background: linear-gradient(90deg, transparent 0%, rgba(139, 92, 246, 0.3) 50%, transparent 100%);
   pointer-events: none;
 }
 
@@ -436,12 +432,20 @@
   animation: typingPulse 1.2s infinite ease-in-out;
 }
 
-.typing-dots span:nth-child(1) { animation-delay: 0s; }
-.typing-dots span:nth-child(2) { animation-delay: 0.15s; }
-.typing-dots span:nth-child(3) { animation-delay: 0.3s; }
+.typing-dots span:nth-child(1) {
+  animation-delay: 0s;
+}
+.typing-dots span:nth-child(2) {
+  animation-delay: 0.15s;
+}
+.typing-dots span:nth-child(3) {
+  animation-delay: 0.3s;
+}
 
 @keyframes typingPulse {
-  0%, 60%, 100% {
+  0%,
+  60%,
+  100% {
     opacity: 0.3;
     transform: scale(0.8);
   }
@@ -551,10 +555,7 @@
 
 .ai-input-area {
   padding: var(--space-3);
-  background: linear-gradient(180deg, 
-    var(--color-bg-surface) 0%, 
-    rgba(15, 15, 18, 0.95) 100%
-  );
+  background: linear-gradient(180deg, var(--color-bg-surface) 0%, rgba(15, 15, 18, 0.95) 100%);
   border-top: 1px solid var(--color-border-subtle);
   position: relative;
   backdrop-filter: blur(12px);
@@ -791,7 +792,7 @@
 
 /* 背景光晕 */
 .ai-empty-state::before {
-  content: '';
+  content: "";
   position: absolute;
   top: 40%;
   left: 50%;
@@ -820,8 +821,13 @@
 }
 
 @keyframes floatIcon {
-  0%, 100% { transform: translateY(0); }
-  50% { transform: translateY(-8px); }
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-8px);
+  }
 }
 
 .ai-empty-icon svg {
@@ -940,7 +946,7 @@
 }
 
 .ai-history-item::before {
-  content: '';
+  content: "";
   position: absolute;
   left: 0;
   top: 50%;
@@ -1042,7 +1048,8 @@
 }
 
 @keyframes stopPulse {
-  0%, 100% {
+  0%,
+  100% {
     box-shadow: 0 0 0 0 rgba(248, 113, 113, 0.4);
   }
   50% {
@@ -1070,7 +1077,7 @@
  * ============================================ */
 
 .ai-msg.streaming .ai-msg-body::after {
-  content: '▋';
+  content: "▋";
   display: inline-block;
   color: var(--color-accent-primary);
   animation: cursorBlink 1s step-end infinite;
@@ -1078,8 +1085,14 @@
 }
 
 @keyframes cursorBlink {
-  0%, 50% { opacity: 1; }
-  51%, 100% { opacity: 0; }
+  0%,
+  50% {
+    opacity: 1;
+  }
+  51%,
+  100% {
+    opacity: 0;
+  }
 }
 
 /* ============================================
@@ -1096,9 +1109,15 @@
   color: var(--color-text-primary);
 }
 
-.ai-msg-body h1 { font-size: var(--font-size-xl); }
-.ai-msg-body h2 { font-size: var(--font-size-lg); }
-.ai-msg-body h3 { font-size: var(--font-size-md); }
+.ai-msg-body h1 {
+  font-size: var(--font-size-xl);
+}
+.ai-msg-body h2 {
+  font-size: var(--font-size-lg);
+}
+.ai-msg-body h3 {
+  font-size: var(--font-size-md);
+}
 
 .ai-msg-body ul,
 .ai-msg-body ol {

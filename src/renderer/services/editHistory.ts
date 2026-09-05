@@ -2,11 +2,25 @@
  * EditHistory - 编辑历史管理
  */
 
-export interface EditOperation { type: 'insert' | 'delete' | 'replace'; offset: number; length: number; text: string; oldText?: string; timestamp: number; }
-export interface HistoryState { content: string; timestamp: number; description?: string; }
+export interface EditOperation {
+  type: "insert" | "delete" | "replace";
+  offset: number;
+  length: number;
+  text: string;
+  oldText?: string;
+  timestamp: number;
+}
+export interface HistoryState {
+  content: string;
+  timestamp: number;
+  description?: string;
+}
 
 class EditHistory {
-  private histories = new Map<string, { undoStack: HistoryState[]; redoStack: HistoryState[]; current: string }>();
+  private histories = new Map<
+    string,
+    { undoStack: HistoryState[]; redoStack: HistoryState[]; current: string }
+  >();
   private maxHistory = 100;
 
   /** 初始化文件历史 */
@@ -17,7 +31,10 @@ class EditHistory {
   /** 记录更改 */
   push(path: string, content: string, description?: string): void {
     const history = this.histories.get(path);
-    if (!history) { this.init(path, content); return; }
+    if (!history) {
+      this.init(path, content);
+      return;
+    }
     if (history.current === content) return; // 无变化
 
     history.undoStack.push({ content: history.current, timestamp: Date.now(), description });
@@ -49,11 +66,17 @@ class EditHistory {
   }
 
   /** 检查是否可撤销/重做 */
-  canUndo(path: string): boolean { return (this.histories.get(path)?.undoStack.length || 0) > 0; }
-  canRedo(path: string): boolean { return (this.histories.get(path)?.redoStack.length || 0) > 0; }
+  canUndo(path: string): boolean {
+    return (this.histories.get(path)?.undoStack.length || 0) > 0;
+  }
+  canRedo(path: string): boolean {
+    return (this.histories.get(path)?.redoStack.length || 0) > 0;
+  }
 
   /** 获取历史列表 */
-  getHistory(path: string): HistoryState[] { return this.histories.get(path)?.undoStack || []; }
+  getHistory(path: string): HistoryState[] {
+    return this.histories.get(path)?.undoStack || [];
+  }
 
   /** 跳转到指定历史版本 */
   goto(path: string, index: number): string | null {
@@ -64,7 +87,7 @@ class EditHistory {
     history.redoStack.push({ content: history.current, timestamp: Date.now() });
     // 移动指定位置之后的历史到 redo
     const toMove = history.undoStack.splice(index);
-    toMove.forEach(s => history.redoStack.push(s));
+    toMove.forEach((s) => history.redoStack.push(s));
     // 恢复目标版本
     const target = history.undoStack.pop()!;
     history.current = target.content;
@@ -72,23 +95,38 @@ class EditHistory {
   }
 
   /** 清除历史 */
-  clear(path: string): void { this.histories.delete(path); }
-  clearAll(): void { this.histories.clear(); }
+  clear(path: string): void {
+    this.histories.delete(path);
+  }
+  clearAll(): void {
+    this.histories.clear();
+  }
 
   /** 获取当前内容 */
-  getCurrent(path: string): string | undefined { return this.histories.get(path)?.current; }
+  getCurrent(path: string): string | undefined {
+    return this.histories.get(path)?.current;
+  }
 
   /** 设置最大历史数 */
-  setMaxHistory(max: number): void { this.maxHistory = max; }
+  setMaxHistory(max: number): void {
+    this.maxHistory = max;
+  }
 }
 
 export const editHistory = new EditHistory();
 
 // ============ 文件版本管理 ============
 
-export interface FileVersion { id: string; path: string; content: string; timestamp: number; label?: string; auto?: boolean; }
+export interface FileVersion {
+  id: string;
+  path: string;
+  content: string;
+  timestamp: number;
+  label?: string;
+  auto?: boolean;
+}
 
-const VERSION_PREFIX = 'mindcode-version-';
+const VERSION_PREFIX = "mindcode-version-";
 const MAX_VERSIONS = 20;
 
 class FileVersionManager {
@@ -102,10 +140,10 @@ class FileVersionManager {
 
     // 限制版本数量（保留手动版本，优先删除自动版本）
     if (versions.length > MAX_VERSIONS) {
-      const autoVersions = versions.filter(v => v.auto);
+      const autoVersions = versions.filter((v) => v.auto);
       if (autoVersions.length > 5) {
         const toRemove = autoVersions.slice(5);
-        toRemove.forEach(v => this.deleteVersion(path, v.id));
+        toRemove.forEach((v) => this.deleteVersion(path, v.id));
       }
     }
 
@@ -118,17 +156,19 @@ class FileVersionManager {
     try {
       const stored = localStorage.getItem(VERSION_PREFIX + this.hashPath(path));
       return stored ? JSON.parse(stored) : [];
-    } catch { return []; }
+    } catch {
+      return [];
+    }
   }
 
   /** 获取指定版本 */
   getVersion(path: string, versionId: string): FileVersion | null {
-    return this.getVersions(path).find(v => v.id === versionId) || null;
+    return this.getVersions(path).find((v) => v.id === versionId) || null;
   }
 
   /** 删除版本 */
   deleteVersion(path: string, versionId: string): void {
-    const versions = this.getVersions(path).filter(v => v.id !== versionId);
+    const versions = this.getVersions(path).filter((v) => v.id !== versionId);
     this.saveVersions(path, versions);
   }
 
@@ -139,22 +179,37 @@ class FileVersionManager {
   }
 
   /** 比较版本 */
-  compareVersions(path: string, id1: string, id2: string): { v1: FileVersion | null; v2: FileVersion | null } {
+  compareVersions(
+    path: string,
+    id1: string,
+    id2: string,
+  ): { v1: FileVersion | null; v2: FileVersion | null } {
     const versions = this.getVersions(path);
-    return { v1: versions.find(v => v.id === id1) || null, v2: versions.find(v => v.id === id2) || null };
+    return {
+      v1: versions.find((v) => v.id === id1) || null,
+      v2: versions.find((v) => v.id === id2) || null,
+    };
   }
 
   /** 清除文件所有版本 */
-  clearVersions(path: string): void { localStorage.removeItem(VERSION_PREFIX + this.hashPath(path)); }
+  clearVersions(path: string): void {
+    localStorage.removeItem(VERSION_PREFIX + this.hashPath(path));
+  }
 
   private saveVersions(path: string, versions: FileVersion[]): void {
-    try { localStorage.setItem(VERSION_PREFIX + this.hashPath(path), JSON.stringify(versions)); }
-    catch { /* quota exceeded */ }
+    try {
+      localStorage.setItem(VERSION_PREFIX + this.hashPath(path), JSON.stringify(versions));
+    } catch {
+      /* quota exceeded */
+    }
   }
 
   private hashPath(path: string): string {
     let hash = 0;
-    for (let i = 0; i < path.length; i++) { hash = ((hash << 5) - hash) + path.charCodeAt(i); hash |= 0; }
+    for (let i = 0; i < path.length; i++) {
+      hash = (hash << 5) - hash + path.charCodeAt(i);
+      hash |= 0;
+    }
     return hash.toString(36);
   }
 }

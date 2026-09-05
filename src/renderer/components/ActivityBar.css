@@ -121,7 +121,8 @@
 }
 
 @keyframes badge-pulse {
-  0%, 100% {
+  0%,
+  100% {
     transform: scale(1);
     box-shadow: 0 0 8px rgba(139, 92, 246, 0.6);
   }

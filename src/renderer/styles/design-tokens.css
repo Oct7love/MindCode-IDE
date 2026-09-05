@@ -11,65 +11,84 @@
    * ============================================ */
 
   /* 背景层级 - 更深沉的蓝黑色调 */
-  --color-bg-base: #09090b;           /* 最深背景 - 编辑器 (Cursor 黑) */
-  --color-bg-surface: #0f0f12;        /* 面板背景 */
-  --color-bg-elevated: #151519;       /* 浮层/卡片 */
+  --color-bg-base: #09090b; /* 最深背景 - 编辑器 (Cursor 黑) */
+  --color-bg-surface: #0f0f12; /* 面板背景 */
+  --color-bg-elevated: #151519; /* 浮层/卡片 */
   --color-bg-overlay: rgba(0, 0, 0, 0.8); /* 遮罩层 */
-  --color-bg-hover: rgba(255, 255, 255, 0.03);  /* hover - 极微光 */
+  --color-bg-hover: rgba(255, 255, 255, 0.03); /* hover - 极微光 */
   --color-bg-active: rgba(255, 255, 255, 0.06); /* active */
   --color-bg-selected: rgba(59, 130, 246, 0.08); /* 选中态 - 蓝调 */
-  --color-bg-input: #0c0c0e;          /* 输入框背景 */
+  --color-bg-input: #0c0c0e; /* 输入框背景 */
   --color-bg-primary: #09090b;
   --color-bg-secondary: #0f0f12;
 
   /* 边框与分割 - 更细腻的边缘 */
   --color-border: rgba(255, 255, 255, 0.06);
-  --color-border-subtle: rgba(255, 255, 255, 0.03);  /* 几乎不可见 */
+  --color-border-subtle: rgba(255, 255, 255, 0.03); /* 几乎不可见 */
   --color-border-default: rgba(255, 255, 255, 0.06); /* 默认边框 */
-  --color-border-strong: rgba(255, 255, 255, 0.1);  /* 强调边框 */
-  --color-border-focus: #3b82f6;      /* 聚焦边框 - 蓝 */
+  --color-border-strong: rgba(255, 255, 255, 0.1); /* 强调边框 */
+  --color-border-focus: #3b82f6; /* 聚焦边框 - 蓝 */
 
   /* 文本层级 - 更清晰的层次 */
-  --color-text-primary: #fafafa;      /* 主要文本 - 纯净白 */
-  --color-text-secondary: #a1a1aa;    /* 次要文本 */
-  --color-text-tertiary: #71717a;     /* 辅助文本 */
-  --color-text-muted: #52525b;        /* 静音文本 */
-  --color-text-disabled: #3f3f46;     /* 禁用态 */
-  --color-text-inverse: #09090b;      /* 反色文本 */
-  --color-text-link: #60a5fa;         /* 链接 - 亮蓝 */
+  --color-text-primary: #fafafa; /* 主要文本 - 纯净白 */
+  --color-text-secondary: #a1a1aa; /* 次要文本 */
+  --color-text-tertiary: #71717a; /* 辅助文本 */
+  --color-text-muted: #52525b; /* 静音文本 */
+  --color-text-disabled: #3f3f46; /* 禁用态 */
+  --color-text-inverse: #09090b; /* 反色文本 */
+  --color-text-link: #60a5fa; /* 链接 - 亮蓝 */
 
   /* 强调色 - 蓝色系 (Cursor 风格) */
-  --color-accent-primary: #3b82f6;    /* 主强调 - 经典蓝 */
-  --color-accent-secondary: #60a5fa;  /* 次强调 - 亮蓝 */
-  --color-accent-tertiary: #93c5fd;   /* 弱强调 */
-  --color-accent-blue: #3b82f6;       /* 蓝色 */
-  
+  --color-accent-primary: #3b82f6; /* 主强调 - 经典蓝 */
+  --color-accent-secondary: #60a5fa; /* 次强调 - 亮蓝 */
+  --color-accent-tertiary: #93c5fd; /* 弱强调 */
+  --color-accent-blue: #3b82f6; /* 蓝色 */
+
   /* AI 强调色 - 紫+青渐变 */
-  --color-accent-ai: #8b5cf6;         /* AI 紫 */
+  --color-accent-ai: #8b5cf6; /* AI 紫 */
   --color-accent-ai-secondary: #06b6d4; /* AI 青 */
   --color-accent-ai-glow: rgba(139, 92, 246, 0.4);
-  --color-accent-cyan: #06b6d4;       /* 青色强调 */
+  --color-accent-cyan: #06b6d4; /* 青色强调 */
   --color-accent-cyan-glow: rgba(6, 182, 212, 0.35);
 
   /* Logo 主题变量 - 暗色主题（银灰+科技紫蓝） */
-  --logo-base-light: #e0e0e8;         /* 钻石最亮面 */
-  --logo-base-mid: #9090a0;           /* 钻石中间色 */
-  --logo-base-dark: #505060;          /* 钻石暗面 */
-  --logo-base-shadow: #303040;        /* 钻石阴影 */
-  --logo-accent-1: #8b5cf6;           /* 科技紫 */
-  --logo-accent-2: #3b82f6;           /* 蓝色 */
-  --logo-accent-3: #06b6d4;           /* 青色 */
+  --logo-base-light: #e0e0e8; /* 钻石最亮面 */
+  --logo-base-mid: #9090a0; /* 钻石中间色 */
+  --logo-base-dark: #505060; /* 钻石暗面 */
+  --logo-base-shadow: #303040; /* 钻石阴影 */
+  --logo-accent-1: #8b5cf6; /* 科技紫 */
+  --logo-accent-2: #3b82f6; /* 蓝色 */
+  --logo-accent-3: #06b6d4; /* 青色 */
   --logo-glow: rgba(139, 92, 246, 0.25); /* 紫色辉光 */
   --logo-highlight: rgba(255, 255, 255, 0.4); /* 高光 */
-  --logo-m-gradient-start: #c0c0d0;   /* M字亮面 */
-  --logo-m-gradient-end: #707080;     /* M字暗面 */
+  --logo-m-gradient-start: #c0c0d0; /* M字亮面 */
+  --logo-m-gradient-end: #707080; /* M字暗面 */
 
   /* 渐变 - 更柔和 */
   --gradient-ai: linear-gradient(135deg, #8b5cf6 0%, #3b82f6 50%, #06b6d4 100%);
-  --gradient-ai-subtle: linear-gradient(135deg, rgba(139, 92, 246, 0.12) 0%, rgba(59, 130, 246, 0.12) 50%, rgba(6, 182, 212, 0.12) 100%);
-  --gradient-surface: linear-gradient(180deg, rgba(255,255,255,0.015) 0%, rgba(255,255,255,0) 100%);
-  --gradient-shine: linear-gradient(90deg, transparent 0%, rgba(255,255,255,0.03) 50%, transparent 100%);
-  --gradient-border: linear-gradient(135deg, rgba(139, 92, 246, 0.5) 0%, rgba(59, 130, 246, 0.3) 50%, rgba(6, 182, 212, 0.5) 100%);
+  --gradient-ai-subtle: linear-gradient(
+    135deg,
+    rgba(139, 92, 246, 0.12) 0%,
+    rgba(59, 130, 246, 0.12) 50%,
+    rgba(6, 182, 212, 0.12) 100%
+  );
+  --gradient-surface: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.015) 0%,
+    rgba(255, 255, 255, 0) 100%
+  );
+  --gradient-shine: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.03) 50%,
+    transparent 100%
+  );
+  --gradient-border: linear-gradient(
+    135deg,
+    rgba(139, 92, 246, 0.5) 0%,
+    rgba(59, 130, 246, 0.3) 50%,
+    rgba(6, 182, 212, 0.5) 100%
+  );
 
   /* 语义色 - 更柔和现代 */
   --color-success: #22c55e;
@@ -89,14 +108,14 @@
   --color-info-border: rgba(59, 130, 246, 0.2);
 
   /* 代码高亮色 - One Dark Pro 风格 */
-  --color-syntax-keyword: #c678dd;    /* 紫 */
-  --color-syntax-string: #98c379;     /* 绿 */
-  --color-syntax-number: #d19a66;     /* 橙 */
-  --color-syntax-function: #61afef;   /* 蓝 */
-  --color-syntax-variable: #e5c07b;   /* 金 */
-  --color-syntax-type: #e5c07b;       /* 金 */
-  --color-syntax-comment: #5c6370;    /* 灰 */
-  --color-syntax-operator: #56b6c2;   /* 青 */
+  --color-syntax-keyword: #c678dd; /* 紫 */
+  --color-syntax-string: #98c379; /* 绿 */
+  --color-syntax-number: #d19a66; /* 橙 */
+  --color-syntax-function: #61afef; /* 蓝 */
+  --color-syntax-variable: #e5c07b; /* 金 */
+  --color-syntax-type: #e5c07b; /* 金 */
+  --color-syntax-comment: #5c6370; /* 灰 */
+  --color-syntax-operator: #56b6c2; /* 青 */
 
   /* Diff 颜色 */
   --color-diff-add-bg: rgba(34, 197, 94, 0.06);
@@ -118,7 +137,7 @@
   /* AI 消息卡片 */
   --msg-ai-bg: rgba(255, 255, 255, 0.02);
   --msg-ai-border: rgba(255, 255, 255, 0.06);
-  --msg-ai-border-hover: rgba(255, 255, 255, 0.10);
+  --msg-ai-border-hover: rgba(255, 255, 255, 0.1);
   --msg-ai-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
   --msg-ai-radius: 14px;
 
@@ -154,12 +173,14 @@
    * ============================================ */
 
   /* UI 字体 - 系统原生字体栈，确保跨平台最佳显示效果 */
-  --font-family-ui: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans",
-                    Helvetica, Arial, sans-serif, "Apple Color Emoji", "Segoe UI Emoji";
+  --font-family-ui:
+    -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif,
+    "Apple Color Emoji", "Segoe UI Emoji";
 
   /* 代码字体 - 优先使用系统等宽字体 */
-  --font-family-code: "Cascadia Code", "Fira Code", "JetBrains Mono",
-                      "SF Mono", "Consolas", "Liberation Mono", monospace;
+  --font-family-code:
+    "Cascadia Code", "Fira Code", "JetBrains Mono", "SF Mono", "Consolas", "Liberation Mono",
+    monospace;
   --font-family-mono: var(--font-family-code);
 
   /* 字号 - 紧凑版本 (Cursor 风格) */
@@ -278,11 +299,10 @@
   --shadow-focus-ring: 0 0 0 2px var(--color-bg-base), 0 0 0 4px rgba(59, 130, 246, 0.4);
 
   /* AI 光晕效果 - 更强烈 */
-  --shadow-glow-ai: 0 0 15px rgba(139, 92, 246, 0.35),
-                    0 0 30px rgba(59, 130, 246, 0.15);
-  --shadow-glow-ai-intense: 0 0 20px rgba(139, 92, 246, 0.5),
-                            0 0 40px rgba(59, 130, 246, 0.25),
-                            0 0 60px rgba(6, 182, 212, 0.15);
+  --shadow-glow-ai: 0 0 15px rgba(139, 92, 246, 0.35), 0 0 30px rgba(59, 130, 246, 0.15);
+  --shadow-glow-ai-intense:
+    0 0 20px rgba(139, 92, 246, 0.5), 0 0 40px rgba(59, 130, 246, 0.25),
+    0 0 60px rgba(6, 182, 212, 0.15);
   --shadow-glow-cyan: 0 0 15px rgba(6, 182, 212, 0.35);
   --shadow-glow-blue: 0 0 15px rgba(59, 130, 246, 0.35);
 
@@ -304,12 +324,12 @@
   --duration-elaborate: 500ms;
 
   /* 缓动曲线 - Vercel 风格 */
-  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);         /* 流畅出 */
-  --ease-in: cubic-bezier(0.64, 0, 0.78, 0);          /* 流畅入 */
-  --ease-in-out: cubic-bezier(0.45, 0, 0.55, 1);     /* 对称 */
-  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);  /* 弹性 */
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1); /* 流畅出 */
+  --ease-in: cubic-bezier(0.64, 0, 0.78, 0); /* 流畅入 */
+  --ease-in-out: cubic-bezier(0.45, 0, 0.55, 1); /* 对称 */
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1); /* 弹性 */
   --ease-bounce: cubic-bezier(0.68, -0.55, 0.265, 1.55);
-  --ease-smooth: cubic-bezier(0.4, 0, 0.2, 1);       /* 平滑 */
+  --ease-smooth: cubic-bezier(0.4, 0, 0.2, 1); /* 平滑 */
 
   /* ============================================
    * Z-Index 层级
@@ -427,8 +447,13 @@
   --logo-m-gradient-end: #585868;
 
   /* 渐变 - 浅色版本 */
-  --gradient-ai-subtle: linear-gradient(135deg, rgba(124, 58, 237, 0.08) 0%, rgba(0, 120, 212, 0.08) 50%, rgba(8, 145, 178, 0.08) 100%);
-  --gradient-surface: linear-gradient(180deg, rgba(0,0,0,0.01) 0%, rgba(0,0,0,0) 100%);
+  --gradient-ai-subtle: linear-gradient(
+    135deg,
+    rgba(124, 58, 237, 0.08) 0%,
+    rgba(0, 120, 212, 0.08) 50%,
+    rgba(8, 145, 178, 0.08) 100%
+  );
+  --gradient-surface: linear-gradient(180deg, rgba(0, 0, 0, 0.01) 0%, rgba(0, 0, 0, 0) 100%);
 
   /* 语义色 - 浅色版 */
   --color-success-bg: rgba(34, 197, 94, 0.1);
@@ -556,4 +581,3 @@
   --diff-removed-gutter-bg: #440000;
   --diff-removed-text: #ff6666;
 }
-

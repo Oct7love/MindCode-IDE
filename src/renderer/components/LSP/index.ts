@@ -1,2 +1,2 @@
-export { LSPStatus } from './LSPStatus';
-export { DiagnosticsPanel } from './DiagnosticsPanel';
+export { LSPStatus } from "./LSPStatus";
+export { DiagnosticsPanel } from "./DiagnosticsPanel";

@@ -40,5 +40,9 @@
   cursor: not-allowed;
 }
 
-.quick-action-icon { font-size: 12px; }
-.quick-action-label { font-weight: 500; }
+.quick-action-icon {
+  font-size: 12px;
+}
+.quick-action-label {
+  font-weight: 500;
+}

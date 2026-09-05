@@ -3,8 +3,8 @@
  * 用于求值表达式
  */
 
-import React, { useState, useRef, useEffect } from 'react';
-import type { DebugSession } from '../../../core/debugger';
+import React, { useState, useRef, useEffect } from "react";
+import type { DebugSession } from "../../../core/debugger";
 
 interface DebugConsoleProps {
   session: DebugSession | null;
@@ -13,14 +13,14 @@ interface DebugConsoleProps {
 
 interface ConsoleEntry {
   id: string;
-  type: 'input' | 'output' | 'error';
+  type: "input" | "output" | "error";
   content: string;
   timestamp: number;
 }
 
 export const DebugConsole: React.FC<DebugConsoleProps> = ({ session, onEvaluate }) => {
   const [entries, setEntries] = useState<ConsoleEntry[]>([]);
-  const [input, setInput] = useState('');
+  const [input, setInput] = useState("");
   const [history, setHistory] = useState<string[]>([]);
   const [historyIndex, setHistoryIndex] = useState(-1);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -40,47 +40,56 @@ export const DebugConsole: React.FC<DebugConsoleProps> = ({ session, onEvaluate 
     const entryId = Date.now().toString();
 
     // 添加输入
-    setEntries(prev => [...prev, {
-      id: entryId + '-input',
-      type: 'input',
-      content: expr,
-      timestamp: Date.now()
-    }]);
+    setEntries((prev) => [
+      ...prev,
+      {
+        id: entryId + "-input",
+        type: "input",
+        content: expr,
+        timestamp: Date.now(),
+      },
+    ]);
 
     // 添加到历史
-    setHistory(prev => [...prev, expr]);
+    setHistory((prev) => [...prev, expr]);
     setHistoryIndex(-1);
-    setInput('');
+    setInput("");
 
     try {
       const result = await onEvaluate(expr);
-      setEntries(prev => [...prev, {
-        id: entryId + '-output',
-        type: 'output',
-        content: result,
-        timestamp: Date.now()
-      }]);
+      setEntries((prev) => [
+        ...prev,
+        {
+          id: entryId + "-output",
+          type: "output",
+          content: result,
+          timestamp: Date.now(),
+        },
+      ]);
     } catch (error: any) {
-      setEntries(prev => [...prev, {
-        id: entryId + '-error',
-        type: 'error',
-        content: error.message || 'Evaluation failed',
-        timestamp: Date.now()
-      }]);
+      setEntries((prev) => [
+        ...prev,
+        {
+          id: entryId + "-error",
+          type: "error",
+          content: error.message || "Evaluation failed",
+          timestamp: Date.now(),
+        },
+      ]);
     }
   };
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
-    if (e.key === 'Enter') {
+    if (e.key === "Enter") {
       handleEvaluate();
-    } else if (e.key === 'ArrowUp') {
+    } else if (e.key === "ArrowUp") {
       e.preventDefault();
       if (history.length > 0) {
         const newIndex = historyIndex < history.length - 1 ? historyIndex + 1 : historyIndex;
         setHistoryIndex(newIndex);
         setInput(history[history.length - 1 - newIndex]);
       }
-    } else if (e.key === 'ArrowDown') {
+    } else if (e.key === "ArrowDown") {
       e.preventDefault();
       if (historyIndex > 0) {
         const newIndex = historyIndex - 1;
@@ -88,7 +97,7 @@ export const DebugConsole: React.FC<DebugConsoleProps> = ({ session, onEvaluate 
         setInput(history[history.length - 1 - newIndex]);
       } else if (historyIndex === 0) {
         setHistoryIndex(-1);
-        setInput('');
+        setInput("");
       }
     }
   };
@@ -103,15 +112,15 @@ export const DebugConsole: React.FC<DebugConsoleProps> = ({ session, onEvaluate 
         <span className="console-title">Debug Console</span>
         <button className="clear-btn" onClick={clearConsole} title="Clear Console">
           <svg viewBox="0 0 16 16" width="14" height="14" fill="currentColor">
-            <path d="M8 1L1 8l7 7 7-7-7-7zM7 11H6V6h1v5zm2 0H8V6h1v5z"/>
+            <path d="M8 1L1 8l7 7 7-7-7-7zM7 11H6V6h1v5zm2 0H8V6h1v5z" />
           </svg>
         </button>
       </div>
 
       <div className="console-entries" ref={listRef}>
-        {entries.map(entry => (
+        {entries.map((entry) => (
           <div key={entry.id} className={`console-entry entry-${entry.type}`}>
-            {entry.type === 'input' && <span className="entry-prompt">&gt; </span>}
+            {entry.type === "input" && <span className="entry-prompt">&gt; </span>}
             <span className="entry-content">{entry.content}</span>
           </div>
         ))}

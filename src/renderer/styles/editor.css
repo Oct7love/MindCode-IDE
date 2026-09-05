@@ -42,8 +42,13 @@
 }
 
 @keyframes loadingFade {
-  0%, 100% { opacity: 0.5; }
-  50% { opacity: 1; }
+  0%,
+  100% {
+    opacity: 0.5;
+  }
+  50% {
+    opacity: 1;
+  }
 }
 
 /* 渐变旋转加载器 */
@@ -59,7 +64,7 @@
 }
 
 .loading-spinner::before {
-  content: '';
+  content: "";
   position: absolute;
   inset: -3px;
   border: 3px solid transparent;
@@ -149,7 +154,9 @@
   background: var(--color-bg-elevated) !important;
   border: 1px solid var(--color-border-default) !important;
   border-radius: var(--radius-lg) !important;
-  box-shadow: var(--shadow-lg), 0 0 0 1px rgba(139, 92, 246, 0.1) !important;
+  box-shadow:
+    var(--shadow-lg),
+    0 0 0 1px rgba(139, 92, 246, 0.1) !important;
   padding: var(--space-1) !important;
   backdrop-filter: var(--backdrop-blur);
 }
@@ -189,23 +196,21 @@
   background: var(--color-bg-elevated) !important;
   border: 1px solid var(--color-border-default) !important;
   border-radius: var(--radius-lg) !important;
-  box-shadow: var(--shadow-lg), 0 0 30px rgba(139, 92, 246, 0.1) !important;
+  box-shadow:
+    var(--shadow-lg),
+    0 0 30px rgba(139, 92, 246, 0.1) !important;
   backdrop-filter: var(--backdrop-blur);
 }
 
 /* 顶部渐变光效 */
 .monaco-editor .suggest-widget::before {
-  content: '';
+  content: "";
   position: absolute;
   top: 0;
   left: 0;
   right: 0;
   height: 1px;
-  background: linear-gradient(90deg,
-    transparent 0%,
-    rgba(139, 92, 246, 0.4) 50%,
-    transparent 100%
-  );
+  background: linear-gradient(90deg, transparent 0%, rgba(139, 92, 246, 0.4) 50%, transparent 100%);
   pointer-events: none;
   z-index: 1;
 }
@@ -250,22 +255,20 @@
   background: var(--color-bg-elevated) !important;
   border: 1px solid var(--color-border-default) !important;
   border-radius: var(--radius-lg) !important;
-  box-shadow: var(--shadow-lg), 0 0 20px rgba(0, 0, 0, 0.3) !important;
+  box-shadow:
+    var(--shadow-lg),
+    0 0 20px rgba(0, 0, 0, 0.3) !important;
   backdrop-filter: var(--backdrop-blur);
 }
 
 .monaco-editor .monaco-hover::before {
-  content: '';
+  content: "";
   position: absolute;
   top: 0;
   left: 0;
   right: 0;
   height: 1px;
-  background: linear-gradient(90deg,
-    transparent 0%,
-    rgba(139, 92, 246, 0.3) 50%,
-    transparent 100%
-  );
+  background: linear-gradient(90deg, transparent 0%, rgba(139, 92, 246, 0.3) 50%, transparent 100%);
   pointer-events: none;
 }
 
@@ -290,7 +293,9 @@
   background: var(--color-bg-elevated) !important;
   border: 1px solid var(--color-border-default) !important;
   border-radius: var(--radius-lg) !important;
-  box-shadow: var(--shadow-lg), 0 0 30px rgba(139, 92, 246, 0.1) !important;
+  box-shadow:
+    var(--shadow-lg),
+    0 0 30px rgba(139, 92, 246, 0.1) !important;
   padding: var(--space-3) !important;
   top: 10px !important;
   right: 20px !important;
@@ -298,7 +303,7 @@
 
 /* 顶部渐变光效 */
 .monaco-editor .find-widget::before {
-  content: '';
+  content: "";
   position: absolute;
   top: 0;
   left: 0;
@@ -439,7 +444,7 @@
 }
 
 .monaco-editor .ai-suggestion-decoration::before {
-  content: '';
+  content: "";
   position: absolute;
   left: 0;
   top: 0;
@@ -467,13 +472,13 @@
 
 /* Ghost text 主体样式 */
 .monaco-editor .ghost-text {
-  color: #6B7280 !important;
+  color: #6b7280 !important;
   font-style: italic !important;
   opacity: 0.75;
 }
 
 .monaco-editor .ghost-text-decoration-preview {
-  color: #6B7280 !important;
+  color: #6b7280 !important;
   font-style: italic !important;
 }
 
@@ -487,7 +492,9 @@
   background: var(--color-bg-elevated) !important;
   border: 1px solid var(--color-border-default) !important;
   border-radius: var(--radius-lg) !important;
-  box-shadow: var(--shadow-md), 0 0 15px rgba(139, 92, 246, 0.1) !important;
+  box-shadow:
+    var(--shadow-md),
+    0 0 15px rgba(139, 92, 246, 0.1) !important;
   backdrop-filter: var(--backdrop-blur);
   padding: var(--space-1) var(--space-2) !important;
   gap: var(--space-2) !important;
@@ -495,17 +502,13 @@
 
 /* 工具栏顶部光效 */
 .monaco-editor .inlineSuggestionsHintsWidget::before {
-  content: '';
+  content: "";
   position: absolute;
   top: 0;
   left: 0;
   right: 0;
   height: 1px;
-  background: linear-gradient(90deg,
-    transparent 0%,
-    rgba(139, 92, 246, 0.4) 50%,
-    transparent 100%
-  );
+  background: linear-gradient(90deg, transparent 0%, rgba(139, 92, 246, 0.4) 50%, transparent 100%);
   pointer-events: none;
   border-radius: var(--radius-lg) var(--radius-lg) 0 0;
 }
@@ -542,7 +545,7 @@
 
 /* 多行 ghost text 样式 */
 .monaco-editor .ghost-text-hint-content {
-  color: #6B7280 !important;
+  color: #6b7280 !important;
   border-left: 2px solid rgba(139, 92, 246, 0.3) !important;
   padding-left: var(--space-2) !important;
   margin-left: var(--space-1) !important;
@@ -620,23 +623,21 @@
   background: var(--color-bg-elevated) !important;
   border: 1px solid var(--color-border-default) !important;
   border-radius: var(--radius-lg) !important;
-  box-shadow: var(--shadow-md), 0 0 20px rgba(139, 92, 246, 0.1) !important;
+  box-shadow:
+    var(--shadow-md),
+    0 0 20px rgba(139, 92, 246, 0.1) !important;
   backdrop-filter: var(--backdrop-blur);
 }
 
 /* 顶部渐变光效 */
 .monaco-editor .parameter-hints-widget::before {
-  content: '';
+  content: "";
   position: absolute;
   top: 0;
   left: 0;
   right: 0;
   height: 1px;
-  background: linear-gradient(90deg,
-    transparent 0%,
-    rgba(139, 92, 246, 0.3) 50%,
-    transparent 100%
-  );
+  background: linear-gradient(90deg, transparent 0%, rgba(139, 92, 246, 0.3) 50%, transparent 100%);
   pointer-events: none;
 }
 
@@ -727,19 +728,23 @@
  * ============================================ */
 
 .monaco-editor .squiggly-error {
-  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='4' height='3'%3E%3Cpath fill='none' stroke='%23f87171' stroke-width='1' d='M0 2.5 L1 0.5 L2 2.5 L3 0.5 L4 2.5'/%3E%3C/svg%3E") repeat-x bottom left !important;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='4' height='3'%3E%3Cpath fill='none' stroke='%23f87171' stroke-width='1' d='M0 2.5 L1 0.5 L2 2.5 L3 0.5 L4 2.5'/%3E%3C/svg%3E")
+    repeat-x bottom left !important;
 }
 
 .monaco-editor .squiggly-warning {
-  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='4' height='3'%3E%3Cpath fill='none' stroke='%23fbbf24' stroke-width='1' d='M0 2.5 L1 0.5 L2 2.5 L3 0.5 L4 2.5'/%3E%3C/svg%3E") repeat-x bottom left !important;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='4' height='3'%3E%3Cpath fill='none' stroke='%23fbbf24' stroke-width='1' d='M0 2.5 L1 0.5 L2 2.5 L3 0.5 L4 2.5'/%3E%3C/svg%3E")
+    repeat-x bottom left !important;
 }
 
 .monaco-editor .squiggly-info {
-  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='4' height='3'%3E%3Cpath fill='none' stroke='%2360a5fa' stroke-width='1' d='M0 2.5 L1 0.5 L2 2.5 L3 0.5 L4 2.5'/%3E%3C/svg%3E") repeat-x bottom left !important;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='4' height='3'%3E%3Cpath fill='none' stroke='%2360a5fa' stroke-width='1' d='M0 2.5 L1 0.5 L2 2.5 L3 0.5 L4 2.5'/%3E%3C/svg%3E")
+    repeat-x bottom left !important;
 }
 
 .monaco-editor .squiggly-hint {
-  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='4' height='3'%3E%3Cpath fill='none' stroke='%238b5cf6' stroke-width='1' d='M0 2.5 L1 0.5 L2 2.5 L3 0.5 L4 2.5'/%3E%3C/svg%3E") repeat-x bottom left !important;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='4' height='3'%3E%3Cpath fill='none' stroke='%238b5cf6' stroke-width='1' d='M0 2.5 L1 0.5 L2 2.5 L3 0.5 L4 2.5'/%3E%3C/svg%3E")
+    repeat-x bottom left !important;
 }
 
 /* ============================================
@@ -792,11 +797,13 @@
   background: var(--color-bg-elevated) !important;
   border: 1px solid var(--color-border-default) !important;
   border-radius: var(--radius-xl) !important;
-  box-shadow: var(--shadow-xl), 0 0 40px rgba(139, 92, 246, 0.15) !important;
+  box-shadow:
+    var(--shadow-xl),
+    0 0 40px rgba(139, 92, 246, 0.15) !important;
 }
 
 .monaco-editor .quick-input-widget::before {
-  content: '';
+  content: "";
   position: absolute;
   top: 0;
   left: 0;

@@ -1,1 +1,1 @@
-export { StatusBar, StatusBar as default } from './StatusBar';
+export { StatusBar, StatusBar as default } from "./StatusBar";

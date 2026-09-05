@@ -5,10 +5,10 @@
   --chat-panel-width: 420px;
   --chat-panel-min-width: 320px;
   --chat-panel-max-width: 600px;
-  
+
   /* === 字体 - 紧凑版 === */
-  --chat-font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-  --chat-font-mono: 'JetBrains Mono', 'SF Mono', 'Fira Code', Consolas, monospace;
+  --chat-font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --chat-font-mono: "JetBrains Mono", "SF Mono", "Fira Code", Consolas, monospace;
   --chat-font-size-xs: 10px;
   --chat-font-size-sm: 11px;
   --chat-font-size-base: 12px;
@@ -16,7 +16,7 @@
   --chat-font-size-code: 11px;
   --chat-line-height: 1.45;
   --chat-line-height-code: 1.4;
-  
+
   /* === 间距 - 紧凑版 === */
   --chat-spacing-xs: 3px;
   --chat-spacing-sm: 6px;
@@ -25,19 +25,19 @@
   --chat-spacing-xl: 20px;
   --chat-message-gap: 12px;
   --chat-block-gap: 10px;
-  
+
   /* === 圆角 === */
   --chat-radius-sm: 4px;
   --chat-radius-md: 6px;
   --chat-radius-lg: 8px;
   --chat-radius-xl: 12px;
-  
+
   /* === 阴影 === */
-  --chat-shadow-sm: 0 1px 2px rgba(0,0,0,0.1);
-  --chat-shadow-md: 0 2px 8px rgba(0,0,0,0.15);
-  --chat-shadow-lg: 0 4px 16px rgba(0,0,0,0.2);
-  --chat-shadow-dropdown: 0 12px 48px rgba(0,0,0,0.5);
-  
+  --chat-shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.1);
+  --chat-shadow-md: 0 2px 8px rgba(0, 0, 0, 0.15);
+  --chat-shadow-lg: 0 4px 16px rgba(0, 0, 0, 0.2);
+  --chat-shadow-dropdown: 0 12px 48px rgba(0, 0, 0, 0.5);
+
   /* === 过渡 === */
   --chat-transition-fast: 100ms ease;
   --chat-transition-base: 150ms ease;
@@ -45,32 +45,33 @@
 }
 
 /* === Dark Theme (默认) === */
-:root, [data-theme-type="dark"] {
+:root,
+[data-theme-type="dark"] {
   --chat-bg: #1e1e1e;
   --chat-bg-secondary: #252526;
   --chat-bg-tertiary: #2d2d30;
   --chat-bg-hover: #333333;
   --chat-bg-active: #3c3c3c;
-  
+
   --chat-text-primary: #e0e0e0;
   --chat-text-secondary: #a0a0a0;
   --chat-text-tertiary: #6e6e6e;
   --chat-text-inverse: #1e1e1e;
-  
+
   --chat-border: #3c3c3c;
   --chat-border-light: #2d2d30;
   --chat-border-focus: #0078d4;
-  
+
   --chat-user-bg: #2d4a3e;
   --chat-user-border: #3d5a4e;
   --chat-assistant-bg: transparent;
   --chat-assistant-border: transparent;
-  
+
   --chat-code-bg: #1a1a1a;
   --chat-code-header: #252526;
   --chat-code-border: #333333;
   --chat-code-text: #d4d4d4;
-  
+
   --chat-callout-info-bg: rgba(0, 120, 212, 0.15);
   --chat-callout-info-border: #0078d4;
   --chat-callout-info-text: #6cb6ff;
@@ -83,11 +84,11 @@
   --chat-callout-success-bg: rgba(82, 196, 26, 0.1);
   --chat-callout-success-border: #52c41a;
   --chat-callout-success-text: #6bff9f;
-  
+
   --chat-accent: #0078d4;
   --chat-accent-hover: #1a8ae6;
   --chat-accent-active: #006abc;
-  
+
   --chat-danger: #f14c4c;
   --chat-danger-hover: #f36c6c;
   --chat-success: #52c41a;
@@ -144,10 +145,10 @@
   --chat-warning: #faad14;
 
   /* 阴影 - 浅色版 */
-  --chat-shadow-sm: 0 1px 2px rgba(0,0,0,0.05);
-  --chat-shadow-md: 0 2px 8px rgba(0,0,0,0.08);
-  --chat-shadow-lg: 0 4px 16px rgba(0,0,0,0.1);
-  --chat-shadow-dropdown: 0 12px 48px rgba(0,0,0,0.15);
+  --chat-shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.05);
+  --chat-shadow-md: 0 2px 8px rgba(0, 0, 0, 0.08);
+  --chat-shadow-lg: 0 4px 16px rgba(0, 0, 0, 0.1);
+  --chat-shadow-dropdown: 0 12px 48px rgba(0, 0, 0, 0.15);
 }
 
 /* === High Contrast Theme === */

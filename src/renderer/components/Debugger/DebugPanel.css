@@ -377,7 +377,7 @@
   flex: 1;
   overflow-y: auto;
   padding: 8px 12px;
-  font-family: 'Consolas', 'Monaco', monospace;
+  font-family: "Consolas", "Monaco", monospace;
   font-size: 12px;
 }
 
@@ -420,7 +420,7 @@
 .input-prompt {
   color: var(--vscode-debugConsole-sourceForeground);
   margin-right: 6px;
-  font-family: 'Consolas', 'Monaco', monospace;
+  font-family: "Consolas", "Monaco", monospace;
 }
 
 .console-input {
@@ -428,7 +428,7 @@
   background: transparent;
   border: none;
   color: var(--vscode-input-foreground);
-  font-family: 'Consolas', 'Monaco', monospace;
+  font-family: "Consolas", "Monaco", monospace;
   font-size: 12px;
   outline: none;
 }

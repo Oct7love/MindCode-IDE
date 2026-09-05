@@ -14,13 +14,14 @@
 
 /* Top gradient line */
 .diff-block::before {
-  content: '';
+  content: "";
   position: absolute;
   top: 0;
   left: 0;
   right: 0;
   height: 1px;
-  background: linear-gradient(90deg,
+  background: linear-gradient(
+    90deg,
     transparent 0%,
     rgba(245, 158, 11, 0.5) 30%,
     rgba(34, 197, 94, 0.5) 70%,
@@ -462,7 +463,8 @@
 }
 
 .diff-block-applied::before {
-  background: linear-gradient(90deg,
+  background: linear-gradient(
+    90deg,
     transparent 0%,
     rgba(34, 197, 94, 0.5) 30%,
     rgba(34, 197, 94, 0.5) 70%,
@@ -476,7 +478,8 @@
 }
 
 .diff-block-rejected::before {
-  background: linear-gradient(90deg,
+  background: linear-gradient(
+    90deg,
     transparent 0%,
     rgba(113, 113, 122, 0.3) 30%,
     rgba(113, 113, 122, 0.3) 70%,
@@ -495,7 +498,9 @@
 }
 
 @keyframes diffBlockSpin {
-  to { transform: rotate(360deg); }
+  to {
+    transform: rotate(360deg);
+  }
 }
 
 /* Focus visible */

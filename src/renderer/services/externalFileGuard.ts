@@ -15,9 +15,7 @@ export function applyExternalDiskChange(
     return "ignored";
   }
   const store = useFileStore.getState();
-  const file = store.openFiles.find(
-    (f) => f.path === path && !f.isUntitled && !f.isPreview,
-  );
+  const file = store.openFiles.find((f) => f.path === path && !f.isUntitled && !f.isPreview);
   if (!file) return "ignored";
   if (diskContent === file.content) return "ignored";
   if (!file.isDirty) {

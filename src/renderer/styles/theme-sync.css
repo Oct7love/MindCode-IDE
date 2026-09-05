@@ -46,13 +46,16 @@
 /* Logo 动画与交互 */
 .mindcode-logo {
   animation: logoFloat 6s ease-in-out infinite;
-  transition: transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1), filter 0.3s ease;
+  transition:
+    transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1),
+    filter 0.3s ease;
   cursor: pointer;
 }
 
 .mindcode-logo:hover {
   transform: scale(1.08) translateY(-2px);
-  filter: drop-shadow(0 8px 16px rgba(0,0,0,0.4)) drop-shadow(0 0 25px var(--logo-glow, rgba(139,92,246,0.4))) !important;
+  filter: drop-shadow(0 8px 16px rgba(0, 0, 0, 0.4))
+    drop-shadow(0 0 25px var(--logo-glow, rgba(139, 92, 246, 0.4))) !important;
 }
 
 .mindcode-logo:active {
@@ -60,8 +63,13 @@
 }
 
 @keyframes logoFloat {
-  0%, 100% { transform: translateY(0); }
-  50% { transform: translateY(-4px); }
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-4px);
+  }
 }
 
 /* Logo容器 - 无边框，纯透明 */
@@ -79,7 +87,9 @@
 
 /* 欢迎页标题缩放效果 - 直接hover生效 */
 .welcome h1 {
-  transition: transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1), text-shadow 0.3s ease;
+  transition:
+    transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1),
+    text-shadow 0.3s ease;
   cursor: default;
   display: inline-block;
 }
@@ -90,7 +100,10 @@
 }
 
 .welcome-subtitle {
-  transition: transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1), color 0.3s ease, letter-spacing 0.3s ease;
+  transition:
+    transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1),
+    color 0.3s ease,
+    letter-spacing 0.3s ease;
   cursor: default;
   display: inline-block;
 }
@@ -114,16 +127,16 @@
   --premium-bg-elevated: var(--color-bg-elevated);
   --premium-bg-hover: var(--color-bg-hover);
   --premium-bg-active: var(--color-bg-active);
-  
+
   --premium-border: var(--color-border);
   --premium-border-hover: var(--color-border-strong);
   --premium-border-focus: var(--color-accent-primary);
-  
+
   --premium-text-primary: var(--color-text-primary);
   --premium-text-secondary: var(--color-text-secondary);
   --premium-text-tertiary: var(--color-text-tertiary);
   --premium-text-muted: var(--color-text-muted);
-  
+
   --premium-accent: var(--color-accent-primary);
   --premium-accent-secondary: var(--color-accent-primary);
   --premium-accent-glow: var(--color-accent-primary);
@@ -359,7 +372,10 @@ body {
 /* 消息样式 */
 .message-avatar.assistant,
 .ai-msg.assistant .ai-msg-avatar {
-  background: var(--gradient-ai, linear-gradient(135deg, var(--color-accent-ai) 0%, var(--color-accent-primary) 100%));
+  background: var(
+    --gradient-ai,
+    linear-gradient(135deg, var(--color-accent-ai) 0%, var(--color-accent-primary) 100%)
+  );
 }
 
 .message-avatar.user,
@@ -584,8 +600,9 @@ select:focus {
 .theme-transitioning *,
 .theme-transitioning *::before,
 .theme-transitioning *::after {
-  transition: background-color 200ms ease, 
-              border-color 200ms ease, 
-              color 200ms ease,
-              box-shadow 200ms ease !important;
+  transition:
+    background-color 200ms ease,
+    border-color 200ms ease,
+    color 200ms ease,
+    box-shadow 200ms ease !important;
 }

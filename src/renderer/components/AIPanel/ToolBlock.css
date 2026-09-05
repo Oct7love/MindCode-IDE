@@ -13,10 +13,18 @@
 }
 
 /* 状态指示边框 */
-.tool-block-pending { border-left: 3px solid var(--color-text-muted, #71717a); }
-.tool-block-running { border-left: 3px solid var(--color-accent-ai, #8b5cf6); }
-.tool-block-success { border-left: 3px solid var(--color-success, #22c55e); }
-.tool-block-failed { border-left: 3px solid var(--color-error, #ef4444); }
+.tool-block-pending {
+  border-left: 3px solid var(--color-text-muted, #71717a);
+}
+.tool-block-running {
+  border-left: 3px solid var(--color-accent-ai, #8b5cf6);
+}
+.tool-block-success {
+  border-left: 3px solid var(--color-success, #22c55e);
+}
+.tool-block-failed {
+  border-left: 3px solid var(--color-error, #ef4444);
+}
 
 .tool-block:hover {
   background: rgba(0, 0, 0, 0.3);
@@ -56,17 +64,27 @@
   flex-shrink: 0;
 }
 
-.tool-block-status-pending { color: var(--color-text-muted, #71717a); }
+.tool-block-status-pending {
+  color: var(--color-text-muted, #71717a);
+}
 .tool-block-status-running {
   color: var(--color-accent-ai, #8b5cf6);
   animation: toolSpin 1s linear infinite;
 }
-.tool-block-status-success { color: var(--color-success, #22c55e); }
-.tool-block-status-failed { color: var(--color-error, #ef4444); }
+.tool-block-status-success {
+  color: var(--color-success, #22c55e);
+}
+.tool-block-status-failed {
+  color: var(--color-error, #ef4444);
+}
 
 @keyframes toolSpin {
-  from { transform: rotate(0deg); }
-  to { transform: rotate(360deg); }
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
 }
 
 /* 工具信息 */
@@ -332,14 +350,27 @@
   font-size: 14px;
   line-height: 1;
 }
-.tool-compact-status-pending { color: var(--color-text-muted, #71717a); }
-.tool-compact-status-running { color: var(--color-accent-ai, #8b5cf6); animation: spin 1s linear infinite; }
-.tool-compact-status-success { color: var(--color-success, #22c55e); }
-.tool-compact-status-failed { color: var(--color-error, #ef4444); }
+.tool-compact-status-pending {
+  color: var(--color-text-muted, #71717a);
+}
+.tool-compact-status-running {
+  color: var(--color-accent-ai, #8b5cf6);
+  animation: spin 1s linear infinite;
+}
+.tool-compact-status-success {
+  color: var(--color-success, #22c55e);
+}
+.tool-compact-status-failed {
+  color: var(--color-error, #ef4444);
+}
 
 @keyframes spin {
-  from { transform: rotate(0deg); }
-  to { transform: rotate(360deg); }
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
 }
 
 .tool-compact-icon {
