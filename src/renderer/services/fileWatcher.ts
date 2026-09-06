@@ -89,7 +89,9 @@ class FileWatcher {
     try {
       if (win.mindcode?.fs?.stat) {
         const stat = await win.mindcode.fs.stat(path);
-        return stat?.mtime || null;
+        // fs:stat 返回 IPCResult<FileStat>，mtime 在 data 内且为 ISO 字符串（契约 FileStat.mtime: string）
+        const iso = stat?.data?.mtime;
+        return typeof iso === "string" ? Date.parse(iso) : null;
       }
     } catch {
       return null;
