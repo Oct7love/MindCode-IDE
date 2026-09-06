@@ -763,7 +763,7 @@ export interface IPCInvokeChannelMap {
   "fs:exists": { params: [string]; result: IPCResult<boolean> };
 
   // 设置 / 对话框
-  "settings:get": { params: [string]; result: SettingValue };
+  "settings:get": { params: [string]; result: SettingValue | undefined };
   "settings:set": { params: [string, SettingValue]; result: void };
   "dialog:showSaveDialog": {
     params: [SaveDialogOptions];

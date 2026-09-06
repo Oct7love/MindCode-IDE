@@ -50,7 +50,7 @@ export function registerSettingsHandlers(ctx: IPCContext): void {
   // 设置读写
   typedHandle("settings:get", (_event, key) => {
     // 存储层无类型，契约层收窄为 SettingValue
-    return settingsCache[key] as SettingValue;
+    return settingsCache[key] as SettingValue | undefined;
   });
 
   typedHandle("settings:set", (_event, key, value) => {
