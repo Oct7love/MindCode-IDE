@@ -28,7 +28,7 @@ export default tseslint.config(
         "warn",
         { argsIgnorePattern: "^_", varsIgnorePattern: "^_" },
       ],
-      "@typescript-eslint/no-explicit-any": "warn",
+      "@typescript-eslint/no-explicit-any": "error",
       "@typescript-eslint/consistent-type-imports": [
         "error",
         { prefer: "type-imports" },
@@ -97,6 +97,34 @@ export default tseslint.config(
         "warn",
         { allowConstantExport: true },
       ],
+    },
+  },
+
+  // M3 删除清单（docs/refactor/05_M2_M4_DESIGN.md §4.5）：这些模块 0 引用、即将整体删除，
+  // 不为它们消 any。M3 删除模块时必须同时删掉本块。
+  {
+    files: [
+      "src/renderer/contexts/**",
+      "src/renderer/stores/createStore.ts",
+      "src/renderer/i18n/**",
+      "src/renderer/components/Composer/**",
+      "src/renderer/components/StatusBarEnhanced.tsx",
+      "src/core/extensions/**",
+      "src/core/workspace/**",
+      "src/core/collab/**",
+      "src/core/remote/**",
+      "src/core/learning/**",
+      "src/core/ai/router.ts",
+      "src/core/composer/**",
+      "src/core/ai/tools/rollback.ts",
+      "src/core/ai/tools/impact-analyzer.ts",
+      "src/core/ai/tools/executor.ts",
+      "src/core/ai/tools/audit-log.ts",
+      "src/core/ai/tools/file-chunker.ts",
+      "src/types/index.ts",
+    ],
+    rules: {
+      "@typescript-eslint/no-explicit-any": "off",
     },
   }
 );
