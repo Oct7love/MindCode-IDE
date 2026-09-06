@@ -67,7 +67,6 @@ interface DebugWindow {
         file: string,
         bps: Array<{ line: number; condition?: string }>,
       ) => Promise<void>;
-      getVariables?: (sessionId: string, frameId?: number) => Promise<Variable[]>;
       evaluate?: (
         sessionId: string,
         expression: string,
@@ -285,8 +284,16 @@ class DebuggerManager {
     const session = this.getActiveSession();
     if (!session || session.state !== "paused") return [];
     try {
-      if (win?.mindcode?.debug?.getVariables)
-        return await win?.mindcode.debug.getVariables(session.id, frameId);
+      if (win?.mindcode?.debug?.getVariables) {
+        // debug:getVariables 返回 { success, variables }（DAP 变量，type 可选），映射为核心 Variable
+        const res = await win.mindcode.debug.getVariables(session.id, frameId);
+        return (res.variables ?? []).map((v) => ({
+          name: v.name,
+          value: v.value,
+          type: v.type ?? "",
+          variablesReference: v.variablesReference,
+        }));
+      }
     } catch (e) {
       console.error("[Debugger] 获取变量失败:", e);
     }

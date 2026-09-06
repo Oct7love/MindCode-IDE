@@ -31,7 +31,6 @@ import type {
   CompletionResult,
   CompletionSettings,
   DebugSessionInfo,
-  DebugVariable,
   EncodingInfo,
   FileChunkData,
   FileEntry,
@@ -44,6 +43,7 @@ import type {
   IndexSearchResult,
   IndexStats,
   IndexSymbol,
+  InvokeResult,
   IPCResult,
   LSPDetectResult,
   LSPStatus,
@@ -387,7 +387,8 @@ contextBridge.exposeInMainWorld("mindcode", {
     toggleBreakpoint: (file: string, line: number) =>
       ipcRenderer.invoke("debug:toggleBreakpoint", file, line),
     getBreakpoints: (file?: string) => ipcRenderer.invoke("debug:getBreakpoints", file),
-    getVariables: (frameId?: number) => ipcRenderer.invoke("debug:getVariables", frameId),
+    getVariables: (sessionId?: string, frameId?: number) =>
+      ipcRenderer.invoke("debug:getVariables", sessionId, frameId),
     evaluate: (expression: string, frameId?: number) =>
       ipcRenderer.invoke("debug:evaluate", expression, frameId),
     getSession: (sessionId?: string) => ipcRenderer.invoke("debug:getSession", sessionId),
@@ -596,7 +597,10 @@ declare global {
         removeBreakpoint: (breakpointId: string) => Promise<IPCResult>;
         toggleBreakpoint: (file: string, line: number) => Promise<IPCResult>;
         getBreakpoints: (file?: string) => Promise<IPCResult<DebugBreakpoint[]>>;
-        getVariables: (frameId?: number) => Promise<IPCResult<DebugVariable[]>>;
+        getVariables: (
+          sessionId?: string,
+          frameId?: number,
+        ) => Promise<InvokeResult<"debug:getVariables">>;
         // 沿用旧声明内联（与 debug-handlers 真实返回不一致），preload 契约化时改为 InvokeResult<"debug:evaluate">
         evaluate: (
           expression: string,
