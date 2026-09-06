@@ -279,12 +279,6 @@ export interface DebugConfig {
   console?: "internalConsole" | "integratedTerminal" | "externalTerminal";
 }
 
-export interface BreakpointOptions {
-  condition?: string;
-  hitCondition?: string;
-  logMessage?: string;
-}
-
 /** DAP 断点（setBreakpoints 响应） */
 export interface DebugBreakpoint {
   id?: number;

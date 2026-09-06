@@ -2,6 +2,8 @@
  * 契约一致性（静态扫描，不加载任何 handler 模块，避免 electron/sql.js 等副作用）：
  * 1. src/main 下除 _typed.ts 外不允许出现裸 ipcMain.handle/on 与 webContents/sender.send。
  * 2. typedHandle 注册的通道集合 == INVOKE_CHANNELS；typedOn == SEND_CHANNELS；sendToRenderer == EVENT_CHANNELS。
+ * 3. preload.ts：ipcRenderer.* 只允许出现在 typedInvoke/typedSend/typedOn 三个助手内；
+ *    助手调用的通道名必须在契约内；window.mindcode 类型由实现 typeof 派生，不再保留手写副本。
  * 任何一端多一个或少一个通道都会失败，防止契约再次漂移。
  */
 import { describe, it, expect } from "vitest";
@@ -79,5 +81,41 @@ describe("IPC 契约一致性（main）", () => {
       )
       .map((s) => s.file);
     expect(offenders).toEqual([]);
+  });
+});
+
+describe("IPC 契约一致性（preload）", () => {
+  // sources 刻意排除了 preload.ts（它属于 renderer 侧调用方，不是 main 侧注册方），这里单独读取
+  const preload = readFileSync(join(MAIN_DIR, "preload.ts"), "utf8");
+
+  it("preload 中 ipcRenderer.* 只出现在三个类型化助手内（invoke/send/on/removeListener 各 1 次）", () => {
+    const count = (re: RegExp): number => (preload.match(re) ?? []).length;
+    expect(count(/ipcRenderer\.invoke\(/g)).toBe(1);
+    expect(count(/ipcRenderer\.send\(/g)).toBe(1);
+    expect(count(/ipcRenderer\.on\(/g)).toBe(1);
+    expect(count(/ipcRenderer\.removeListener\(/g)).toBe(1);
+    expect(count(/ipcRenderer\.once\(/g)).toBe(0);
+    expect(count(/ipcRenderer\.(invoke|send|on|removeListener)\(/g)).toBe(4);
+  });
+
+  it("preload 使用的通道名全部在契约内", () => {
+    const src = [{ file: "preload.ts", text: preload }];
+    const invoke = collect(/typedInvoke\(\s*"([^"]+)"/g, src);
+    const send = collect(/typedSend\(\s*"([^"]+)"/g, src);
+    const on = collect(/typedOn\(\s*"([^"]+)"/g, src);
+    // 防止扫描空转：preload 未走助手时三个集合为空，下面的过滤会假阳性通过。
+    expect(invoke.size).toBeGreaterThan(0);
+    expect(send.size).toBeGreaterThan(0);
+    expect(on.size).toBeGreaterThan(0);
+    expect([...invoke].filter((c) => !(INVOKE_CHANNELS as readonly string[]).includes(c))).toEqual(
+      [],
+    );
+    expect([...send].filter((c) => !(SEND_CHANNELS as readonly string[]).includes(c))).toEqual([]);
+    expect([...on].filter((c) => !(EVENT_CHANNELS as readonly string[]).includes(c))).toEqual([]);
+  });
+
+  it("preload 不再保留手写的 window.mindcode 接口副本", () => {
+    expect(preload).toMatch(/mindcode:\s*MindcodeApi;/);
+    expect(preload).not.toMatch(/mindcode:\s*\{\s*\n\s*getVersion:/);
   });
 });

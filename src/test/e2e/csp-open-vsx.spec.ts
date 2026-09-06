@@ -51,20 +51,19 @@ test.describe("CSP / Open VSX 主进程代理", () => {
         return { exposed: false as const };
       }
       const res = await api.search({ query: "prettier", size: 5 });
-      const first = Array.isArray(res.data)
-        ? (res.data[0] as Record<string, unknown> | undefined)
-        : undefined;
+      const first = Array.isArray(res.data) ? res.data[0] : undefined;
+      // 运行时字段探测：契约类型 SanitizedExtension 静态上就没有 iconUrl/downloadUrl/files，
+      // 这里检查的是主进程代理真的没有把它们回传，所以按运行时键而不是按类型读取。
+      const fields = new Map<string, unknown>(first ? Object.entries(first) : []);
+      const files = fields.get("files") as { download?: string } | undefined;
       return {
         exposed: true as const,
         success: res.success,
         errorCode: res.errorCode,
         hasArray: Array.isArray(res.data),
-        keys: first ? Object.keys(first) : [],
-        hasIconUrl: Boolean(first && ("iconUrl" in first || first.files)),
-        hasDownloadUrl: Boolean(
-          first &&
-          ("downloadUrl" in first || (first.files as { download?: string } | undefined)?.download),
-        ),
+        keys: [...fields.keys()],
+        hasIconUrl: fields.has("iconUrl") || Boolean(files),
+        hasDownloadUrl: fields.has("downloadUrl") || Boolean(files?.download),
       };
     });
 

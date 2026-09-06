@@ -1,120 +1,126 @@
 import { contextBridge, ipcRenderer } from "electron";
 import type { IpcRendererEvent } from "electron";
 import type { ChatMessage, ToolSchema } from "../shared/types/ai";
+import type { EncodingId } from "../shared/types/encoding";
 import type {
+  EventChannel,
+  EventPayload,
+  InvokeChannel,
+  InvokeParams,
+  InvokeResult,
+  SendChannel,
+  SendParams,
   SettingValue,
   CompletionRequest,
   CompletionStreamCallbacks,
   ChatStreamCallbacks,
   ChatStreamWithToolsCallbacks,
-  StreamTokenData,
-  StreamCompleteData,
-  StreamErrorData,
-  StreamFallbackData,
-  StreamToolCallData,
-  CompletionStreamTokenData,
-  CompletionStreamDoneData,
-  CompletionStreamErrorData,
   TerminalDataEvent,
   TerminalExitEvent,
   DebugConfig,
-  BreakpointOptions,
   MenuEvent,
   LSPNotificationData,
   IndexProgress,
   IndexFileEvent,
   IndexCompleteStats,
-  SearchInFilesParams,
-  AIChatResult,
-  AIStatsResult,
-  CompletionResult,
-  CompletionSettings,
-  DebugSessionInfo,
-  EncodingInfo,
-  FileChunkData,
-  FileEntry,
-  FileListEntry,
-  FileStat,
-  GitBranch,
-  GitCommitLog,
-  GitFileStatus,
   IndexSearchQuery,
-  IndexSearchResult,
-  IndexStats,
-  IndexSymbol,
-  InvokeResult,
-  IPCResult,
-  LSPDetectResult,
-  LSPStatus,
-  MessageBoxOptions,
-  OpenDialogOptions,
-  RelatedCodeEntry,
-  SaveDialogOptions,
-  SearchMatch,
-  TerminalExecResult,
+  SearchInFilesParams,
 } from "../shared/types/ipc";
-import type { IPCResult as MainIPCResult } from "./ipc/types";
+import type { LogWriteEntry } from "../shared/types/log";
+
+// ─── 类型化 IPC 助手 ─────────────────────────────────────
+// ipcRenderer.invoke / send / on / removeListener 只允许出现在下面三个助手内（静态测试锁定）；
+// 通道名、参数与返回值全部由 shared/types/ipc.ts 的契约推导，写错通道或形状在 tsc 阶段失败。
+
+/** 类型化 ipcRenderer.invoke —— 通道名/参数/返回值由契约推导 */
+function typedInvoke<K extends InvokeChannel>(
+  channel: K,
+  ...params: InvokeParams<K>
+): Promise<InvokeResult<K>> {
+  return ipcRenderer.invoke(channel, ...params);
+}
+
+/** 类型化 ipcRenderer.send（renderer → main 单向） */
+function typedSend<K extends SendChannel>(channel: K, ...params: SendParams<K>): void {
+  ipcRenderer.send(channel, ...params);
+}
+
+/** 类型化 ipcRenderer.on，返回取消订阅函数 */
+function typedOn<K extends EventChannel>(
+  channel: K,
+  listener: (payload: EventPayload<K>) => void,
+): () => void {
+  const handler = (_event: IpcRendererEvent, payload: EventPayload<K>): void => listener(payload);
+  ipcRenderer.on(channel, handler);
+  return () => {
+    ipcRenderer.removeListener(channel, handler);
+  };
+}
 
 // 窗口控制 API (TitleBar 使用)
-contextBridge.exposeInMainWorld("electronAPI", {
-  minimizeWindow: () => ipcRenderer.send("window:minimize"),
-  maximizeWindow: () => ipcRenderer.send("window:maximize"),
-  closeWindow: () => ipcRenderer.send("window:close"),
-  isMaximized: () => ipcRenderer.invoke("window:isMaximized"),
-  showAppMenu: (x: number, y: number) => ipcRenderer.send("window:showMenu", x, y),
-});
+const electronApi = {
+  minimizeWindow: (): void => typedSend("window:minimize"),
+  maximizeWindow: (): void => typedSend("window:maximize"),
+  closeWindow: (): void => typedSend("window:close"),
+  isMaximized: () => typedInvoke("window:isMaximized"),
+  showAppMenu: (x: number, y: number): void => typedSend("window:showMenu", x, y),
+};
+contextBridge.exposeInMainWorld("electronAPI", electronApi);
 
 // 暴露安全的 API 给渲染进程
-contextBridge.exposeInMainWorld("mindcode", {
+const mindcodeApi = {
   // 应用信息
-  getVersion: () => ipcRenderer.invoke("get-app-version"),
+  getVersion: () => typedInvoke("get-app-version"),
 
   // AI 服务
   ai: {
-    chat: (model: string, messages: ChatMessage[]) =>
-      ipcRenderer.invoke("ai-chat", { model, messages }),
-    getStats: () => ipcRenderer.invoke("ai-stats"),
-    cancelStream: (requestId: string) => ipcRenderer.send("ai-stream-cancel", { requestId }),
+    chat: (model: string, messages: ChatMessage[]) => typedInvoke("ai-chat", { model, messages }),
+    getStats: () => typedInvoke("ai-stats"),
+    cancelStream: (requestId: string) => typedSend("ai-stream-cancel", { requestId }),
     // 代码补全
-    completion: (request: CompletionRequest) => ipcRenderer.invoke("ai:completion", request),
-    getCompletionSettings: () => ipcRenderer.invoke("ai:completion-settings"),
+    completion: (request: CompletionRequest) => typedInvoke("ai:completion", request),
+    getCompletionSettings: () => typedInvoke("ai:completion-settings"),
     setCompletionSettings: (settings: { enabled?: boolean; model?: string; debounceMs?: number }) =>
-      ipcRenderer.invoke("ai:completion-settings-set", settings),
+      typedInvoke("ai:completion-settings-set", settings),
     // 流式代码补全
-    completionStream: (request: CompletionRequest, callbacks: CompletionStreamCallbacks) => {
+    completionStream: (
+      request: CompletionRequest,
+      callbacks: CompletionStreamCallbacks,
+    ): (() => void) => {
       const requestId = `comp-stream-${Date.now()}-${Math.random().toString(36).slice(2)}`;
-      const tokenHandler = (_: IpcRendererEvent, data: CompletionStreamTokenData) => {
+      const offToken = typedOn("ai:completion-stream-token", (data) => {
         if (data.requestId === requestId) callbacks.onToken(data.token);
-      };
-      const doneHandler = (_: IpcRendererEvent, data: CompletionStreamDoneData) => {
+      });
+      const offDone = typedOn("ai:completion-stream-done", (data) => {
         if (data.requestId === requestId) {
           callbacks.onDone(data.fullText, data.cached);
           cleanup();
         }
-      };
-      const errorHandler = (_: IpcRendererEvent, data: CompletionStreamErrorData) => {
+      });
+      const offError = typedOn("ai:completion-stream-error", (data) => {
         if (data.requestId === requestId) {
           callbacks.onError(data.error);
           cleanup();
         }
+      });
+      const cleanup = (): void => {
+        offToken();
+        offDone();
+        offError();
       };
-      const cleanup = () => {
-        ipcRenderer.removeListener("ai:completion-stream-token", tokenHandler);
-        ipcRenderer.removeListener("ai:completion-stream-done", doneHandler);
-        ipcRenderer.removeListener("ai:completion-stream-error", errorHandler);
-      };
-      ipcRenderer.on("ai:completion-stream-token", tokenHandler);
-      ipcRenderer.on("ai:completion-stream-done", doneHandler);
-      ipcRenderer.on("ai:completion-stream-error", errorHandler);
-      ipcRenderer.send("ai:completion-stream", { ...request, requestId });
+      typedSend("ai:completion-stream", { ...request, requestId });
       return cleanup;
     },
-    chatStream: (model: string, messages: ChatMessage[], callbacks: ChatStreamCallbacks) => {
+    chatStream: (
+      model: string,
+      messages: ChatMessage[],
+      callbacks: ChatStreamCallbacks,
+    ): (() => void) => {
       const requestId = `stream-${Date.now()}-${Math.random().toString(36).slice(2)}`;
-      const tokenHandler = (_: IpcRendererEvent, data: StreamTokenData) => {
+      const offToken = typedOn("ai-stream-token", (data) => {
         if (data.requestId === requestId) callbacks.onToken(data.token);
-      };
-      const completeHandler = (_: IpcRendererEvent, data: StreamCompleteData) => {
+      });
+      const offComplete = typedOn("ai-stream-complete", (data) => {
         if (data.requestId === requestId) {
           callbacks.onComplete(data.fullText, {
             model: data.model || model,
@@ -122,30 +128,26 @@ contextBridge.exposeInMainWorld("mindcode", {
           });
           cleanup();
         }
-      };
-      const errorHandler = (_: IpcRendererEvent, data: StreamErrorData) => {
+      });
+      const offError = typedOn("ai-stream-error", (data) => {
         if (data.requestId === requestId) {
           callbacks.onError(data.error, data.errorType);
           cleanup();
         }
-      };
-      const fallbackHandler = (_: IpcRendererEvent, data: StreamFallbackData) => {
+      });
+      const offFallback = typedOn("ai-stream-fallback", (data) => {
         if (data.requestId === requestId && callbacks.onFallback) {
           callbacks.onFallback(data.from, data.to);
         }
+      });
+      const cleanup = (): void => {
+        offToken();
+        offComplete();
+        offError();
+        offFallback();
+        typedSend("ai-stream-cancel", { requestId });
       };
-      const cleanup = () => {
-        ipcRenderer.removeListener("ai-stream-token", tokenHandler);
-        ipcRenderer.removeListener("ai-stream-complete", completeHandler);
-        ipcRenderer.removeListener("ai-stream-error", errorHandler);
-        ipcRenderer.removeListener("ai-stream-fallback", fallbackHandler);
-        ipcRenderer.send("ai-stream-cancel", { requestId });
-      };
-      ipcRenderer.on("ai-stream-token", tokenHandler);
-      ipcRenderer.on("ai-stream-complete", completeHandler);
-      ipcRenderer.on("ai-stream-error", errorHandler);
-      ipcRenderer.on("ai-stream-fallback", fallbackHandler);
-      ipcRenderer.send("ai-chat-stream", { model, messages, requestId });
+      typedSend("ai-chat-stream", { model, messages, requestId });
       return cleanup;
     },
     chatStreamWithTools: (
@@ -153,15 +155,15 @@ contextBridge.exposeInMainWorld("mindcode", {
       messages: ChatMessage[],
       tools: ToolSchema[],
       callbacks: ChatStreamWithToolsCallbacks,
-    ) => {
+    ): (() => void) => {
       const requestId = `stream-tools-${Date.now()}-${Math.random().toString(36).slice(2)}`;
-      const tokenHandler = (_: IpcRendererEvent, data: StreamTokenData) => {
+      const offToken = typedOn("ai-stream-token", (data) => {
         if (data.requestId === requestId) callbacks.onToken(data.token);
-      };
-      const toolCallHandler = (_: IpcRendererEvent, data: StreamToolCallData) => {
+      });
+      const offToolCall = typedOn("ai-stream-tool-call", (data) => {
         if (data.requestId === requestId) callbacks.onToolCall(data.toolCalls);
-      };
-      const completeHandler = (_: IpcRendererEvent, data: StreamCompleteData) => {
+      });
+      const offComplete = typedOn("ai-stream-complete", (data) => {
         if (data.requestId === requestId) {
           callbacks.onComplete(data.fullText, {
             model: data.model || model,
@@ -169,120 +171,106 @@ contextBridge.exposeInMainWorld("mindcode", {
           });
           cleanup();
         }
-      };
-      const errorHandler = (_: IpcRendererEvent, data: StreamErrorData) => {
+      });
+      const offError = typedOn("ai-stream-error", (data) => {
         if (data.requestId === requestId) {
           callbacks.onError(data.error, data.errorType);
           cleanup();
         }
-      };
-      const fallbackHandler = (_: IpcRendererEvent, data: StreamFallbackData) => {
+      });
+      const offFallback = typedOn("ai-stream-fallback", (data) => {
         if (data.requestId === requestId && callbacks.onFallback) {
           callbacks.onFallback(data.from, data.to);
         }
+      });
+      const cleanup = (): void => {
+        offToken();
+        offToolCall();
+        offComplete();
+        offError();
+        offFallback();
+        typedSend("ai-stream-cancel", { requestId });
       };
-      const cleanup = () => {
-        ipcRenderer.removeListener("ai-stream-token", tokenHandler);
-        ipcRenderer.removeListener("ai-stream-tool-call", toolCallHandler);
-        ipcRenderer.removeListener("ai-stream-complete", completeHandler);
-        ipcRenderer.removeListener("ai-stream-error", errorHandler);
-        ipcRenderer.removeListener("ai-stream-fallback", fallbackHandler);
-        ipcRenderer.send("ai-stream-cancel", { requestId });
-      };
-      ipcRenderer.on("ai-stream-token", tokenHandler);
-      ipcRenderer.on("ai-stream-tool-call", toolCallHandler);
-      ipcRenderer.on("ai-stream-complete", completeHandler);
-      ipcRenderer.on("ai-stream-error", errorHandler);
-      ipcRenderer.on("ai-stream-fallback", fallbackHandler);
-      ipcRenderer.send("ai-chat-stream-with-tools", { model, messages, tools, requestId });
+      typedSend("ai-chat-stream-with-tools", { model, messages, tools, requestId });
       return cleanup;
     },
   },
 
   // 文件系统操作
   fs: {
-    setWorkspace: (workspacePath: string) => ipcRenderer.invoke("fs:setWorkspace", workspacePath),
-    openFolder: () => ipcRenderer.invoke("fs:openFolder"),
-    readDir: (dirPath: string) => ipcRenderer.invoke("fs:readDir", dirPath),
-    readFile: (filePath: string, encoding?: string) =>
-      ipcRenderer.invoke("fs:readFile", filePath, encoding),
+    setWorkspace: (workspacePath: string) => typedInvoke("fs:setWorkspace", workspacePath),
+    openFolder: () => typedInvoke("fs:openFolder"),
+    readDir: (dirPath: string) => typedInvoke("fs:readDir", dirPath),
+    readFile: (filePath: string, encoding?: EncodingId) =>
+      typedInvoke("fs:readFile", filePath, encoding),
     readFileChunk: (filePath: string, startLine: number, endLine: number) =>
-      ipcRenderer.invoke("fs:readFileChunk", filePath, startLine, endLine),
-    getLineCount: (filePath: string) => ipcRenderer.invoke("fs:getLineCount", filePath),
-    writeFile: (filePath: string, content: string, encoding?: string) =>
-      ipcRenderer.invoke("fs:writeFile", filePath, content, encoding),
-    stat: (filePath: string) => ipcRenderer.invoke("fs:stat", filePath),
-    getEncodings: () => ipcRenderer.invoke("fs:getEncodings"),
-    detectEncoding: (filePath: string) => ipcRenderer.invoke("fs:detectEncoding", filePath),
-    getAllFiles: (workspacePath: string) => ipcRenderer.invoke("fs:getAllFiles", workspacePath),
-    searchInFiles: (params: SearchInFilesParams) => ipcRenderer.invoke("fs:searchInFiles", params),
-    createFolder: (folderPath: string) => ipcRenderer.invoke("fs:createFolder", folderPath),
+      typedInvoke("fs:readFileChunk", filePath, startLine, endLine),
+    getLineCount: (filePath: string) => typedInvoke("fs:getLineCount", filePath),
+    writeFile: (filePath: string, content: string, encoding?: EncodingId) =>
+      typedInvoke("fs:writeFile", filePath, content, encoding),
+    stat: (filePath: string) => typedInvoke("fs:stat", filePath),
+    getEncodings: () => typedInvoke("fs:getEncodings"),
+    detectEncoding: (filePath: string) => typedInvoke("fs:detectEncoding", filePath),
+    getAllFiles: (workspacePath: string) => typedInvoke("fs:getAllFiles", workspacePath),
+    searchInFiles: (params: SearchInFilesParams) => typedInvoke("fs:searchInFiles", params),
+    createFolder: (folderPath: string) => typedInvoke("fs:createFolder", folderPath),
     createFile: (filePath: string, content?: string) =>
-      ipcRenderer.invoke("fs:createFile", filePath, content || ""),
-    delete: (targetPath: string) => ipcRenderer.invoke("fs:delete", targetPath),
-    rename: (oldPath: string, newPath: string) => ipcRenderer.invoke("fs:rename", oldPath, newPath),
-    copy: (srcPath: string, destPath: string) => ipcRenderer.invoke("fs:copy", srcPath, destPath),
-    exists: (targetPath: string) => ipcRenderer.invoke("fs:exists", targetPath),
+      typedInvoke("fs:createFile", filePath, content || ""),
+    delete: (targetPath: string) => typedInvoke("fs:delete", targetPath),
+    rename: (oldPath: string, newPath: string) => typedInvoke("fs:rename", oldPath, newPath),
+    copy: (srcPath: string, destPath: string) => typedInvoke("fs:copy", srcPath, destPath),
+    exists: (targetPath: string) => typedInvoke("fs:exists", targetPath),
   },
 
   // 设置
   settings: {
-    get: (key: string) => ipcRenderer.invoke("settings:get", key),
-    set: (key: string, value: SettingValue) => ipcRenderer.invoke("settings:set", key, value),
+    get: (key: string) => typedInvoke("settings:get", key),
+    set: (key: string, value: SettingValue) => typedInvoke("settings:set", key, value),
   },
 
   // 终端操作
   terminal: {
-    execute: (command: string, cwd?: string) =>
-      ipcRenderer.invoke("terminal:execute", command, cwd),
-    cd: (currentDir: string, newDir: string) =>
-      ipcRenderer.invoke("terminal:cd", currentDir, newDir),
-    pwd: () => ipcRenderer.invoke("terminal:pwd"),
-    create: (options?: { cwd?: string }) => ipcRenderer.invoke("terminal:create", options),
-    write: (id: string, data: string) => ipcRenderer.invoke("terminal:write", id, data),
+    execute: (command: string, cwd?: string) => typedInvoke("terminal:execute", command, cwd),
+    cd: (currentDir: string, newDir: string) => typedInvoke("terminal:cd", currentDir, newDir),
+    pwd: () => typedInvoke("terminal:pwd"),
+    create: (options?: { cwd?: string }) => typedInvoke("terminal:create", options),
+    write: (id: string, data: string) => typedInvoke("terminal:write", id, data),
     resize: (id: string, cols: number, rows: number) =>
-      ipcRenderer.invoke("terminal:resize", id, cols, rows),
-    close: (id: string) => ipcRenderer.invoke("terminal:close", id),
-    onData: (callback: (data: TerminalDataEvent) => void) => {
-      const handler = (_: IpcRendererEvent, data: TerminalDataEvent) => callback(data);
-      ipcRenderer.on("terminal:data", handler);
-      return () => ipcRenderer.removeListener("terminal:data", handler);
-    },
-    onExit: (callback: (data: TerminalExitEvent) => void) => {
-      const handler = (_: IpcRendererEvent, data: TerminalExitEvent) => callback(data);
-      ipcRenderer.on("terminal:exit", handler);
-      return () => ipcRenderer.removeListener("terminal:exit", handler);
-    },
+      typedInvoke("terminal:resize", id, cols, rows),
+    close: (id: string) => typedInvoke("terminal:close", id),
+    onData: (callback: (data: TerminalDataEvent) => void): (() => void) =>
+      typedOn("terminal:data", callback),
+    onExit: (callback: (data: TerminalExitEvent) => void): (() => void) =>
+      typedOn("terminal:exit", callback),
   },
 
   // Git 操作
   git: {
-    isRepo: (workspacePath: string) => ipcRenderer.invoke("git:isRepo", workspacePath),
-    status: (workspacePath: string) => ipcRenderer.invoke("git:status", workspacePath),
-    currentBranch: (workspacePath: string) =>
-      ipcRenderer.invoke("git:currentBranch", workspacePath),
-    branches: (workspacePath: string) => ipcRenderer.invoke("git:branches", workspacePath),
+    isRepo: (workspacePath: string) => typedInvoke("git:isRepo", workspacePath),
+    status: (workspacePath: string) => typedInvoke("git:status", workspacePath),
+    currentBranch: (workspacePath: string) => typedInvoke("git:currentBranch", workspacePath),
+    branches: (workspacePath: string) => typedInvoke("git:branches", workspacePath),
     stage: (workspacePath: string, filePaths: string[]) =>
-      ipcRenderer.invoke("git:stage", workspacePath, filePaths),
+      typedInvoke("git:stage", workspacePath, filePaths),
     unstage: (workspacePath: string, filePaths: string[]) =>
-      ipcRenderer.invoke("git:unstage", workspacePath, filePaths),
+      typedInvoke("git:unstage", workspacePath, filePaths),
     commit: (workspacePath: string, message: string) =>
-      ipcRenderer.invoke("git:commit", workspacePath, message),
+      typedInvoke("git:commit", workspacePath, message),
     diff: (workspacePath: string, filePath: string, staged?: boolean) =>
-      ipcRenderer.invoke("git:diff", workspacePath, filePath, staged || false),
+      typedInvoke("git:diff", workspacePath, filePath, staged || false),
     checkout: (workspacePath: string, branchName: string) =>
-      ipcRenderer.invoke("git:checkout", workspacePath, branchName),
+      typedInvoke("git:checkout", workspacePath, branchName),
     createBranch: (workspacePath: string, branchName: string) =>
-      ipcRenderer.invoke("git:createBranch", workspacePath, branchName),
+      typedInvoke("git:createBranch", workspacePath, branchName),
     log: (workspacePath: string, limit?: number) =>
-      ipcRenderer.invoke("git:log", workspacePath, limit || 50),
+      typedInvoke("git:log", workspacePath, limit || 50),
     discard: (workspacePath: string, filePath: string) =>
-      ipcRenderer.invoke("git:discard", workspacePath, filePath),
+      typedInvoke("git:discard", workspacePath, filePath),
   },
 
   // 菜单事件监听
-  onMenuEvent: (callback: (event: MenuEvent, data?: unknown) => void) => {
-    const events: MenuEvent[] = [
+  onMenuEvent: (callback: (event: MenuEvent, data?: string) => void): (() => void) => {
+    const MENU_EVENTS = [
       "menu:newFile",
       "menu:openFile",
       "menu:openFolder",
@@ -301,399 +289,139 @@ contextBridge.exposeInMainWorld("mindcode", {
       "menu:goToFile",
       "menu:goToLine",
       "menu:newTerminal",
-    ];
-    const handlers: Record<string, (event: IpcRendererEvent, data?: unknown) => void> = {};
-    events.forEach((event) => {
-      handlers[event] = (_: IpcRendererEvent, data?: unknown) => callback(event, data);
-      ipcRenderer.on(event, handlers[event]);
-    });
-    return () => {
-      events.forEach((event) => {
-        ipcRenderer.removeListener(event, handlers[event]);
-      });
-    };
+    ] as const satisfies readonly MenuEvent[];
+    const offs = MENU_EVENTS.map((ev) =>
+      typedOn(ev, (payload) => callback(ev, typeof payload === "string" ? payload : undefined)),
+    );
+    return () => offs.forEach((off) => off());
   },
 
   // 主题切换监听
-  onThemeChange: (callback: (themeId: string) => void) => {
-    const handler = (_: IpcRendererEvent, themeId: string) => callback(themeId);
-    ipcRenderer.on("theme:change", handler);
-    return () => {
-      ipcRenderer.removeListener("theme:change", handler);
-    };
-  },
+  onThemeChange: (callback: (themeId: string) => void): (() => void) =>
+    typedOn("theme:change", callback),
 
   // 文件系统变更监听
-  onFileSystemChange: (callback: (data: { filePath: string; type: string }) => void) => {
-    const handler = (_: IpcRendererEvent, data: { filePath: string; type: string }) =>
-      callback(data);
-    ipcRenderer.on("fs:fileChanged", handler);
-    return () => {
-      ipcRenderer.removeListener("fs:fileChanged", handler);
-    };
-  },
+  onFileSystemChange: (
+    callback: (data: { filePath: string; type: string }) => void,
+  ): (() => void) => typedOn("fs:fileChanged", callback),
 
   // 对话框
   dialog: {
     showSaveDialog: (options: {
       defaultPath?: string;
       filters?: { name: string; extensions: string[] }[];
-    }) => ipcRenderer.invoke("dialog:showSaveDialog", options),
+    }) => typedInvoke("dialog:showSaveDialog", options),
     showOpenDialog: (options: {
       filters?: { name: string; extensions: string[] }[];
       properties?: string[];
-    }) => ipcRenderer.invoke("dialog:showOpenDialog", options),
+    }) => typedInvoke("dialog:showOpenDialog", options),
     showMessageBox: (options: {
       type?: string;
       title?: string;
       message: string;
       buttons?: string[];
-    }) => ipcRenderer.invoke("dialog:showMessageBox", options),
+    }) => typedInvoke("dialog:showMessageBox", options),
   },
 
   // LSP 语言服务器
   lsp: {
     start: (language: string, options?: { rootPath?: string }) =>
-      ipcRenderer.invoke("lsp:start", language, options),
-    stop: (language: string) => ipcRenderer.invoke("lsp:stop", language),
+      typedInvoke("lsp:start", language, options),
+    stop: (language: string) => typedInvoke("lsp:stop", language),
     request: (language: string, method: string, params: unknown) =>
-      ipcRenderer.invoke("lsp:request", language, method, params),
+      typedInvoke("lsp:request", language, method, params),
     notify: (language: string, method: string, params: unknown) =>
-      ipcRenderer.invoke("lsp:notify", language, method, params),
-    status: (language: string) => ipcRenderer.invoke("lsp:status", language),
-    detect: (language: string) => ipcRenderer.invoke("lsp:detect", language),
-    onNotification: (callback: (data: LSPNotificationData) => void) => {
-      const handler = (_: IpcRendererEvent, data: LSPNotificationData) => callback(data);
-      ipcRenderer.on("lsp:notification", handler);
-      return () => ipcRenderer.removeListener("lsp:notification", handler);
-    },
+      typedInvoke("lsp:notify", language, method, params),
+    status: (language: string) => typedInvoke("lsp:status", language),
+    detect: (language: string) => typedInvoke("lsp:detect", language),
+    onNotification: (callback: (data: LSPNotificationData) => void): (() => void) =>
+      typedOn("lsp:notification", callback),
   },
 
   // 调试器
   debug: {
-    start: (config: DebugConfig) => ipcRenderer.invoke("debug:start", config),
-    stop: (sessionId?: string) => ipcRenderer.invoke("debug:stop", sessionId),
-    continue: (sessionId?: string) => ipcRenderer.invoke("debug:continue", sessionId),
-    stepOver: (sessionId?: string) => ipcRenderer.invoke("debug:stepOver", sessionId),
-    stepInto: (sessionId?: string) => ipcRenderer.invoke("debug:stepInto", sessionId),
-    stepOut: (sessionId?: string) => ipcRenderer.invoke("debug:stepOut", sessionId),
-    pause: (sessionId?: string) => ipcRenderer.invoke("debug:pause", sessionId),
-    restart: (sessionId?: string) => ipcRenderer.invoke("debug:restart", sessionId),
-    addBreakpoint: (file: string, line: number, options?: BreakpointOptions) =>
-      ipcRenderer.invoke("debug:addBreakpoint", file, line, options),
-    removeBreakpoint: (breakpointId: string) =>
-      ipcRenderer.invoke("debug:removeBreakpoint", breakpointId),
+    start: (config: DebugConfig) => typedInvoke("debug:start", config),
+    stop: (sessionId?: string) => typedInvoke("debug:stop", sessionId),
+    continue: (sessionId?: string) => typedInvoke("debug:continue", sessionId),
+    stepOver: (sessionId?: string) => typedInvoke("debug:stepOver", sessionId),
+    stepInto: (sessionId?: string) => typedInvoke("debug:stepInto", sessionId),
+    stepOut: (sessionId?: string) => typedInvoke("debug:stepOut", sessionId),
+    pause: (sessionId?: string) => typedInvoke("debug:pause", sessionId),
+    restart: (sessionId?: string) => typedInvoke("debug:restart", sessionId),
+    addBreakpoint: (file: string, line: number, options?: { condition?: string }) =>
+      typedInvoke("debug:addBreakpoint", file, line, options),
+    removeBreakpoint: (breakpointId: string) => typedInvoke("debug:removeBreakpoint", breakpointId),
     toggleBreakpoint: (file: string, line: number) =>
-      ipcRenderer.invoke("debug:toggleBreakpoint", file, line),
-    getBreakpoints: (file?: string) => ipcRenderer.invoke("debug:getBreakpoints", file),
+      typedInvoke("debug:toggleBreakpoint", file, line),
+    getBreakpoints: (file?: string) => typedInvoke("debug:getBreakpoints", file),
     getVariables: (sessionId?: string, frameId?: number) =>
-      ipcRenderer.invoke("debug:getVariables", sessionId, frameId),
+      typedInvoke("debug:getVariables", sessionId, frameId),
     evaluate: (expression: string, frameId?: number) =>
-      ipcRenderer.invoke("debug:evaluate", expression, frameId),
-    getSession: (sessionId?: string) => ipcRenderer.invoke("debug:getSession", sessionId),
-    listSessions: () => ipcRenderer.invoke("debug:listSessions"),
+      typedInvoke("debug:evaluate", expression, frameId),
+    getSession: (sessionId?: string) => typedInvoke("debug:getSession", sessionId),
+    listSessions: () => typedInvoke("debug:listSessions"),
   },
 
   // 代码索引服务
   index: {
-    indexWorkspace: (workspacePath: string) =>
-      ipcRenderer.invoke("index:indexWorkspace", workspacePath),
-    getProgress: () => ipcRenderer.invoke("index:getProgress"),
-    getStats: () => ipcRenderer.invoke("index:getStats"),
-    search: (query: {
-      query: string;
-      type?: string;
-      limit?: number;
-      fileFilter?: string[];
-      kindFilter?: string[];
-    }) => ipcRenderer.invoke("index:search", query),
+    indexWorkspace: (workspacePath: string) => typedInvoke("index:indexWorkspace", workspacePath),
+    getProgress: () => typedInvoke("index:getProgress"),
+    getStats: () => typedInvoke("index:getStats"),
+    search: (query: IndexSearchQuery) => typedInvoke("index:search", query),
     searchSymbols: (name: string, limit?: number) =>
-      ipcRenderer.invoke("index:searchSymbols", name, limit),
-    getFileSymbols: (filePath: string) => ipcRenderer.invoke("index:getFileSymbols", filePath),
-    findDefinition: (symbolName: string) => ipcRenderer.invoke("index:findDefinition", symbolName),
-    findReferences: (symbolId: string) => ipcRenderer.invoke("index:findReferences", symbolId),
+      typedInvoke("index:searchSymbols", name, limit),
+    getFileSymbols: (filePath: string) => typedInvoke("index:getFileSymbols", filePath),
+    findDefinition: (symbolName: string) => typedInvoke("index:findDefinition", symbolName),
+    findReferences: (symbolId: string) => typedInvoke("index:findReferences", symbolId),
     getRelatedCode: (query: string, limit?: number) =>
-      ipcRenderer.invoke("index:getRelatedCode", query, limit),
-    cancel: () => ipcRenderer.invoke("index:cancel"),
-    clear: () => ipcRenderer.invoke("index:clear"),
-    onProgress: (callback: (progress: IndexProgress) => void) => {
-      const handler = (_: IpcRendererEvent, progress: IndexProgress) => callback(progress);
-      ipcRenderer.on("index:progress", handler);
-      return () => ipcRenderer.removeListener("index:progress", handler);
-    },
-    onFileIndexed: (callback: (data: IndexFileEvent) => void) => {
-      const handler = (_: IpcRendererEvent, data: IndexFileEvent) => callback(data);
-      ipcRenderer.on("index:fileIndexed", handler);
-      return () => ipcRenderer.removeListener("index:fileIndexed", handler);
-    },
-    onComplete: (callback: (stats: IndexCompleteStats) => void) => {
-      const handler = (_: IpcRendererEvent, stats: IndexCompleteStats) => callback(stats);
-      ipcRenderer.on("index:complete", handler);
-      return () => ipcRenderer.removeListener("index:complete", handler);
-    },
+      typedInvoke("index:getRelatedCode", query, limit),
+    cancel: () => typedInvoke("index:cancel"),
+    clear: () => typedInvoke("index:clear"),
+    onProgress: (callback: (progress: IndexProgress) => void): (() => void) =>
+      typedOn("index:progress", callback),
+    onFileIndexed: (callback: (data: IndexFileEvent) => void): (() => void) =>
+      typedOn("index:fileIndexed", callback),
+    onComplete: (callback: (stats: IndexCompleteStats) => void): (() => void) =>
+      typedOn("index:complete", callback),
   },
 
   // 性能 Dashboard
   dashboard: {
-    getStats: () => ipcRenderer.invoke("dashboard:stats"),
+    getStats: () => typedInvoke("dashboard:stats"),
   },
 
   // 日志服务
   log: {
-    write: (entry: {
-      level: string;
-      message: string;
-      source?: string;
-      data?: unknown;
-      traceId?: string;
-    }) => ipcRenderer.send("log:write", entry),
-    getPath: () => ipcRenderer.invoke("log:getPath") as Promise<string | null>,
-    export: () => ipcRenderer.invoke("log:export") as Promise<string>,
+    write: (entry: LogWriteEntry): void => typedSend("log:write", entry),
+    getPath: () => typedInvoke("log:getPath"),
+    export: () => typedInvoke("log:export"),
   },
 
   // 插件管理
   plugins: {
-    list: () => ipcRenderer.invoke("plugins:list"),
-    verify: (pluginId: string) => ipcRenderer.invoke("plugins:verify", pluginId),
-    uninstall: (pluginId: string) => ipcRenderer.invoke("plugins:uninstall", pluginId),
-    getDir: () => ipcRenderer.invoke("plugins:getDir"),
+    list: () => typedInvoke("plugins:list"),
+    verify: (pluginId: string) => typedInvoke("plugins:verify", pluginId),
+    uninstall: (pluginId: string) => typedInvoke("plugins:uninstall", pluginId),
+    getDir: () => typedInvoke("plugins:getDir"),
   },
 
   // Open VSX 市场（主进程代理，渲染进程不得直连）
   marketplace: {
     search: (params: { query: string; category?: string; size?: number }) =>
-      ipcRenderer.invoke("marketplace:search", params),
+      typedInvoke("marketplace:search", params),
     getExtension: (namespace: string, name: string) =>
-      ipcRenderer.invoke("marketplace:getExtension", { namespace, name }),
+      typedInvoke("marketplace:getExtension", { namespace, name }),
   },
-});
+};
+contextBridge.exposeInMainWorld("mindcode", mindcodeApi);
 
-// ─── 全局类型声明 ────────────────────────────────────────
-// 引用 IPC 类型定义，确保渲染进程调用时获得完整类型推导
+// ─── 全局类型声明：直接从实现派生，杜绝手写副本漂移 ───
+export type ElectronApi = typeof electronApi;
+export type MindcodeApi = typeof mindcodeApi;
 
 declare global {
   interface Window {
-    electronAPI: {
-      minimizeWindow: () => void;
-      maximizeWindow: () => Promise<void>;
-      closeWindow: () => void;
-      isMaximized: () => Promise<boolean>;
-      showAppMenu: (x: number, y: number) => void;
-    };
-    mindcode: {
-      getVersion: () => Promise<string>;
-      ai: {
-        chat: (model: string, messages: ChatMessage[]) => Promise<AIChatResult>;
-        getStats: () => Promise<AIStatsResult>;
-        cancelStream: (requestId: string) => void;
-        chatStream: (
-          model: string,
-          messages: ChatMessage[],
-          callbacks: ChatStreamCallbacks,
-        ) => () => void;
-        chatStreamWithTools: (
-          model: string,
-          messages: ChatMessage[],
-          tools: ToolSchema[],
-          callbacks: ChatStreamWithToolsCallbacks,
-        ) => () => void;
-        completion: (request: CompletionRequest) => Promise<CompletionResult>;
-        getCompletionSettings: () => Promise<CompletionSettings>;
-        setCompletionSettings: (settings: Partial<CompletionSettings>) => Promise<IPCResult>;
-        completionStream: (
-          request: CompletionRequest,
-          callbacks: CompletionStreamCallbacks,
-        ) => () => void;
-      };
-      fs: {
-        setWorkspace: (workspacePath: string) => Promise<IPCResult>;
-        openFolder: () => Promise<string | null>;
-        readDir: (dirPath: string) => Promise<IPCResult<FileEntry[]>>;
-        readFile: (
-          filePath: string,
-          encoding?: string,
-        ) => Promise<IPCResult<string> & { encoding?: string }>;
-        readFileChunk: (
-          filePath: string,
-          startLine: number,
-          endLine: number,
-        ) => Promise<IPCResult<FileChunkData>>;
-        getLineCount: (filePath: string) => Promise<IPCResult<number>>;
-        writeFile: (filePath: string, content: string, encoding?: string) => Promise<IPCResult>;
-        stat: (filePath: string) => Promise<IPCResult<FileStat>>;
-        getEncodings: () => Promise<EncodingInfo[]>;
-        detectEncoding: (filePath: string) => Promise<IPCResult & { encoding?: string }>;
-        getAllFiles: (workspacePath: string) => Promise<IPCResult<FileListEntry[]>>;
-        searchInFiles: (params: SearchInFilesParams) => Promise<IPCResult<SearchMatch[]>>;
-        createFolder: (folderPath: string) => Promise<IPCResult>;
-        createFile: (filePath: string, content?: string) => Promise<IPCResult>;
-        delete: (targetPath: string) => Promise<IPCResult>;
-        rename: (oldPath: string, newPath: string) => Promise<IPCResult>;
-        copy: (srcPath: string, destPath: string) => Promise<IPCResult>;
-        exists: (targetPath: string) => Promise<IPCResult<boolean>>;
-      };
-      settings: {
-        get: (key: string) => Promise<SettingValue>;
-        set: (key: string, value: SettingValue) => Promise<void>;
-      };
-      terminal: {
-        execute: (command: string, cwd?: string) => Promise<IPCResult<TerminalExecResult>>;
-        cd: (currentDir: string, newDir: string) => Promise<IPCResult<string>>;
-        pwd: () => Promise<IPCResult<string>>;
-        create: (options?: { cwd?: string }) => Promise<IPCResult & { id?: string }>;
-        write: (id: string, data: string) => Promise<IPCResult>;
-        resize: (id: string, cols: number, rows: number) => Promise<IPCResult>;
-        close: (id: string) => Promise<IPCResult>;
-        onData: (callback: (data: TerminalDataEvent) => void) => () => void;
-        onExit: (callback: (data: TerminalExitEvent) => void) => () => void;
-      };
-      git: {
-        isRepo: (workspacePath: string) => Promise<IPCResult<boolean>>;
-        status: (workspacePath: string) => Promise<IPCResult<GitFileStatus[]>>;
-        currentBranch: (workspacePath: string) => Promise<IPCResult<string>>;
-        branches: (workspacePath: string) => Promise<IPCResult<GitBranch[]>>;
-        stage: (workspacePath: string, filePaths: string[]) => Promise<IPCResult>;
-        unstage: (workspacePath: string, filePaths: string[]) => Promise<IPCResult>;
-        commit: (workspacePath: string, message: string) => Promise<IPCResult>;
-        diff: (
-          workspacePath: string,
-          filePath: string,
-          staged?: boolean,
-        ) => Promise<IPCResult<string>>;
-        checkout: (workspacePath: string, branchName: string) => Promise<IPCResult>;
-        createBranch: (workspacePath: string, branchName: string) => Promise<IPCResult>;
-        log: (workspacePath: string, limit?: number) => Promise<IPCResult<GitCommitLog[]>>;
-        discard: (workspacePath: string, filePath: string) => Promise<IPCResult>;
-      };
-      onMenuEvent: (callback: (event: MenuEvent, data?: unknown) => void) => () => void;
-      onThemeChange: (callback: (themeId: string) => void) => () => void;
-      onFileSystemChange: (
-        callback: (data: { filePath: string; type: string }) => void,
-      ) => () => void;
-      dialog: {
-        showSaveDialog: (
-          options: SaveDialogOptions,
-        ) => Promise<{ canceled: boolean; filePath?: string }>;
-        showOpenDialog: (
-          options: OpenDialogOptions,
-        ) => Promise<{ canceled: boolean; filePaths?: string[] }>;
-        showMessageBox: (options: MessageBoxOptions) => Promise<{ response: number }>;
-      };
-      debug: {
-        start: (config: DebugConfig) => Promise<IPCResult & { sessionId?: string }>;
-        stop: (sessionId?: string) => Promise<IPCResult>;
-        continue: (sessionId?: string) => Promise<IPCResult>;
-        stepOver: (sessionId?: string) => Promise<IPCResult>;
-        stepInto: (sessionId?: string) => Promise<IPCResult>;
-        stepOut: (sessionId?: string) => Promise<IPCResult>;
-        pause: (sessionId?: string) => Promise<IPCResult>;
-        restart: (sessionId?: string) => Promise<IPCResult>;
-        addBreakpoint: (
-          file: string,
-          line: number,
-          options?: BreakpointOptions,
-        ) => Promise<IPCResult & { id?: string }>;
-        removeBreakpoint: (breakpointId: string) => Promise<IPCResult>;
-        toggleBreakpoint: (file: string, line: number) => Promise<IPCResult>;
-        getBreakpoints: (file?: string) => Promise<InvokeResult<"debug:getBreakpoints">>;
-        getVariables: (
-          sessionId?: string,
-          frameId?: number,
-        ) => Promise<InvokeResult<"debug:getVariables">>;
-        evaluate: (expression: string, frameId?: number) => Promise<InvokeResult<"debug:evaluate">>;
-        getSession: (sessionId?: string) => Promise<IPCResult<DebugSessionInfo>>;
-        listSessions: () => Promise<InvokeResult<"debug:listSessions">>;
-      };
-      lsp: {
-        start: (
-          language: string,
-          options?: { rootPath?: string },
-        ) => Promise<IPCResult & { capabilities?: Record<string, unknown> }>;
-        stop: (language: string) => Promise<IPCResult>;
-        request: (language: string, method: string, params: unknown) => Promise<IPCResult<unknown>>;
-        notify: (language: string, method: string, params: unknown) => Promise<IPCResult>;
-        status: (language: string) => Promise<LSPStatus | null>;
-        detect: (language: string) => Promise<LSPDetectResult>;
-        onNotification: (callback: (data: LSPNotificationData) => void) => () => void;
-      };
-      index: {
-        indexWorkspace: (workspacePath: string) => Promise<IPCResult & { message?: string }>;
-        getProgress: () => Promise<IndexProgress>;
-        getStats: () => Promise<IndexStats>;
-        search: (query: IndexSearchQuery) => Promise<IPCResult<IndexSearchResult>>;
-        searchSymbols: (name: string, limit?: number) => Promise<IPCResult<IndexSymbol[]>>;
-        getFileSymbols: (filePath: string) => Promise<IPCResult<IndexSymbol[]>>;
-        findDefinition: (symbolName: string) => Promise<IPCResult<IndexSymbol>>;
-        findReferences: (symbolId: string) => Promise<IPCResult<IndexSymbol[]>>;
-        getRelatedCode: (query: string, limit?: number) => Promise<IPCResult<RelatedCodeEntry[]>>;
-        cancel: () => Promise<IPCResult>;
-        clear: () => Promise<IPCResult>;
-        onProgress: (callback: (progress: IndexProgress) => void) => () => void;
-        onFileIndexed: (callback: (data: IndexFileEvent) => void) => () => void;
-        onComplete: (callback: (stats: IndexCompleteStats) => void) => () => void;
-      };
-      dashboard: {
-        getStats: () => Promise<{
-          system: {
-            memoryRss: number;
-            heapUsed: number;
-            heapTotal: number;
-            external: number;
-            osTotalMem: number;
-            osFreeMem: number;
-            uptime: number;
-            cpuUser: number;
-            cpuSystem: number;
-            platform: string;
-            nodeVersion: string;
-          };
-          ai: {
-            totalRequests: number;
-            completedRequests: number;
-            failedRequests: number;
-            avgLatency: number;
-            queueLength: number;
-            p50Latency: number;
-            p95Latency: number;
-            p99Latency: number;
-            latencyHistory: number[];
-          };
-          startup: {
-            marks: Record<string, number>;
-            measures: Record<string, number>;
-            totalMs: number;
-          };
-          cache: {
-            size: number;
-            hotPatterns: number;
-          };
-        }>;
-      };
-      log: {
-        write: (entry: {
-          level: string;
-          message: string;
-          source?: string;
-          data?: unknown;
-          traceId?: string;
-        }) => void;
-        getPath: () => Promise<string | null>;
-        export: () => Promise<string>;
-      };
-      plugins: {
-        list: () => Promise<MainIPCResult>;
-        verify: (pluginId: string) => Promise<MainIPCResult>;
-        uninstall: (pluginId: string) => Promise<MainIPCResult>;
-        getDir: () => Promise<MainIPCResult<string>>;
-      };
-      marketplace: {
-        search: (params: {
-          query: string;
-          category?: string;
-          size?: number;
-        }) => Promise<MainIPCResult>;
-        getExtension: (namespace: string, name: string) => Promise<MainIPCResult>;
-      };
-    };
+    electronAPI: ElectronApi;
+    mindcode: MindcodeApi;
   }
 }
