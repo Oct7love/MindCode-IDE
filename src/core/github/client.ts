@@ -17,7 +17,25 @@ import type {
 
 const API_BASE = "https://api.github.com";
 const KEYTAR_SERVICE = "mindcode-github";
-const win = window as any; // 类型断言简化
+
+/**
+ * 本模块调用的 preload 桥接方法。
+ * 注意：当前 preload（src/main/preload.ts）并未暴露 keytar / github，
+ * 因此下面所有可选链在运行时恒为短路（init/login 必然失败）。
+ * 这里按调用点的实际期望声明形状，补齐 preload 契约另行立项。
+ */
+interface GitHubPreloadBridge {
+  keytar?: {
+    getPassword: (service: string, account: string) => Promise<string | null>;
+    setPassword: (service: string, account: string, password: string) => Promise<void>;
+    deletePassword: (service: string, account: string) => Promise<boolean>;
+  };
+  github?: {
+    login: () => Promise<{ success: boolean; token?: string; scopes?: string[] }>;
+  };
+}
+
+const win = window as Window & { mindcode: GitHubPreloadBridge };
 
 export class GitHubClient {
   private token: string | null = null;
@@ -234,7 +252,7 @@ export class GitHubClient {
 
   // ============ 私有方法 ============
 
-  private async request<T>(method: string, path: string, body?: any): Promise<T | null> {
+  private async request<T>(method: string, path: string, body?: unknown): Promise<T | null> {
     if (!this.token) return null;
     try {
       const response = await fetch(`${API_BASE}${path}`, {

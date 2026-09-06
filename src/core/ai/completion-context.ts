@@ -8,6 +8,8 @@
  * - Style Hints (代码风格)
  */
 
+// 仅类型导入，编译后被完全擦除，主进程构建不会因此引入 monaco-editor 运行时
+import type * as monaco from "monaco-editor";
 import { detectLanguage } from "./completion-config";
 import type { IntentResult } from "./intent-classifier";
 import { classifyIntent, extractIntentFromComment } from "./intent-classifier";
@@ -110,9 +112,9 @@ export interface CompletionContext {
  * 从 Monaco Editor 提取补全上下文
  */
 export function extractContextFromMonaco(
-  editor: any, // monaco.editor.IStandaloneCodeEditor
-  model: any, // monaco.editor.ITextModel
-  position: any, // monaco.Position
+  editor: monaco.editor.IStandaloneCodeEditor,
+  model: monaco.editor.ITextModel,
+  position: monaco.Position,
 ): Partial<CompletionContext> {
   const lineNumber = position.lineNumber;
   const column = position.column;
@@ -143,15 +145,19 @@ export function extractContextFromMonaco(
 /**
  * 从 Monaco 诊断提取
  */
-export function extractDiagnosticsFromMonaco(monaco: any, model: any): DiagnosticInfo[] {
-  const markers = monaco.editor.getModelMarkers({ resource: model.uri });
+export function extractDiagnosticsFromMonaco(
+  monacoApi: typeof monaco,
+  model: monaco.editor.ITextModel,
+): DiagnosticInfo[] {
+  const markers = monacoApi.editor.getModelMarkers({ resource: model.uri });
 
-  return markers.map((marker: any) => ({
+  return markers.map((marker: monaco.editor.IMarker) => ({
     message: marker.message,
     severity: mapMonacoSeverity(marker.severity),
     line: marker.startLineNumber,
     column: marker.startColumn,
-    code: marker.code,
+    // IMarker.code 可能是 { value, target } 形态，DiagnosticInfo.code 只收 string | number
+    code: typeof marker.code === "string" ? marker.code : marker.code?.value,
     source: marker.source,
   }));
 }

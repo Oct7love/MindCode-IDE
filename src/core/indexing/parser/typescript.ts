@@ -447,7 +447,8 @@ export class TypeScriptParser {
    * 获取 JSDoc 注释
    */
   private getJsDoc(node: ts.Node, _sourceFile: ts.SourceFile): string | undefined {
-    const jsDocs = (node as any).jsDoc;
+    // jsDoc 是 ts.Node 上的内部字段，未出现在公开类型里
+    const jsDocs = (node as ts.Node & { jsDoc?: ts.JSDoc[] }).jsDoc;
     if (!jsDocs || jsDocs.length === 0) return undefined;
 
     const comments: string[] = [];
@@ -456,7 +457,7 @@ export class TypeScriptParser {
         if (typeof jsDoc.comment === "string") {
           comments.push(jsDoc.comment);
         } else {
-          comments.push(jsDoc.comment.map((c: any) => c.text || "").join(""));
+          comments.push(jsDoc.comment.map((c: ts.JSDocComment) => c.text || "").join(""));
         }
       }
     }

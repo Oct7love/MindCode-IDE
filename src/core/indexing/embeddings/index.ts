@@ -76,8 +76,13 @@ export class EmbeddingsService {
           tokenCount: response.usage?.total_tokens || 0,
         };
       });
-    } catch (error: any) {
-      if (attempt < this.maxRetries && (error.status === 429 || error.status >= 500)) {
+    } catch (error: unknown) {
+      // OpenAI SDK 的 APIError 带 HTTP status，未纳入公开类型，故在此处收窄
+      const status = (error as { status?: number }).status;
+      if (
+        attempt < this.maxRetries &&
+        (status === 429 || (status !== undefined && status >= 500))
+      ) {
         const delay = Math.pow(2, attempt) * 1000; // 指数退避
         await new Promise((resolve) => setTimeout(resolve, delay));
         return this.embedBatchInternal(texts, attempt + 1);

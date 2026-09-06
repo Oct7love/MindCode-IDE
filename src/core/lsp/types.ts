@@ -72,7 +72,7 @@ export interface CompletionItem {
   insertText?: string;
   filterText?: string;
   sortText?: string;
-  data?: any;
+  data?: unknown;
 }
 export interface CompletionList {
   isIncomplete: boolean;
@@ -133,18 +133,18 @@ export interface LSPRequest {
   jsonrpc: "2.0";
   id: number;
   method: string;
-  params?: any;
+  params?: unknown;
 }
 export interface LSPResponse {
   jsonrpc: "2.0";
   id: number;
-  result?: any;
+  result?: unknown;
   error?: { code: number; message: string };
 }
 export interface LSPNotification {
   jsonrpc: "2.0";
   method: string;
-  params?: any;
+  params?: unknown;
 }
 
 // ============ 服务器能力 ============

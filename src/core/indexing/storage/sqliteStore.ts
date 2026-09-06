@@ -6,22 +6,27 @@
 import path from "path";
 import type { CodeSymbol, FileIndex, CallRelation, FileDependency, CodeChunk } from "../types";
 
-// sql.js 类型（运行时动态加载）
+// sql.js 类型（运行时动态加载；sql.js 不带 .d.ts，也没有 @types/sql.js）
+/** sql.js 单元格可承载的值 */
+type SqlValue = number | string | Uint8Array | null;
+/** sql.js `getAsObject()` 返回的一行 */
+type SqlRow = Record<string, SqlValue>;
+
 interface SqlJsDatabase {
-  run(sql: string, params?: any[]): void;
-  exec(sql: string): any[];
+  run(sql: string, params?: SqlValue[]): void;
+  exec(sql: string): Array<{ columns: string[]; values: SqlValue[][] }>;
   prepare(sql: string): SqlJsStatement;
   close(): void;
   export(): Uint8Array;
 }
 
 interface SqlJsStatement {
-  bind(params?: any[]): boolean;
+  bind(params?: SqlValue[]): boolean;
   step(): boolean;
-  get(): any[];
-  getAsObject(): Record<string, any>;
+  get(): SqlValue[];
+  getAsObject(): SqlRow;
   free(): void;
-  run(params?: any[]): void;
+  run(params?: SqlValue[]): void;
 }
 
 interface SqlJs {
@@ -405,25 +410,25 @@ export class IndexStore {
   /**
    * 行转符号
    */
-  private rowToSymbol(row: Record<string, any>): CodeSymbol {
+  private rowToSymbol(row: SqlRow): CodeSymbol {
     return {
-      id: row.id,
-      filePath: row.file_path,
-      name: row.name,
-      kind: row.kind,
-      startLine: row.start_line,
-      endLine: row.end_line,
-      startColumn: row.start_column,
-      endColumn: row.end_column,
-      signature: row.signature || undefined,
-      documentation: row.documentation || undefined,
-      parentId: row.parent_id || undefined,
-      modifiers: row.modifiers ? JSON.parse(row.modifiers) : undefined,
-      typeParameters: row.type_parameters ? JSON.parse(row.type_parameters) : undefined,
-      returnType: row.return_type || undefined,
-      parameters: row.parameters ? JSON.parse(row.parameters) : undefined,
-      importSource: row.import_source || undefined,
-      exportType: row.export_type || undefined,
+      id: String(row.id),
+      filePath: String(row.file_path),
+      name: String(row.name),
+      kind: row.kind as CodeSymbol["kind"],
+      startLine: Number(row.start_line),
+      endLine: Number(row.end_line),
+      startColumn: Number(row.start_column),
+      endColumn: Number(row.end_column),
+      signature: (row.signature as string | null) || undefined,
+      documentation: (row.documentation as string | null) || undefined,
+      parentId: (row.parent_id as string | null) || undefined,
+      modifiers: row.modifiers ? JSON.parse(row.modifiers as string) : undefined,
+      typeParameters: row.type_parameters ? JSON.parse(row.type_parameters as string) : undefined,
+      returnType: (row.return_type as string | null) || undefined,
+      parameters: row.parameters ? JSON.parse(row.parameters as string) : undefined,
+      importSource: (row.import_source as string | null) || undefined,
+      exportType: (row.export_type as CodeSymbol["exportType"]) || undefined,
     };
   }
 
@@ -557,7 +562,9 @@ export class IndexStore {
         sourceFile: row.source_file as string,
         targetFile: row.target_file as string,
         type: row.dep_type as FileDependency["type"],
-        importedSymbols: row.imported_symbols ? JSON.parse(row.imported_symbols) : undefined,
+        importedSymbols: row.imported_symbols
+          ? JSON.parse(row.imported_symbols as string)
+          : undefined,
         isTypeOnly: !!row.is_type_only,
       });
     }
@@ -582,7 +589,9 @@ export class IndexStore {
         sourceFile: row.source_file as string,
         targetFile: row.target_file as string,
         type: row.dep_type as FileDependency["type"],
-        importedSymbols: row.imported_symbols ? JSON.parse(row.imported_symbols) : undefined,
+        importedSymbols: row.imported_symbols
+          ? JSON.parse(row.imported_symbols as string)
+          : undefined,
         isTypeOnly: !!row.is_type_only,
       });
     }

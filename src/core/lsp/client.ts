@@ -22,8 +22,13 @@ export interface LSPClientConfig {
   rootPath?: string;
 }
 
-type LSPEventHandler = (data: any) => void;
-const win = window as any; // 类型断言简化
+type LSPEventHandler = (data: unknown) => void;
+
+/** textDocument/publishDiagnostics 通知负载 */
+interface PublishDiagnosticsParams {
+  uri: string;
+  diagnostics: Diagnostic[];
+}
 
 export class LSPClient {
   private config: LSPClientConfig;
@@ -53,17 +58,20 @@ export class LSPClient {
     if (this.state === "running") return true;
     this.state = "starting";
     try {
-      if (!win.mindcode?.lsp?.start) {
+      if (!window.mindcode?.lsp?.start) {
         this.state = "error";
         return false;
       }
-      const result = await win.mindcode.lsp.start(this.config.language, {
+      // 注意：command/args 不在 lsp:start 契约内（主进程只读 rootPath），
+      // 此处保持原有透传负载不变，仅用局部变量绕开对象字面量的多余属性检查。
+      const startOptions = {
         command: this.config.serverCommand,
         args: this.config.serverArgs,
         rootPath: this.config.rootPath,
-      });
+      };
+      const result = await window.mindcode.lsp.start(this.config.language, startOptions);
       if (result.success) {
-        this.capabilities = result.capabilities || null;
+        this.capabilities = (result.capabilities as ServerCapabilities | undefined) || null;
         this.state = "running";
         this.setupEventListeners();
         console.log(`[LSP] ${this.config.language} 服务器已启动`);
@@ -83,7 +91,7 @@ export class LSPClient {
     if (this.state !== "running") return;
     this.cleanupNotifications?.();
     try {
-      if (win.mindcode?.lsp?.stop) await win.mindcode.lsp.stop(this.config.language);
+      if (window.mindcode?.lsp?.stop) await window.mindcode.lsp.stop(this.config.language);
     } catch {}
     this.state = "stopped";
     this.openDocuments.clear();
@@ -121,23 +129,29 @@ export class LSPClient {
   /** 获取补全 */
   async getCompletion(uri: string, position: Position): Promise<CompletionItem[]> {
     if (this.state !== "running" || !this.capabilities?.completionProvider) return [];
-    const result = await this.request("textDocument/completion", {
-      textDocument: { uri },
-      position,
-    });
+    const result = await this.request<CompletionItem[] | { items?: CompletionItem[] } | null>(
+      "textDocument/completion",
+      { textDocument: { uri }, position },
+    );
     return Array.isArray(result) ? result : result?.items || [];
   }
 
   /** 获取 Hover 信息 */
   async getHover(uri: string, position: Position): Promise<Hover | null> {
     if (this.state !== "running" || !this.capabilities?.hoverProvider) return null;
-    return await this.request("textDocument/hover", { textDocument: { uri }, position });
+    return await this.request<Hover | null>("textDocument/hover", {
+      textDocument: { uri },
+      position,
+    });
   }
 
   /** 跳转定义 */
   async getDefinition(uri: string, position: Position): Promise<Location | Location[] | null> {
     if (this.state !== "running" || !this.capabilities?.definitionProvider) return null;
-    return await this.request("textDocument/definition", { textDocument: { uri }, position });
+    return await this.request<Location | Location[] | null>("textDocument/definition", {
+      textDocument: { uri },
+      position,
+    });
   }
 
   /** 查找引用 */
@@ -148,7 +162,7 @@ export class LSPClient {
   ): Promise<Location[]> {
     if (this.state !== "running" || !this.capabilities?.referencesProvider) return [];
     return (
-      (await this.request("textDocument/references", {
+      (await this.request<Location[] | null>("textDocument/references", {
         textDocument: { uri },
         position,
         context: { includeDeclaration },
@@ -159,36 +173,43 @@ export class LSPClient {
   /** 获取文档符号 */
   async getDocumentSymbols(uri: string): Promise<DocumentSymbol[]> {
     if (this.state !== "running" || !this.capabilities?.documentSymbolProvider) return [];
-    return (await this.request("textDocument/documentSymbol", { textDocument: { uri } })) || [];
+    return (
+      (await this.request<DocumentSymbol[] | null>("textDocument/documentSymbol", {
+        textDocument: { uri },
+      })) || []
+    );
   }
 
   /** 获取诊断 */
   async getDiagnostics(uri: string): Promise<Diagnostic[]> {
     if (this.state !== "running") return [];
-    return await this.request("textDocument/diagnostic", { textDocument: { uri } })
+    return await this.request<{ items?: Diagnostic[] } | null>("textDocument/diagnostic", {
+      textDocument: { uri },
+    })
       .then((r) => r?.items || [])
       .catch(() => []);
   }
 
   /** 监听诊断事件 */
   onDiagnostics(handler: (uri: string, diagnostics: Diagnostic[]) => void): () => void {
-    return this.on("textDocument/publishDiagnostics", (data) =>
-      handler(data.uri, data.diagnostics),
-    );
+    return this.on("textDocument/publishDiagnostics", (data) => {
+      const params = data as PublishDiagnosticsParams;
+      handler(params.uri, params.diagnostics);
+    });
   }
 
   // ============ 私有方法 ============
 
-  private async request(method: string, params: any): Promise<any> {
-    if (!win.mindcode?.lsp?.request) throw new Error("LSP not available");
-    const result = await win.mindcode.lsp.request(this.config.language, method, params);
+  private async request<T = unknown>(method: string, params: unknown): Promise<T> {
+    if (!window.mindcode?.lsp?.request) throw new Error("LSP not available");
+    const result = await window.mindcode.lsp.request(this.config.language, method, params);
     if (!result.success) throw new Error(result.error || "LSP request failed");
-    return result.data;
+    return result.data as T;
   }
 
-  private async notify(method: string, params: any): Promise<void> {
-    if (win.mindcode?.lsp?.notify)
-      await win.mindcode.lsp.notify(this.config.language, method, params);
+  private async notify(method: string, params: unknown): Promise<void> {
+    if (window.mindcode?.lsp?.notify)
+      await window.mindcode.lsp.notify(this.config.language, method, params);
   }
 
   private on(event: string, handler: LSPEventHandler): () => void {
@@ -198,14 +219,12 @@ export class LSPClient {
   }
 
   private setupEventListeners(): void {
-    if (win.mindcode?.lsp?.onNotification) {
-      this.cleanupNotifications = win.mindcode.lsp.onNotification(
-        (data: { language: string; method: string; params: any }) => {
-          if (data.language !== this.config.language) return;
-          const handlers = this.eventHandlers.get(data.method);
-          if (handlers) handlers.forEach((h) => h(data.params));
-        },
-      );
+    if (window.mindcode?.lsp?.onNotification) {
+      this.cleanupNotifications = window.mindcode.lsp.onNotification((data) => {
+        if (data.language !== this.config.language) return;
+        const handlers = this.eventHandlers.get(data.method);
+        if (handlers) handlers.forEach((h) => h(data.params));
+      });
     }
   }
 }

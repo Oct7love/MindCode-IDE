@@ -74,8 +74,8 @@ export class StartupTracker extends EventEmitter {
 
 // ==================== 请求管道优化 ====================
 export class RequestPipeline {
-  private pending: Map<string, Promise<any>> = new Map();
-  private cache: Map<string, { data: any; timestamp: number }> = new Map();
+  private pending: Map<string, Promise<unknown>> = new Map();
+  private cache: Map<string, { data: unknown; timestamp: number }> = new Map();
   private cacheMaxAge: number;
 
   constructor(cacheMaxAgeMs = 5000) {

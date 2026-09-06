@@ -8,6 +8,8 @@
  * - 结果处理
  */
 
+// 仅类型导入，编译后被完全擦除，主进程构建不会因此引入 monaco-editor 运行时
+import type * as monaco from "monaco-editor";
 import {
   CompletionModelConfig,
   CompletionRequestConfig,
@@ -352,9 +354,17 @@ export class CompletionService {
 /**
  * 创建 Monaco InlineCompletionProvider
  */
-export function createMonacoCompletionProvider(service: CompletionService, monaco: any): any {
+export function createMonacoCompletionProvider(
+  service: CompletionService,
+  monacoApi: typeof monaco,
+): monaco.languages.InlineCompletionsProvider {
   return {
-    provideInlineCompletions: async (model: any, position: any, context: any, token: any) => {
+    provideInlineCompletions: async (
+      model: monaco.editor.ITextModel,
+      position: monaco.Position,
+      context: monaco.languages.InlineCompletionContext,
+      token: monaco.CancellationToken,
+    ) => {
       // 检查取消
       if (token.isCancellationRequested) {
         return { items: [] };
@@ -378,7 +388,7 @@ export function createMonacoCompletionProvider(service: CompletionService, monac
         return {
           items: result.candidates.map((candidate) => ({
             insertText: candidate.text,
-            range: new monaco.Range(
+            range: new monacoApi.Range(
               position.lineNumber,
               position.column,
               position.lineNumber,
