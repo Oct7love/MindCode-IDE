@@ -59,7 +59,8 @@ export const GitHubPanel: React.FC<GitHubPanelProps> = ({ repoOwner, repoName })
     ])
       .then(([prs, issues, checks]) => {
         setPRs(prs);
-        setIssues(issues.filter((i: any) => !(i as any).pull_request));
+        // GitHub 的 issues 列表会混入 PR，PR 才带 pull_request 字段（core/github/types.ts 未声明）
+        setIssues(issues.filter((i: GitHubIssue & { pull_request?: unknown }) => !i.pull_request));
         setChecks(checks);
       })
       .catch((e) => setError(e.message))

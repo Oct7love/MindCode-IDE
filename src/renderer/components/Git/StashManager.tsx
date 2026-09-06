@@ -4,6 +4,7 @@
  */
 
 import React, { useState, useEffect, useCallback } from "react";
+import { getRawErrorMessage } from "../../../shared/utils/errors";
 
 export interface Stash {
   index: number;
@@ -74,8 +75,8 @@ export const StashManager: React.FC<StashManagerProps> = ({ onGitCommand, onRefr
       setShowCreate(false);
       await loadStashes();
       onRefresh?.();
-    } catch (err: any) {
-      setError(err.message);
+    } catch (err: unknown) {
+      setError(getRawErrorMessage(err));
     }
   };
 
@@ -87,8 +88,8 @@ export const StashManager: React.FC<StashManagerProps> = ({ onGitCommand, onRefr
       await onGitCommand(`git stash ${pop ? "pop" : "apply"} ${stash.name}`);
       await loadStashes();
       onRefresh?.();
-    } catch (err: any) {
-      setError(err.message);
+    } catch (err: unknown) {
+      setError(getRawErrorMessage(err));
     }
   };
 
@@ -100,8 +101,8 @@ export const StashManager: React.FC<StashManagerProps> = ({ onGitCommand, onRefr
     try {
       await onGitCommand(`git stash drop ${stash.name}`);
       await loadStashes();
-    } catch (err: any) {
-      setError(err.message);
+    } catch (err: unknown) {
+      setError(getRawErrorMessage(err));
     }
   };
 

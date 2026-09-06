@@ -4,6 +4,7 @@
  */
 
 import React, { useState, useEffect, useCallback } from "react";
+import { getRawErrorMessage } from "../../../shared/utils/errors";
 
 export interface Branch {
   name: string;
@@ -45,8 +46,8 @@ export const BranchManager: React.FC<BranchManagerProps> = ({ onGitCommand, onRe
         return { name, current, remote, lastCommit };
       });
       setBranches(parsed);
-    } catch (err: any) {
-      setError(err.message);
+    } catch (err: unknown) {
+      setError(getRawErrorMessage(err));
     } finally {
       setLoading(false);
     }
@@ -63,8 +64,8 @@ export const BranchManager: React.FC<BranchManagerProps> = ({ onGitCommand, onRe
       await onGitCommand(`git checkout ${branch.name.replace("origin/", "")}`);
       await loadBranches();
       onRefresh?.();
-    } catch (err: any) {
-      setError(err.message);
+    } catch (err: unknown) {
+      setError(getRawErrorMessage(err));
     }
   };
 
@@ -77,8 +78,8 @@ export const BranchManager: React.FC<BranchManagerProps> = ({ onGitCommand, onRe
       setShowCreate(false);
       await loadBranches();
       onRefresh?.();
-    } catch (err: any) {
-      setError(err.message);
+    } catch (err: unknown) {
+      setError(getRawErrorMessage(err));
     }
   };
 
@@ -89,8 +90,8 @@ export const BranchManager: React.FC<BranchManagerProps> = ({ onGitCommand, onRe
     try {
       await onGitCommand(`git branch -d ${branch.name}`);
       await loadBranches();
-    } catch (err: any) {
-      setError(err.message);
+    } catch (err: unknown) {
+      setError(getRawErrorMessage(err));
     }
   };
 
@@ -101,8 +102,8 @@ export const BranchManager: React.FC<BranchManagerProps> = ({ onGitCommand, onRe
       await onGitCommand(`git merge ${branch.name}`);
       await loadBranches();
       onRefresh?.();
-    } catch (err: any) {
-      setError(err.message);
+    } catch (err: unknown) {
+      setError(getRawErrorMessage(err));
     }
   };
 

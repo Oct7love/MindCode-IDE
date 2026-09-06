@@ -4,6 +4,7 @@
  */
 
 import React, { useState, useCallback, useRef, useEffect } from "react";
+import { getRawErrorMessage } from "../../../shared/utils/errors";
 
 export interface TerminalTab {
   id: string;
@@ -92,11 +93,11 @@ export const TerminalManager: React.FC<TerminalManagerProps> = ({ workspacePath,
             : t,
         ),
       );
-    } catch (err: any) {
+    } catch (err: unknown) {
       setTabs((prev) =>
         prev.map((t) =>
           t.id === activeTab
-            ? { ...t, output: [...t.output, `Error: ${err.message}`], status: "error" }
+            ? { ...t, output: [...t.output, `Error: ${getRawErrorMessage(err)}`], status: "error" }
             : t,
         ),
       );

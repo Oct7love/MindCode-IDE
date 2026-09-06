@@ -5,6 +5,7 @@ import {
   type ReviewResult,
   type ReviewIssue,
 } from "../services/codeReviewService";
+import { getRawErrorMessage } from "../../shared/utils/errors";
 
 interface GitFile {
   path: string;
@@ -248,12 +249,12 @@ export const GitPanel: React.FC<GitPanelProps> = ({ workspacePath }) => {
           message: `Git 提交失败: ${result.error || "未知错误"}`,
         });
       }
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error("[Git] Commit error:", err);
       window.mindcode?.dialog?.showMessageBox?.({
         type: "error",
         title: "提交失败",
-        message: `Git 提交失败: ${err.message || "未知错误"}`,
+        message: `Git 提交失败: ${getRawErrorMessage(err) || "未知错误"}`,
       });
     }
     setCommitting(false);
@@ -267,7 +268,7 @@ export const GitPanel: React.FC<GitPanelProps> = ({ workspacePath }) => {
     try {
       const result = await reviewStagedFiles(workspacePath);
       setReviewResult(result);
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error("[Review] 审查失败:", err);
       setReviewResult({
         issues: [],
@@ -317,7 +318,7 @@ ${diffSummary.slice(0, 3000)}`;
           .replace(/^提交信息[:：]\s*/i, "");
         setCommitMessage(msg);
       }
-    } catch (e: any) {
+    } catch (e: unknown) {
       console.warn("[Git] AI 生成提交信息失败:", e);
       setCommitMessage(""); // 清空，让用户手动输入
     }

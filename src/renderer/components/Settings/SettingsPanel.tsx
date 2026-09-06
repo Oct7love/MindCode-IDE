@@ -135,7 +135,7 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({ isOpen, onClose })
   const updateSetting = <T extends keyof typeof settings>(
     section: T,
     key: keyof (typeof settings)[T],
-    value: any,
+    value: (typeof settings)[T][keyof (typeof settings)[T]],
   ) => {
     setSettings((s) => ({ ...s, [section]: { ...s[section], [key]: value } }));
     setIsDirty(true);
@@ -450,7 +450,13 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({ isOpen, onClose })
                     <input
                       type="text"
                       value={value}
-                      onChange={(e) => updateSetting("shortcuts", key as any, e.target.value)}
+                      onChange={(e) =>
+                        updateSetting(
+                          "shortcuts",
+                          key as keyof typeof settings.shortcuts,
+                          e.target.value,
+                        )
+                      }
                     />
                   </div>
                 ))}

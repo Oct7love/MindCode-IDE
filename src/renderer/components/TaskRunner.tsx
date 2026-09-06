@@ -26,8 +26,6 @@ interface TaskRunnerProps {
   onStopTask?: (taskId: string) => void;
 }
 
-const win = window as any;
-
 export const TaskRunner: React.FC<TaskRunnerProps> = ({
   tasks: propTasks,
   onRunTask,
@@ -41,9 +39,9 @@ export const TaskRunner: React.FC<TaskRunnerProps> = ({
   useEffect(() => {
     const loadTasks = async () => {
       try {
-        if (win.mindcode?.fs?.readFile) {
-          const content = await win.mindcode.fs.readFile("package.json");
-          const pkg = JSON.parse(content);
+        if (window.mindcode?.fs?.readFile) {
+          const res = await window.mindcode.fs.readFile("package.json");
+          const pkg = JSON.parse(res.data ?? "");
           if (pkg.scripts) {
             const npmTasks: Task[] = Object.entries(pkg.scripts).map(([name, cmd]) => ({
               id: `npm:${name}`,
@@ -67,17 +65,17 @@ export const TaskRunner: React.FC<TaskRunnerProps> = ({
     try {
       if (onRunTask) {
         await onRunTask(task);
-      } else if (win.mindcode?.terminal?.execute) {
-        const result = await win.mindcode.terminal.execute(task.command);
+      } else if (window.mindcode?.terminal?.execute) {
+        const result = await window.mindcode.terminal.execute(task.command);
         setRuns((prev) => {
           const updated = new Map(prev);
           updated.set(task.id, {
             taskId: task.id,
-            status: result.exitCode === 0 ? "success" : "failed",
+            // terminal:execute 的契约是 IPCResult<TerminalExecResult>，没有 exitCode/output
+            status: result.success ? "success" : "failed",
             startTime: prev.get(task.id)?.startTime,
             endTime: Date.now(),
-            output: result.output,
-            exitCode: result.exitCode,
+            output: result.data?.stdout ?? result.error,
           });
           return updated;
         });

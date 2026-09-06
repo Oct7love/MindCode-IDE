@@ -16,6 +16,11 @@ interface MemoryInfo {
   limit: number;
 }
 
+/** Chrome 私有的 performance.memory，lib.dom 未声明 */
+type PerformanceWithMemory = Performance & {
+  memory?: { usedJSHeapSize: number; totalJSHeapSize: number; jsHeapSizeLimit: number };
+};
+
 const formatBytes = (bytes: number) => {
   if (bytes < 1024) return `${bytes} B`;
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
@@ -58,7 +63,7 @@ export const PerformancePanel: React.FC<{ onClose?: () => void }> = ({ onClose }
     }
 
     // Memory
-    const perf = performance as any;
+    const perf = performance as PerformanceWithMemory;
     if (perf.memory) {
       const mem = perf.memory;
       setMemory({
@@ -235,7 +240,8 @@ export const PerformancePanel: React.FC<{ onClose?: () => void }> = ({ onClose }
           </button>
           <button
             onClick={() => {
-              if ((window as any).gc) (window as any).gc();
+              const w = window as Window & { gc?: () => void };
+              if (w.gc) w.gc();
             }}
             className="w-full text-xs px-3 py-2 bg-[var(--color-bg-hover)] rounded hover:bg-[var(--color-bg-active)]"
           >
@@ -259,7 +265,7 @@ export const usePerformanceMetrics = () => {
       frameCount++;
       const now = performance.now();
       if (now - lastTime >= 1000) {
-        const perf = performance as any;
+        const perf = performance as PerformanceWithMemory;
         setMetrics({
           fps: Math.round((frameCount * 1000) / (now - lastTime)),
           memory: perf.memory ? Math.round(perf.memory.usedJSHeapSize / 1024 / 1024) : 0,

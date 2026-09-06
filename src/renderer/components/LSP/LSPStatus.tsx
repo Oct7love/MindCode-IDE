@@ -5,7 +5,7 @@
 
 import React, { useState, useEffect } from "react";
 import { lspClients } from "../../services/lspProviders";
-import type { LSPClientState } from "../../../core/lsp/types";
+import type { LSPClientState, ServerCapabilities } from "../../../core/lsp/types";
 import "./LSPStatus.css";
 
 interface LSPStatusProps {
@@ -14,7 +14,7 @@ interface LSPStatusProps {
 
 export const LSPStatus: React.FC<LSPStatusProps> = ({ currentLanguage = "typescript" }) => {
   const [state, setState] = useState<LSPClientState>("stopped");
-  const [capabilities, setCapabilities] = useState<any>(null);
+  const [capabilities, setCapabilities] = useState<ServerCapabilities | null>(null);
   const [hover, setHover] = useState(false);
 
   useEffect(() => {
@@ -23,7 +23,7 @@ export const LSPStatus: React.FC<LSPStatusProps> = ({ currentLanguage = "typescr
     if (client) {
       setState(client.getState());
       const info = client.getInfo();
-      setCapabilities(info.capabilities);
+      setCapabilities(info.capabilities ?? null);
     } else {
       setState("stopped");
       setCapabilities(null);
@@ -35,7 +35,7 @@ export const LSPStatus: React.FC<LSPStatusProps> = ({ currentLanguage = "typescr
       if (client) {
         setState(client.getState());
         const info = client.getInfo();
-        setCapabilities(info.capabilities);
+        setCapabilities(info.capabilities ?? null);
       }
     }, 1000);
 
@@ -84,8 +84,8 @@ export const LSPStatus: React.FC<LSPStatusProps> = ({ currentLanguage = "typescr
     }
   };
 
-  const hasCapability = (cap: string) => {
-    return capabilities && capabilities[cap];
+  const hasCapability = (cap: keyof ServerCapabilities) => {
+    return capabilities?.[cap];
   };
 
   return (

@@ -4,16 +4,20 @@
  */
 
 import React, { useState, useMemo, useCallback, useEffect } from "react";
+import type { SettingValue } from "../../shared/types/ipc";
 
 interface SettingItem {
   key: string;
   label: string;
   type: "boolean" | "string" | "number" | "select";
   category: string;
-  default: any;
+  default: SettingValue;
   options?: string[];
   description?: string;
 }
+
+/** 受控输入的取值：与 React 内部的 `"" + value` 一致 */
+const inputValue = (v: SettingValue): string => (v === null ? "" : String(v));
 
 const SETTINGS: SettingItem[] = [
   // 编辑器
@@ -122,25 +126,26 @@ interface SettingsPanelProps {
 
 export const SettingsPanel: React.FC<SettingsPanelProps> = ({ isOpen, onClose }) => {
   const [search, setSearch] = useState("");
-  const [values, setValues] = useState<Record<string, any>>({});
+  const [values, setValues] = useState<Record<string, SettingValue>>({});
   const [activeCategory, setActiveCategory] = useState<string | null>(null);
 
   // 加载设置
   useEffect(() => {
     const stored = localStorage.getItem("mindcode_settings");
-    if (stored) setValues(JSON.parse(stored));
+    // localStorage 边界：无法从 JSON.parse 得到类型，此处是本文件唯一断言
+    if (stored) setValues(JSON.parse(stored) as Record<string, SettingValue>);
     else setValues(Object.fromEntries(SETTINGS.map((s) => [s.key, s.default])));
   }, []);
 
   // 保存设置
-  const saveSettings = useCallback((newValues: Record<string, any>) => {
+  const saveSettings = useCallback((newValues: Record<string, SettingValue>) => {
     setValues(newValues);
     localStorage.setItem("mindcode_settings", JSON.stringify(newValues));
   }, []);
 
   // 更新单个设置
   const updateSetting = useCallback(
-    (key: string, value: any) => {
+    (key: string, value: SettingValue) => {
       saveSettings({ ...values, [key]: value });
     },
     [values, saveSettings],
@@ -309,7 +314,7 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({ isOpen, onClose })
                   {setting.type === "boolean" && (
                     <input
                       type="checkbox"
-                      checked={values[setting.key] ?? setting.default}
+                      checked={Boolean(values[setting.key] ?? setting.default)}
                       onChange={(e) => updateSetting(setting.key, e.target.checked)}
                       style={{ width: 18, height: 18, cursor: "pointer" }}
                     />
@@ -317,7 +322,7 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({ isOpen, onClose })
                   {setting.type === "number" && (
                     <input
                       type="number"
-                      value={values[setting.key] ?? setting.default}
+                      value={inputValue(values[setting.key] ?? setting.default)}
                       onChange={(e) => updateSetting(setting.key, Number(e.target.value))}
                       style={{
                         width: 80,
@@ -333,7 +338,7 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({ isOpen, onClose })
                   {setting.type === "string" && (
                     <input
                       type="text"
-                      value={values[setting.key] ?? setting.default}
+                      value={inputValue(values[setting.key] ?? setting.default)}
                       onChange={(e) => updateSetting(setting.key, e.target.value)}
                       style={{
                         width: 200,
@@ -348,7 +353,7 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({ isOpen, onClose })
                   )}
                   {setting.type === "select" && (
                     <select
-                      value={values[setting.key] ?? setting.default}
+                      value={inputValue(values[setting.key] ?? setting.default)}
                       onChange={(e) => updateSetting(setting.key, e.target.value)}
                       style={{
                         padding: "4px 8px",

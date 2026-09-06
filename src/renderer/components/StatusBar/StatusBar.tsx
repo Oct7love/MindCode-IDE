@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback, useRef } from "react";
+import type { GitFileStatus } from "../../../shared/types/ipc";
 import type { EditorFile } from "../../stores";
 import { useFileStore, SUPPORTED_LANGUAGES } from "../../stores";
 import { EncodingPicker } from "../EncodingPicker";
@@ -120,8 +121,8 @@ export const StatusBar: React.FC<StatusBarProps> = ({
 
       const branch = branchRes?.data || "HEAD";
       const files = statusRes?.data || [];
-      const staged = files.filter((f: any) => f.staged).length;
-      const unstaged = files.filter((f: any) => !f.staged).length;
+      const staged = files.filter((f: GitFileStatus) => f.staged).length;
+      const unstaged = files.filter((f: GitFileStatus) => !f.staged).length;
 
       setGitInfo({ branch, staged, unstaged, isRepo: true });
     } catch (err) {

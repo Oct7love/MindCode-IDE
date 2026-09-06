@@ -19,8 +19,6 @@ interface TerminalPanelProps {
   onNew?: () => void;
 }
 
-const win = window as any;
-
 export const TerminalPanel: React.FC<TerminalPanelProps> = ({ onCommand, onClose, onNew }) => {
   const [terminals, setTerminals] = useState<TerminalInstance[]>([
     {
@@ -75,16 +73,16 @@ export const TerminalPanel: React.FC<TerminalPanelProps> = ({ onCommand, onClose
 
     // 执行命令
     try {
-      if (win.mindcode?.terminal?.execute) {
-        const result = await win.mindcode.terminal.execute(cmd, activeTerminal.cwd);
+      if (window.mindcode?.terminal?.execute) {
+        const result = await window.mindcode.terminal.execute(cmd, activeTerminal.cwd);
         setTerminals((prev) =>
           prev.map((t) =>
             t.id === activeId
               ? {
                   ...t,
-                  output: [...t.output, result.output || "", result.error || ""],
+                  // terminal:execute 的契约是 IPCResult<TerminalExecResult>，没有 output/exitCode
+                  output: [...t.output, result.data?.stdout || "", result.error || ""],
                   isRunning: false,
-                  exitCode: result.exitCode,
                 }
               : t,
           ),

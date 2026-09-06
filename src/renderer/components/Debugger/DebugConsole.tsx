@@ -5,6 +5,7 @@
 
 import React, { useState, useRef, useEffect } from "react";
 import type { DebugSessionInfo } from "@shared/types/ipc";
+import { getRawErrorMessage } from "@shared/utils/errors";
 
 interface DebugConsoleProps {
   session: DebugSessionInfo | null;
@@ -66,13 +67,13 @@ export const DebugConsole: React.FC<DebugConsoleProps> = ({ session, onEvaluate 
           timestamp: Date.now(),
         },
       ]);
-    } catch (error: any) {
+    } catch (error: unknown) {
       setEntries((prev) => [
         ...prev,
         {
           id: entryId + "-error",
           type: "error",
-          content: error.message || "Evaluation failed",
+          content: getRawErrorMessage(error) || "Evaluation failed",
           timestamp: Date.now(),
         },
       ]);

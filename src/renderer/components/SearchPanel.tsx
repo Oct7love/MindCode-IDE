@@ -47,14 +47,16 @@ export const SearchPanel: React.FC<Props> = ({ workspacePath, onOpenFile }) => {
         });
         if (res?.success && res.data) {
           const map = new Map<string, SearchResult>();
-          const items = Array.isArray(res.data) ? res.data : (res.data as any).results || [];
+          // fs:searchInFiles 的契约就是 SearchMatch[]，原先的 .results 回退与
+          // it.filePath / it.lineContent 都是永远走不到的分支
+          const items = res.data;
           for (const it of items) {
-            const fp = it.filePath || it.file || "";
+            const fp = it.file;
             if (!fp) continue;
             if (!map.has(fp)) map.set(fp, { filePath: fp, matches: [] });
             map.get(fp)!.matches.push({
               line: it.line || 0,
-              text: it.text || it.lineContent || "",
+              text: it.text,
               column: it.column || 0,
             });
           }

@@ -104,7 +104,10 @@ export const ReviewPanel: React.FC<ReviewPanelProps> = ({
 
         {/* 过滤器 */}
         <div className="review-filters">
-          <select value={filter} onChange={(e) => setFilter(e.target.value as any)}>
+          <select
+            value={filter}
+            onChange={(e) => setFilter(e.target.value as "all" | "error" | "warning" | "info")}
+          >
             <option value="all">全部严重程度</option>
             <option value="error">🔴 错误</option>
             <option value="warning">🟡 警告</option>

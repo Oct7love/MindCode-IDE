@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback } from "react";
+import type { SettingValue } from "../../shared/types/ipc";
 
 interface SettingItem {
   id: string;
@@ -6,7 +7,7 @@ interface SettingItem {
   desc: string;
   type: "toggle" | "select" | "number";
   cat: string;
-  value: any;
+  value: SettingValue;
   opts?: { label: string; value: string }[];
 }
 
@@ -116,7 +117,7 @@ export const SettingsView: React.FC<{ workspacePath?: string | null }> = () => {
     });
   }, []);
 
-  const save = useCallback(async (id: string, val: any) => {
+  const save = useCallback(async (id: string, val: SettingValue) => {
     setItems((prev) => prev.map((i) => (i.id === id ? { ...i, value: val } : i)));
     try {
       await window.mindcode?.settings?.set?.(id, val);
@@ -231,10 +232,10 @@ const CatBtn: React.FC<{ label: string; active: boolean; onClick: () => void }> 
   </button>
 );
 
-const SettingControl: React.FC<{ item: SettingItem; onSave: (id: string, val: any) => void }> = ({
-  item,
-  onSave,
-}) => {
+const SettingControl: React.FC<{
+  item: SettingItem;
+  onSave: (id: string, val: SettingValue) => void;
+}> = ({ item, onSave }) => {
   if (item.type === "toggle") {
     return (
       <button
@@ -268,7 +269,7 @@ const SettingControl: React.FC<{ item: SettingItem; onSave: (id: string, val: an
   if (item.type === "select") {
     return (
       <select
-        value={item.value}
+        value={String(item.value ?? "")}
         onChange={(e) => onSave(item.id, e.target.value)}
         style={{
           background: "var(--vscode-input-background, #1e1e1e)",
@@ -292,7 +293,7 @@ const SettingControl: React.FC<{ item: SettingItem; onSave: (id: string, val: an
   return (
     <input
       type="number"
-      value={item.value}
+      value={String(item.value ?? "")}
       onChange={(e) => onSave(item.id, parseInt(e.target.value) || 0)}
       style={{
         background: "var(--vscode-input-background, #1e1e1e)",

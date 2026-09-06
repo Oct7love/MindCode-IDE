@@ -4,6 +4,7 @@
  */
 
 import React, { useState, useRef, useEffect, useCallback } from "react";
+import { getRawErrorMessage } from "../../shared/utils/errors";
 
 interface TerminalLine {
   id: string;
@@ -110,8 +111,8 @@ export const Terminal: React.FC<TerminalProps> = ({ workspacePath, isVisible, on
             } else {
               addLine("error", result.error || "目录不存在");
             }
-          } catch (err: any) {
-            addLine("error", err.message);
+          } catch (err: unknown) {
+            addLine("error", getRawErrorMessage(err));
           }
         } else {
           addLine("error", "终端 API 不可用");
@@ -145,8 +146,8 @@ export const Terminal: React.FC<TerminalProps> = ({ workspacePath, isVisible, on
           } else {
             addLine("error", result.error || "命令执行失败");
           }
-        } catch (err: any) {
-          addLine("error", err.message);
+        } catch (err: unknown) {
+          addLine("error", getRawErrorMessage(err));
         }
       } else {
         addLine("error", "终端 API 不可用，请在 Electron 中运行");

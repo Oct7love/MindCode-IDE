@@ -49,7 +49,7 @@ export function useWorkspace() {
         const node: TreeNode = {
           name: item.name,
           path: item.path,
-          type: item.type as "file" | "folder",
+          type: item.type,
         };
         if (item.type === "folder" && isRoot) {
           node.children = await loadDirectory(item.path, false);

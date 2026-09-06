@@ -9,7 +9,7 @@ import type { RiskLevel } from "../../core/ai/tools/schemas";
 interface ToolConfirmDialogProps {
   isOpen: boolean;
   toolName: string;
-  toolArgs: Record<string, any>;
+  toolArgs: Record<string, unknown>;
   riskLevel: RiskLevel;
   onConfirm: () => void;
   onReject: () => void;

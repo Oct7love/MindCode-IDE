@@ -5,6 +5,7 @@
 
 import React, { useState, useCallback, useMemo } from "react";
 import { getComposer, type ComposerPlan } from "../../core/agent";
+import { getRawErrorMessage } from "../../shared/utils/errors";
 
 interface ComposerPanelProps {
   isOpen: boolean;
@@ -36,8 +37,8 @@ export const ComposerPanel: React.FC<ComposerPanelProps> = ({ isOpen, onClose, w
       const result = await composer.analyze(input, { workspacePath });
       setPlan(result);
       if (result.edits.length > 0) setSelectedFile(result.edits[0].path);
-    } catch (err: any) {
-      setError(err.message);
+    } catch (err: unknown) {
+      setError(getRawErrorMessage(err));
     } finally {
       setIsLoading(false);
       setProgress(null);
@@ -52,8 +53,8 @@ export const ComposerPanel: React.FC<ComposerPanelProps> = ({ isOpen, onClose, w
       const result = await composer.execute(plan);
       if (!result.success) setError(result.errors.join("\n"));
       else setPlan({ ...plan, status: "completed" });
-    } catch (err: any) {
-      setError(err.message);
+    } catch (err: unknown) {
+      setError(getRawErrorMessage(err));
     } finally {
       setIsLoading(false);
       setProgress(null);

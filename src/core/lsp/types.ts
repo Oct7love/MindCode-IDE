@@ -156,6 +156,7 @@ export interface ServerCapabilities {
   definitionProvider?: boolean;
   referencesProvider?: boolean;
   documentSymbolProvider?: boolean;
+  documentFormattingProvider?: boolean;
   diagnosticProvider?: { interFileDependencies: boolean; workspaceDiagnostics: boolean };
 }
 

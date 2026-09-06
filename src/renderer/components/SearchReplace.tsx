@@ -4,6 +4,7 @@
  */
 
 import React, { useState, useCallback, useEffect, useRef } from "react";
+import { getRawErrorMessage } from "../../shared/utils/errors";
 
 export interface SearchMatch {
   line: number;
@@ -82,8 +83,8 @@ export const SearchReplace: React.FC<SearchReplaceProps> = ({
       setMatches(results);
       setCurrentIndex(0);
       setError(null);
-    } catch (e: any) {
-      setError(e.message);
+    } catch (e: unknown) {
+      setError(getRawErrorMessage(e));
       setMatches([]);
     }
   }, [search, content, options]);

@@ -50,8 +50,13 @@ export const EditorSettings: React.FC<EditorSettingsProps> = ({ onClose, onChang
     onChange?.({ [key]: value });
   };
 
-  const updateNested = <K extends keyof EditorConfig>(key: K, nestedKey: string, value: any) => {
-    const newValue = { ...(config[key] as any), [nestedKey]: value };
+  /** 更新 minimap / bracketPairColorization 这类 { enabled } 嵌套配置项 */
+  const updateNested = <K extends "minimap" | "bracketPairColorization">(
+    key: K,
+    nestedKey: keyof EditorConfig[K],
+    value: boolean,
+  ) => {
+    const newValue = { ...config[key], [nestedKey]: value };
     update(key, newValue);
   };
 
@@ -129,7 +134,7 @@ export const EditorSettings: React.FC<EditorSettingsProps> = ({ onClose, onChang
           <label className="block text-sm font-medium mb-1">自动换行</label>
           <select
             value={config.wordWrap}
-            onChange={(e) => update("wordWrap", e.target.value as any)}
+            onChange={(e) => update("wordWrap", e.target.value as EditorConfig["wordWrap"])}
             className="w-full px-3 py-2 bg-[var(--color-bg-secondary)] border border-[var(--color-border)] rounded"
           >
             <option value="off">关闭</option>
@@ -144,7 +149,7 @@ export const EditorSettings: React.FC<EditorSettingsProps> = ({ onClose, onChang
           <label className="block text-sm font-medium mb-1">行号</label>
           <select
             value={config.lineNumbers}
-            onChange={(e) => update("lineNumbers", e.target.value as any)}
+            onChange={(e) => update("lineNumbers", e.target.value as EditorConfig["lineNumbers"])}
             className="w-full px-3 py-2 bg-[var(--color-bg-secondary)] border border-[var(--color-border)] rounded"
           >
             <option value="on">显示</option>
@@ -188,7 +193,7 @@ export const EditorSettings: React.FC<EditorSettingsProps> = ({ onClose, onChang
           <label className="block text-sm font-medium mb-1">光标样式</label>
           <select
             value={config.cursorStyle}
-            onChange={(e) => update("cursorStyle", e.target.value as any)}
+            onChange={(e) => update("cursorStyle", e.target.value as EditorConfig["cursorStyle"])}
             className="w-full px-3 py-2 bg-[var(--color-bg-secondary)] border border-[var(--color-border)] rounded"
           >
             <option value="line">竖线</option>
@@ -203,7 +208,9 @@ export const EditorSettings: React.FC<EditorSettingsProps> = ({ onClose, onChang
           <label className="block text-sm font-medium mb-1">显示空白字符</label>
           <select
             value={config.renderWhitespace}
-            onChange={(e) => update("renderWhitespace", e.target.value as any)}
+            onChange={(e) =>
+              update("renderWhitespace", e.target.value as EditorConfig["renderWhitespace"])
+            }
             className="w-full px-3 py-2 bg-[var(--color-bg-secondary)] border border-[var(--color-border)] rounded"
           >
             <option value="none">不显示</option>

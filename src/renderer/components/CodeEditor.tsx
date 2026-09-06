@@ -304,8 +304,9 @@ const _createLocalCompletionProvider = (): monaco.languages.InlineCompletionsPro
         ],
         enableForwardStability: true, // 启用部分接受
       };
-    } catch (e: any) {
-      if (e?.name === "AbortError" || e?.message?.includes("Canceled")) return { items: [] }; // 静默处理取消
+    } catch (e: unknown) {
+      const err = e instanceof Error ? e : null;
+      if (err?.name === "AbortError" || err?.message.includes("Canceled")) return { items: [] }; // 静默处理取消
       log.error("补全请求失败:", e);
       return { items: [] };
     }
