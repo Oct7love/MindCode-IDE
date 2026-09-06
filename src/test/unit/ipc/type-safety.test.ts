@@ -41,17 +41,7 @@ describe("IPC 类型安全", () => {
     it("应支持复杂泛型", () => {
       const result: IPCResult<FileEntry[]> = {
         success: true,
-        data: [
-          {
-            name: "test.ts",
-            path: "/src/test.ts",
-            type: "file",
-            isDirectory: false,
-            isFile: true,
-            size: 100,
-            extension: ".ts",
-          },
-        ],
+        data: [{ name: "test.ts", path: "/src/test.ts", type: "file" }],
       };
       expect(result.data).toHaveLength(1);
       expect(result.data![0].type).toBe("file");
@@ -83,50 +73,30 @@ describe("IPC 类型安全", () => {
 
   describe("FileEntry 结构", () => {
     it("应包含所有必需字段", () => {
-      const entry: FileEntry = {
-        name: "index.ts",
-        path: "/src/index.ts",
-        type: "file",
-        isDirectory: false,
-        isFile: true,
-        size: 2048,
-        extension: ".ts",
-      };
+      const entry: FileEntry = { name: "index.ts", path: "/src/index.ts", type: "file" };
       expect(entry.name).toBe("index.ts");
+      expect(entry.path).toBe("/src/index.ts");
       expect(entry.type).toBe("file");
-      expect(entry.isFile).toBe(true);
-      expect(entry.isDirectory).toBe(false);
     });
-    it("folder 类型应标记 isDirectory", () => {
-      const entry: FileEntry = {
-        name: "src",
-        path: "/src",
-        type: "folder",
-        isDirectory: true,
-        isFile: false,
-        size: 4096,
-        extension: "",
-      };
+    it("目录项的 type 为 folder", () => {
+      const entry: FileEntry = { name: "src", path: "/src", type: "folder" };
+      expect(entry.name).toBe("src");
       expect(entry.type).toBe("folder");
-      expect(entry.isDirectory).toBe(true);
     });
   });
 
   describe("FileStat 结构", () => {
     it("应包含所有必需字段", () => {
-      // modifiedAt/createdAt 在契约中为可选（主进程 fs:stat 当前只返回 mtime），
-      // 故断言取本地常量，避免 number | undefined。
-      const createdAt = Date.now() - 86400000;
       const stat: FileStat = {
-        size: 1024,
         isFile: true,
         isDirectory: false,
-        modifiedAt: Date.now(),
-        createdAt,
+        size: 100,
+        mtime: new Date(0).toISOString(),
       };
-      expect(stat.size).toBe(1024);
-      expect(stat.isFile).toBe(true);
-      expect(stat.modifiedAt).toBeGreaterThan(createdAt);
+      expect(stat.size).toBe(100);
+      expect(stat.isFile && !stat.isDirectory).toBe(true);
+      // mtime 是 fs.Stats.mtime.toISOString() 的产物，必须可被 Date.parse 解析
+      expect(Number.isNaN(Date.parse(stat.mtime))).toBe(false);
     });
   });
 

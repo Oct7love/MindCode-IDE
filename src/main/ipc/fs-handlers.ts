@@ -17,6 +17,7 @@ import {
 } from "../../core/encoding";
 import { type IPCContext, validateSender } from "./types";
 import { typedHandle, sendToRenderer } from "./_typed";
+import type { FileEntry } from "../../shared/types/ipc";
 import { isDeniedSystemPath } from "../security/guards";
 
 /** @deprecated 使用 ctx.getWorkspacePath() 替代 */
@@ -196,11 +197,13 @@ export function registerFSHandlers(ctx: IPCContext): void {
       const items = await fsp.readdir(dirPath, { withFileTypes: true });
       const result = items
         .filter((item) => !item.name.startsWith(".") && item.name !== "node_modules")
-        .map((item) => ({
-          name: item.name,
-          path: path.join(dirPath, item.name),
-          type: item.isDirectory() ? "folder" : "file",
-        }))
+        .map(
+          (item): FileEntry => ({
+            name: item.name,
+            path: path.join(dirPath, item.name),
+            type: item.isDirectory() ? "folder" : "file",
+          }),
+        )
         .sort((a, b) => {
           if (a.type !== b.type) return a.type === "folder" ? -1 : 1;
           return a.name.localeCompare(b.name);
