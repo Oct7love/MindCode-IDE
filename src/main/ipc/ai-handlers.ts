@@ -464,7 +464,7 @@ export function registerAIHandlers(ctx: IPCContext): void {
             cached: false,
           });
         },
-        onError: (err: any) => {
+        onError: (err: Error) => {
           buffer.destroy();
           sendToRenderer(event.sender, "ai:completion-stream-error", {
             requestId,
@@ -472,10 +472,10 @@ export function registerAIHandlers(ctx: IPCContext): void {
           });
         },
       });
-    } catch (e: any) {
+    } catch (e: unknown) {
       sendToRenderer(event.sender, "ai:completion-stream-error", {
         requestId,
-        error: e?.message || "Completion stream failed",
+        error: e instanceof Error ? e.message : "Completion stream failed",
       });
     }
   });

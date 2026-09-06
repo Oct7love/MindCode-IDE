@@ -2,7 +2,14 @@
  * 调试会话管理器
  * 管理多个 DAP 调试会话的生命周期
  */
-import type { DAPStackFrame, DAPVariable } from "./dap-client";
+import type {
+  DAPBreakpoint,
+  DAPExitedEventBody,
+  DAPOutputEventBody,
+  DAPStackFrame,
+  DAPStoppedEventBody,
+  DAPVariable,
+} from "./dap-client";
 import { DAPClient } from "./dap-client";
 import { getAdapter, detectAdapter, type LaunchParams } from "./adapter-registry";
 import type { BrowserWindow } from "electron";
@@ -191,7 +198,7 @@ export class DebugSessionManager {
   async setBreakpoints(
     sourcePath: string,
     breakpoints: Array<{ line: number; condition?: string }>,
-  ): Promise<{ success: boolean; breakpoints?: any[]; error?: string }> {
+  ): Promise<{ success: boolean; breakpoints?: DAPBreakpoint[]; error?: string }> {
     const session = this.getSession();
     if (!session) return { success: false, error: "无活跃会话" };
 
@@ -286,7 +293,7 @@ export class DebugSessionManager {
   }
 
   private setupClientEvents(sessionId: string, client: DAPClient): void {
-    client.on("stopped", (body: any) => {
+    client.on("stopped", (body: DAPStoppedEventBody | undefined) => {
       const session = this.sessions.get(sessionId);
       if (session) {
         session.info.state = "paused";
@@ -310,12 +317,12 @@ export class DebugSessionManager {
       this.stopSession(sessionId);
     });
 
-    client.on("exited", (body: any) => {
+    client.on("exited", (body: DAPExitedEventBody | undefined) => {
       this.sendEvent("exited", { sessionId, exitCode: body?.exitCode });
       this.stopSession(sessionId);
     });
 
-    client.on("output", (body: any) => {
+    client.on("output", (body: DAPOutputEventBody | undefined) => {
       this.sendEvent("output", {
         sessionId,
         category: body?.category || "console",

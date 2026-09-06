@@ -17,7 +17,7 @@ const execFileAsync = promisify(execFile);
 export interface LSPServerConfig {
   command: string;
   args: string[];
-  initOptions?: any;
+  initOptions?: Record<string, unknown>;
   detectCommand: string; // 检测命令
   installHint: string; // 安装提示
   alternativeCommand?: string; // 备选命令
@@ -68,13 +68,18 @@ export const LANGUAGE_SERVERS: Record<string, LSPServerConfig> = {
 
 type LSPState = "stopped" | "starting" | "running" | "error";
 
+/** initialize 响应体中本管理器关心的字段（LSP 服务器返回的原始 JSON-RPC result） */
+interface LSPInitializeResult {
+  capabilities?: Record<string, unknown>;
+}
+
 interface LSPServer {
   process: ChildProcess | null;
   state: LSPState;
-  capabilities: any;
+  capabilities: Record<string, unknown> | undefined;
   pendingRequests: Map<
     number,
-    { resolve: (v: any) => void; reject: (e: any) => void; timer: NodeJS.Timeout }
+    { resolve: (v: unknown) => void; reject: (e: Error) => void; timer: NodeJS.Timeout }
   >;
   buffer: string;
   requestId: number;
@@ -85,7 +90,7 @@ interface LSPServer {
 
 export class LSPManager extends EventEmitter {
   private servers = new Map<string, LSPServer>();
-  private notificationHandlers = new Map<string, Set<(method: string, params: any) => void>>();
+  private notificationHandlers = new Map<string, Set<(method: string, params: unknown) => void>>();
   private healthCheckTimers = new Map<string, NodeJS.Timeout>();
 
   /** 检测语言服务器是否可用 */
@@ -117,7 +122,7 @@ export class LSPManager extends EventEmitter {
   async start(
     language: string,
     options?: { rootPath?: string },
-  ): Promise<{ success: boolean; capabilities?: any; error?: string }> {
+  ): Promise<{ success: boolean; capabilities?: Record<string, unknown>; error?: string }> {
     if (this.servers.has(language)) {
       const server = this.servers.get(language)!;
       if (server.state === "running") return { success: true, capabilities: server.capabilities };
@@ -129,7 +134,7 @@ export class LSPManager extends EventEmitter {
     const server: LSPServer = {
       process: null,
       state: "starting",
-      capabilities: null,
+      capabilities: undefined,
       pendingRequests: new Map(),
       buffer: "",
       requestId: 0,
@@ -172,8 +177,8 @@ export class LSPManager extends EventEmitter {
           setTimeout(() => this.start(language, { rootPath: server.rootPath }), backoff);
         }
       });
-      // 发送 initialize 请求
-      const initResult = await this.request(language, "initialize", {
+      // 发送 initialize 请求（JSON-RPC 响应为外部输入，在此处一次性收窄为 LSPInitializeResult）
+      const initResult = (await this.request(language, "initialize", {
         processId: process.pid,
         rootPath: options?.rootPath || null,
         rootUri: options?.rootPath ? `file://${options.rootPath.replace(/\\/g, "/")}` : null,
@@ -188,7 +193,7 @@ export class LSPManager extends EventEmitter {
           workspace: { workspaceFolders: true },
         },
         initializationOptions: config?.initOptions || {},
-      });
+      })) as LSPInitializeResult | undefined;
       server.capabilities = initResult?.capabilities || {};
       server.state = "running";
       await this.notify(language, "initialized", {}); // 发送 initialized 通知
@@ -196,9 +201,9 @@ export class LSPManager extends EventEmitter {
       // 启动心跳检测
       this.startHealthCheck(language);
       return { success: true, capabilities: server.capabilities };
-    } catch (err: any) {
+    } catch (err: unknown) {
       server.state = "error";
-      return { success: false, error: err.message };
+      return { success: false, error: err instanceof Error ? err.message : String(err) };
     }
   }
 
@@ -216,7 +221,12 @@ export class LSPManager extends EventEmitter {
   }
 
   /** 发送 LSP 请求 */
-  async request(language: string, method: string, params: any, timeout = 10000): Promise<any> {
+  async request(
+    language: string,
+    method: string,
+    params: unknown,
+    timeout = 10000,
+  ): Promise<unknown> {
     const server = this.servers.get(language);
     if (!server?.process) throw new Error("服务器未启动");
     const id = ++server.requestId;
@@ -233,7 +243,7 @@ export class LSPManager extends EventEmitter {
   }
 
   /** 发送 LSP 通知 */
-  async notify(language: string, method: string, params: any): Promise<void> {
+  async notify(language: string, method: string, params: unknown): Promise<void> {
     const server = this.servers.get(language);
     if (!server?.process) return;
     const message = JSON.stringify({ jsonrpc: "2.0", method, params });
@@ -242,7 +252,7 @@ export class LSPManager extends EventEmitter {
   }
 
   /** 注册通知处理器 */
-  onNotification(language: string, handler: (method: string, params: any) => void): () => void {
+  onNotification(language: string, handler: (method: string, params: unknown) => void): () => void {
     if (!this.notificationHandlers.has(language))
       this.notificationHandlers.set(language, new Set());
     this.notificationHandlers.get(language)!.add(handler);
@@ -250,7 +260,7 @@ export class LSPManager extends EventEmitter {
   }
 
   /** 获取服务器状态 */
-  getStatus(language: string): { state: LSPState; capabilities?: any } | null {
+  getStatus(language: string): { state: LSPState; capabilities?: Record<string, unknown> } | null {
     const server = this.servers.get(language);
     return server ? { state: server.state, capabilities: server.capabilities } : null;
   }

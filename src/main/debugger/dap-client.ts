@@ -39,6 +39,24 @@ export interface DAPEvent {
 
 type DAPMessage = DAPRequest | DAPResponse | DAPEvent;
 
+/** `stopped` 事件体（本项目消费到的字段） */
+export interface DAPStoppedEventBody {
+  reason?: string;
+  threadId?: number;
+  text?: string;
+}
+
+/** `exited` 事件体 */
+export interface DAPExitedEventBody {
+  exitCode?: number;
+}
+
+/** `output` 事件体 */
+export interface DAPOutputEventBody {
+  category?: string;
+  output?: string;
+}
+
 /** DAP 能力 */
 export interface DAPCapabilities {
   supportsConfigurationDoneRequest?: boolean;
