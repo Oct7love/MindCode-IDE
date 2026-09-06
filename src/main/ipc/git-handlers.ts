@@ -4,10 +4,10 @@
  * 处理 Git 状态查询、暂存、提交、分支管理等操作。
  * 使用 spawn 直接执行 git 命令，避免 shell 注入。
  */
-import { ipcMain } from "electron";
-import type { IpcMainInvokeEvent } from "electron";
 import { spawn } from "child_process";
 import { type IPCContext, validateSender } from "./types";
+import { typedHandle, type InvokeHandler } from "./_typed";
+import type { InvokeChannel, InvokeResult } from "../../shared/types/ipc";
 import { sanitizeSecretEnv } from "../security/guards";
 
 /** Git 命令超时时间（ms） */
@@ -56,19 +56,24 @@ export function registerGitHandlers(ctx: IPCContext): void {
   /**
    * 包装每个 git handler：先校验发送者（阻止被注入的 iframe/webview 触发 git 操作，
    * 尤其是 discard/checkout/reset 等破坏性命令），通过后再执行原逻辑。
+   * 拒绝时返回 IPCResult 失败对象——所有 git 通道的契约 result 都是 IPCResult 形状。
    */
   const guarded =
-    <A extends unknown[], R>(fn: (event: IpcMainInvokeEvent, ...args: A) => Promise<R>) =>
-    async (event: IpcMainInvokeEvent, ...args: A) => {
+    <K extends InvokeChannel>(fn: InvokeHandler<K>): InvokeHandler<K> =>
+    async (event, ...args) => {
       if (!validateSender(event, ctx)) {
-        return { success: false, error: "Unauthorized sender", errorCode: "ERR_UNAUTHORIZED" };
+        return {
+          success: false,
+          error: "Unauthorized sender",
+          errorCode: "ERR_UNAUTHORIZED",
+        } as InvokeResult<K>;
       }
       return fn(event, ...args);
     };
 
-  ipcMain.handle(
+  typedHandle(
     "git:isRepo",
-    guarded(async (_event, workspacePath: string) => {
+    guarded<"git:isRepo">(async (_event, workspacePath) => {
       try {
         await execGit(["rev-parse", "--git-dir"], workspacePath);
         return { success: true, data: true };
@@ -78,9 +83,9 @@ export function registerGitHandlers(ctx: IPCContext): void {
     }),
   );
 
-  ipcMain.handle(
+  typedHandle(
     "git:status",
-    guarded(async (_event, workspacePath: string) => {
+    guarded<"git:status">(async (_event, workspacePath) => {
       try {
         const { stdout } = await execGit(["status", "--porcelain", "-u"], workspacePath);
         const files = stdout
@@ -111,9 +116,9 @@ export function registerGitHandlers(ctx: IPCContext): void {
     }),
   );
 
-  ipcMain.handle(
+  typedHandle(
     "git:currentBranch",
-    guarded(async (_event, workspacePath: string) => {
+    guarded<"git:currentBranch">(async (_event, workspacePath) => {
       try {
         const { stdout } = await execGit(["branch", "--show-current"], workspacePath);
         return { success: true, data: stdout.trim() };
@@ -123,9 +128,9 @@ export function registerGitHandlers(ctx: IPCContext): void {
     }),
   );
 
-  ipcMain.handle(
+  typedHandle(
     "git:branches",
-    guarded(async (_event, workspacePath: string) => {
+    guarded<"git:branches">(async (_event, workspacePath) => {
       try {
         const { stdout } = await execGit(["branch", "-a"], workspacePath);
         const branches = stdout
@@ -143,9 +148,9 @@ export function registerGitHandlers(ctx: IPCContext): void {
     }),
   );
 
-  ipcMain.handle(
+  typedHandle(
     "git:stage",
-    guarded(async (_event, workspacePath: string, filePaths: string[]) => {
+    guarded<"git:stage">(async (_event, workspacePath, filePaths) => {
       try {
         await execGit(["add", ...filePaths], workspacePath);
         return { success: true };
@@ -155,9 +160,9 @@ export function registerGitHandlers(ctx: IPCContext): void {
     }),
   );
 
-  ipcMain.handle(
+  typedHandle(
     "git:unstage",
-    guarded(async (_event, workspacePath: string, filePaths: string[]) => {
+    guarded<"git:unstage">(async (_event, workspacePath, filePaths) => {
       try {
         await execGit(["reset", "HEAD", ...filePaths], workspacePath);
         return { success: true };
@@ -167,9 +172,9 @@ export function registerGitHandlers(ctx: IPCContext): void {
     }),
   );
 
-  ipcMain.handle(
+  typedHandle(
     "git:commit",
-    guarded(async (_event, workspacePath: string, message: string) => {
+    guarded<"git:commit">(async (_event, workspacePath, message) => {
       try {
         if (!message || typeof message !== "string" || message.trim().length === 0) {
           return { success: false, error: "Commit message cannot be empty" };
@@ -182,9 +187,9 @@ export function registerGitHandlers(ctx: IPCContext): void {
     }),
   );
 
-  ipcMain.handle(
+  typedHandle(
     "git:diff",
-    guarded(async (_event, workspacePath: string, filePath: string, staged: boolean) => {
+    guarded<"git:diff">(async (_event, workspacePath, filePath, staged) => {
       try {
         const args = staged ? ["diff", "--cached", filePath] : ["diff", filePath];
         const { stdout } = await execGit(args, workspacePath);
@@ -195,9 +200,9 @@ export function registerGitHandlers(ctx: IPCContext): void {
     }),
   );
 
-  ipcMain.handle(
+  typedHandle(
     "git:checkout",
-    guarded(async (_event, workspacePath: string, branchName: string) => {
+    guarded<"git:checkout">(async (_event, workspacePath, branchName) => {
       try {
         await execGit(["checkout", branchName], workspacePath);
         return { success: true };
@@ -207,9 +212,9 @@ export function registerGitHandlers(ctx: IPCContext): void {
     }),
   );
 
-  ipcMain.handle(
+  typedHandle(
     "git:createBranch",
-    guarded(async (_event, workspacePath: string, branchName: string) => {
+    guarded<"git:createBranch">(async (_event, workspacePath, branchName) => {
       try {
         await execGit(["checkout", "-b", branchName], workspacePath);
         return { success: true };
@@ -219,9 +224,9 @@ export function registerGitHandlers(ctx: IPCContext): void {
     }),
   );
 
-  ipcMain.handle(
+  typedHandle(
     "git:log",
-    guarded(async (_event, workspacePath: string, limit: number = 50) => {
+    guarded<"git:log">(async (_event, workspacePath, limit = 50) => {
       try {
         const { stdout } = await execGit(
           ["log", `--max-count=${limit}`, "--pretty=format:%H|%h|%an|%ae|%at|%s"],
@@ -249,9 +254,9 @@ export function registerGitHandlers(ctx: IPCContext): void {
     }),
   );
 
-  ipcMain.handle(
+  typedHandle(
     "git:discard",
-    guarded(async (_event, workspacePath: string, filePath: string) => {
+    guarded<"git:discard">(async (_event, workspacePath, filePath) => {
       try {
         await execGit(["checkout", "--", filePath], workspacePath);
         return { success: true };

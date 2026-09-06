@@ -4,11 +4,11 @@
  * 基于 node-pty 的真实 PTY 会话管理器
  * 包含命令安全验证（白名单 + 黑名单 + Shell 元字符过滤）用于回退模式
  */
-import { ipcMain } from "electron";
 import * as path from "path";
 import * as fs from "fs";
 import { spawn } from "child_process";
 import { type IPCContext, validateSender } from "./types";
+import { typedHandle, sendToRenderer } from "./_typed";
 import { logger } from "../../core/logger";
 import type * as NodePty from "node-pty";
 
@@ -241,7 +241,7 @@ function getDefaultShell(): string {
 
 export function registerTerminalHandlers(ctx: IPCContext): void {
   // 创建 PTY 会话
-  ipcMain.handle("terminal:create", async (event, options?: { cwd?: string }) => {
+  typedHandle("terminal:create", async (event, options) => {
     if (!validateSender(event, ctx)) {
       return { success: false, error: "Unauthorized sender", errorCode: "ERR_UNAUTHORIZED" };
     }
@@ -278,13 +278,13 @@ export function registerTerminalHandlers(ctx: IPCContext): void {
       // 监听 PTY 输出
       ptyProcess.onData((data) => {
         const mainWindow = ctx.getMainWindow();
-        mainWindow?.webContents.send("terminal:data", { id, data });
+        sendToRenderer(mainWindow?.webContents, "terminal:data", { id, data });
       });
 
       // 监听 PTY 退出
       ptyProcess.onExit(({ exitCode }) => {
         const mainWindow = ctx.getMainWindow();
-        mainWindow?.webContents.send("terminal:exit", { id, exitCode });
+        sendToRenderer(mainWindow?.webContents, "terminal:exit", { id, exitCode });
         sessions.delete(id);
       });
 
@@ -297,7 +297,7 @@ export function registerTerminalHandlers(ctx: IPCContext): void {
   });
 
   // 写入数据到 PTY
-  ipcMain.handle("terminal:write", async (_event, id: string, data: string) => {
+  typedHandle("terminal:write", async (_event, id, data) => {
     try {
       const session = sessions.get(id);
       if (!session || !session.pty) {
@@ -312,7 +312,7 @@ export function registerTerminalHandlers(ctx: IPCContext): void {
   });
 
   // 调整 PTY 大小
-  ipcMain.handle("terminal:resize", async (_event, id: string, cols: number, rows: number) => {
+  typedHandle("terminal:resize", async (_event, id, cols, rows) => {
     try {
       const session = sessions.get(id);
       if (!session || !session.pty) {
@@ -327,7 +327,7 @@ export function registerTerminalHandlers(ctx: IPCContext): void {
   });
 
   // 关闭 PTY 会话
-  ipcMain.handle("terminal:close", async (_event, id: string) => {
+  typedHandle("terminal:close", async (_event, id) => {
     try {
       const session = sessions.get(id);
       if (!session) {
@@ -348,7 +348,7 @@ export function registerTerminalHandlers(ctx: IPCContext): void {
   // ========== 以下是原有的回退模式（node-pty 不可用时使用） ==========
 
   // 执行命令（带安全检查，使用 spawn + shell:false 防注入）
-  ipcMain.handle("terminal:execute", async (event, command: string, cwd?: string) => {
+  typedHandle("terminal:execute", async (event, command, cwd) => {
     if (!validateSender(event, ctx)) {
       return { success: false, error: "Unauthorized sender", errorCode: "ERR_UNAUTHORIZED" };
     }
@@ -419,7 +419,7 @@ export function registerTerminalHandlers(ctx: IPCContext): void {
   });
 
   // 切换目录
-  ipcMain.handle("terminal:cd", async (_event, currentDir: string, newDir: string) => {
+  typedHandle("terminal:cd", async (_event, currentDir, newDir) => {
     try {
       let targetPath: string;
 
@@ -449,7 +449,7 @@ export function registerTerminalHandlers(ctx: IPCContext): void {
   });
 
   // 获取当前工作目录
-  ipcMain.handle("terminal:pwd", async () => {
+  typedHandle("terminal:pwd", async () => {
     return { success: true, data: process.cwd() };
   });
 }

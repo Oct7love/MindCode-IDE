@@ -121,22 +121,33 @@ export interface CompletionStreamErrorData {
 
 // ─── 文件系统模块类型 ───────────────────────────────────
 
+/**
+ * 目录项（`fs:readDir`）。契约以实现为准：主进程当前只返回 name/path/type，
+ * 且 type 由 `item.isDirectory() ? "folder" : "file"` 经 map 推导为 string，
+ * 因此这里不收窄为字面量联合；其余字段声明为可选，留给后续实现补齐。
+ */
 export interface FileEntry {
   name: string;
   path: string;
-  type: "file" | "folder";
-  isDirectory: boolean;
-  isFile: boolean;
-  size: number;
-  extension: string;
+  type: string;
+  isDirectory?: boolean;
+  isFile?: boolean;
+  size?: number;
+  extension?: string;
 }
 
+/**
+ * 文件元信息（`fs:stat`）。契约以实现为准：主进程返回 size/isDirectory/isFile
+ * 与 ISO 字符串形式的 mtime；modifiedAt/createdAt 数值时间戳当前实现未返回，声明为可选。
+ */
 export interface FileStat {
   size: number;
   isDirectory: boolean;
   isFile: boolean;
-  modifiedAt: number;
-  createdAt: number;
+  /** ISO 8601 字符串，来自 fs.Stats.mtime.toISOString() */
+  mtime?: string;
+  modifiedAt?: number;
+  createdAt?: number;
 }
 
 export interface FileChunkData {

@@ -4,7 +4,7 @@
  * 处理文件读写、目录操作、文件搜索等文件系统相关的 IPC 请求。
  * 包含路径安全验证，防止路径遍历攻击。
  */
-import { ipcMain, dialog } from "electron";
+import { dialog } from "electron";
 import * as path from "path";
 import * as fs from "fs";
 import * as fsp from "fs/promises";
@@ -14,9 +14,9 @@ import {
   writeFileWithEncoding,
   detectEncoding,
   SUPPORTED_ENCODINGS,
-  type EncodingId,
 } from "../../core/encoding";
 import { type IPCContext, validateSender } from "./types";
+import { typedHandle, sendToRenderer } from "./_typed";
 import { isDeniedSystemPath } from "../security/guards";
 
 /** @deprecated 使用 ctx.getWorkspacePath() 替代 */
@@ -157,7 +157,7 @@ export function registerFSHandlers(ctx: IPCContext): void {
   const mainWindow = ctx.getMainWindow;
 
   // 设置工作区路径
-  ipcMain.handle("fs:setWorkspace", async (event, workspacePath: string) => {
+  typedHandle("fs:setWorkspace", async (event, workspacePath) => {
     if (!validateSender(event, ctx)) {
       return { success: false, error: "Unauthorized sender", errorCode: "ERR_UNAUTHORIZED" };
     }
@@ -176,7 +176,7 @@ export function registerFSHandlers(ctx: IPCContext): void {
   });
 
   // 打开文件夹对话框
-  ipcMain.handle("fs:openFolder", async () => {
+  typedHandle("fs:openFolder", async () => {
     const win = mainWindow();
     if (!win) return null;
     const result = await dialog.showOpenDialog(win, { properties: ["openDirectory"] });
@@ -185,7 +185,7 @@ export function registerFSHandlers(ctx: IPCContext): void {
   });
 
   // 读取目录结构
-  ipcMain.handle("fs:readDir", async (event, dirPath: string) => {
+  typedHandle("fs:readDir", async (event, dirPath) => {
     try {
       if (!validateSender(event, ctx)) {
         return { success: false, error: "Unauthorized sender", errorCode: "ERR_UNAUTHORIZED" };
@@ -212,7 +212,7 @@ export function registerFSHandlers(ctx: IPCContext): void {
   });
 
   // 读取文件内容（支持多编码）
-  ipcMain.handle("fs:readFile", async (event, filePath: string, encoding?: EncodingId) => {
+  typedHandle("fs:readFile", async (event, filePath, encoding) => {
     try {
       if (!validateSender(event, ctx)) {
         return { success: false, error: "Unauthorized sender", errorCode: "ERR_UNAUTHORIZED" };
@@ -228,35 +228,32 @@ export function registerFSHandlers(ctx: IPCContext): void {
   });
 
   // 大文件分片读取
-  ipcMain.handle(
-    "fs:readFileChunk",
-    async (event, filePath: string, startLine: number, endLine: number) => {
-      try {
-        if (!validateSender(event, ctx)) {
-          return { success: false, error: "Unauthorized sender", errorCode: "ERR_UNAUTHORIZED" };
-        }
-        if (!isPathAllowed(filePath)) {
-          return { success: false, error: "Access denied: path is not in the allowed scope" };
-        }
-        const lines: string[] = [];
-        const stream = fs.createReadStream(filePath, { encoding: "utf8" });
-        const rl = readline.createInterface({ input: stream, crlfDelay: Infinity });
-        let lineNum = 0;
-        for await (const line of rl) {
-          lineNum++;
-          if (lineNum >= startLine && lineNum <= endLine) lines.push(line);
-          if (lineNum > endLine) break;
-        }
-        stream.destroy();
-        return { success: true, data: { lines, startLine, endLine, totalRead: lines.length } };
-      } catch (error: unknown) {
-        return { success: false, error: (error as Error).message };
+  typedHandle("fs:readFileChunk", async (event, filePath, startLine, endLine) => {
+    try {
+      if (!validateSender(event, ctx)) {
+        return { success: false, error: "Unauthorized sender", errorCode: "ERR_UNAUTHORIZED" };
       }
-    },
-  );
+      if (!isPathAllowed(filePath)) {
+        return { success: false, error: "Access denied: path is not in the allowed scope" };
+      }
+      const lines: string[] = [];
+      const stream = fs.createReadStream(filePath, { encoding: "utf8" });
+      const rl = readline.createInterface({ input: stream, crlfDelay: Infinity });
+      let lineNum = 0;
+      for await (const line of rl) {
+        lineNum++;
+        if (lineNum >= startLine && lineNum <= endLine) lines.push(line);
+        if (lineNum > endLine) break;
+      }
+      stream.destroy();
+      return { success: true, data: { lines, startLine, endLine, totalRead: lines.length } };
+    } catch (error: unknown) {
+      return { success: false, error: (error as Error).message };
+    }
+  });
 
   // 获取文件行数
-  ipcMain.handle("fs:getLineCount", async (event, filePath: string) => {
+  typedHandle("fs:getLineCount", async (event, filePath) => {
     try {
       if (!validateSender(event, ctx)) {
         return { success: false, error: "Unauthorized sender", errorCode: "ERR_UNAUTHORIZED" };
@@ -276,32 +273,29 @@ export function registerFSHandlers(ctx: IPCContext): void {
   });
 
   // 写入文件（支持多编码）
-  ipcMain.handle(
-    "fs:writeFile",
-    async (event, filePath: string, content: string, encoding: EncodingId = "utf8") => {
-      if (!validateSender(event, ctx)) {
-        return { success: false, error: "Unauthorized sender", errorCode: "ERR_UNAUTHORIZED" };
+  typedHandle("fs:writeFile", async (event, filePath, content, encoding = "utf8") => {
+    if (!validateSender(event, ctx)) {
+      return { success: false, error: "Unauthorized sender", errorCode: "ERR_UNAUTHORIZED" };
+    }
+    try {
+      if (!currentWorkspacePath || !isPathAllowed(filePath, currentWorkspacePath)) {
+        return { success: false, error: "Access denied: can only write files within workspace" };
       }
-      try {
-        if (!currentWorkspacePath || !isPathAllowed(filePath, currentWorkspacePath)) {
-          return { success: false, error: "Access denied: can only write files within workspace" };
-        }
-        writeFileWithEncoding(filePath, content, encoding);
-        mainWindow()?.webContents.send("fs:fileChanged", { filePath, type: "write" });
-        return { success: true };
-      } catch (error: unknown) {
-        return { success: false, error: (error as Error).message };
-      }
-    },
-  );
+      writeFileWithEncoding(filePath, content, encoding);
+      sendToRenderer(mainWindow()?.webContents, "fs:fileChanged", { filePath, type: "write" });
+      return { success: true };
+    } catch (error: unknown) {
+      return { success: false, error: (error as Error).message };
+    }
+  });
 
   // 获取支持的编码列表
-  ipcMain.handle("fs:getEncodings", async () => {
+  typedHandle("fs:getEncodings", async () => {
     return SUPPORTED_ENCODINGS.map((e) => ({ id: e.id, label: e.label }));
   });
 
   // 检测文件编码
-  ipcMain.handle("fs:detectEncoding", async (event, filePath: string) => {
+  typedHandle("fs:detectEncoding", async (event, filePath) => {
     try {
       if (!validateSender(event, ctx)) {
         return { success: false, error: "Unauthorized sender", errorCode: "ERR_UNAUTHORIZED" };
@@ -317,7 +311,7 @@ export function registerFSHandlers(ctx: IPCContext): void {
   });
 
   // 获取文件信息
-  ipcMain.handle("fs:stat", async (event, filePath: string) => {
+  typedHandle("fs:stat", async (event, filePath) => {
     try {
       if (!validateSender(event, ctx)) {
         return { success: false, error: "Unauthorized sender", errorCode: "ERR_UNAUTHORIZED" };
@@ -341,7 +335,7 @@ export function registerFSHandlers(ctx: IPCContext): void {
   });
 
   // 获取工作区所有文件
-  ipcMain.handle("fs:getAllFiles", async (event, workspacePath: string) => {
+  typedHandle("fs:getAllFiles", async (event, workspacePath) => {
     try {
       if (!validateSender(event, ctx)) {
         return { success: false, error: "Unauthorized sender", errorCode: "ERR_UNAUTHORIZED" };
@@ -362,20 +356,9 @@ export function registerFSHandlers(ctx: IPCContext): void {
   });
 
   // 搜索文件内容
-  ipcMain.handle(
+  typedHandle(
     "fs:searchInFiles",
-    async (
-      event,
-      {
-        workspacePath,
-        query,
-        maxResults = DEFAULT_MAX_SEARCH_RESULTS,
-      }: {
-        workspacePath: string;
-        query: string;
-        maxResults?: number;
-      },
-    ) => {
+    async (event, { workspacePath, query, maxResults = DEFAULT_MAX_SEARCH_RESULTS }) => {
       try {
         if (!validateSender(event, ctx)) {
           return { success: false, error: "Unauthorized sender", errorCode: "ERR_UNAUTHORIZED" };
@@ -447,7 +430,7 @@ export function registerFSHandlers(ctx: IPCContext): void {
   );
 
   // 创建文件夹
-  ipcMain.handle("fs:createFolder", async (event, folderPath: string) => {
+  typedHandle("fs:createFolder", async (event, folderPath) => {
     if (!validateSender(event, ctx)) {
       return { success: false, error: "Unauthorized sender", errorCode: "ERR_UNAUTHORIZED" };
     }
@@ -469,7 +452,7 @@ export function registerFSHandlers(ctx: IPCContext): void {
   });
 
   // 创建文件
-  ipcMain.handle("fs:createFile", async (event, filePath: string, content: string = "") => {
+  typedHandle("fs:createFile", async (event, filePath, content = "") => {
     if (!validateSender(event, ctx)) {
       return { success: false, error: "Unauthorized sender", errorCode: "ERR_UNAUTHORIZED" };
     }
@@ -493,7 +476,7 @@ export function registerFSHandlers(ctx: IPCContext): void {
   });
 
   // 删除文件或文件夹
-  ipcMain.handle("fs:delete", async (event, targetPath: string) => {
+  typedHandle("fs:delete", async (event, targetPath) => {
     if (!validateSender(event, ctx)) {
       return { success: false, error: "Unauthorized sender", errorCode: "ERR_UNAUTHORIZED" };
     }
@@ -519,7 +502,7 @@ export function registerFSHandlers(ctx: IPCContext): void {
   });
 
   // 重命名文件或文件夹
-  ipcMain.handle("fs:rename", async (event, oldPath: string, newPath: string) => {
+  typedHandle("fs:rename", async (event, oldPath, newPath) => {
     if (!validateSender(event, ctx)) {
       return { success: false, error: "Unauthorized sender", errorCode: "ERR_UNAUTHORIZED" };
     }
@@ -550,7 +533,7 @@ export function registerFSHandlers(ctx: IPCContext): void {
   });
 
   // 复制文件或文件夹
-  ipcMain.handle("fs:copy", async (event, srcPath: string, destPath: string) => {
+  typedHandle("fs:copy", async (event, srcPath, destPath) => {
     if (!validateSender(event, ctx)) {
       return { success: false, error: "Unauthorized sender", errorCode: "ERR_UNAUTHORIZED" };
     }
@@ -580,7 +563,7 @@ export function registerFSHandlers(ctx: IPCContext): void {
   });
 
   // 检查路径是否存在
-  ipcMain.handle("fs:exists", async (event, targetPath: string) => {
+  typedHandle("fs:exists", async (event, targetPath) => {
     try {
       if (!validateSender(event, ctx)) {
         return { success: false, error: "Unauthorized sender", errorCode: "ERR_UNAUTHORIZED" };

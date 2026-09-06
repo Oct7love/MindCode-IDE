@@ -114,16 +114,19 @@ describe("IPC 类型安全", () => {
 
   describe("FileStat 结构", () => {
     it("应包含所有必需字段", () => {
+      // modifiedAt/createdAt 在契约中为可选（主进程 fs:stat 当前只返回 mtime），
+      // 故断言取本地常量，避免 number | undefined。
+      const createdAt = Date.now() - 86400000;
       const stat: FileStat = {
         size: 1024,
         isFile: true,
         isDirectory: false,
         modifiedAt: Date.now(),
-        createdAt: Date.now() - 86400000,
+        createdAt,
       };
       expect(stat.size).toBe(1024);
       expect(stat.isFile).toBe(true);
-      expect(stat.modifiedAt).toBeGreaterThan(stat.createdAt);
+      expect(stat.modifiedAt).toBeGreaterThan(createdAt);
     });
   });
 
