@@ -84,12 +84,19 @@ interface LSPServer {
   buffer: string;
   requestId: number;
   rootPath?: string;
-  /** 已尝试的自动重启次数（上限 3，见 proc.on("exit")） */
-  restartCount: number;
 }
+
+/** 自动重启上限（按语言累计） */
+const MAX_AUTO_RESTARTS = 3;
 
 export class LSPManager extends EventEmitter {
   private servers = new Map<string, LSPServer>();
+  /**
+   * 按语言累计的自动重启次数。存在 manager 上而不是 LSPServer 记录里：
+   * 重启走的是 start()，每次都会新建 LSPServer，记录级计数会被刷回 0，
+   * 上限永远够不着（P2-13）。只在 stop() 显式停止时清零。
+   */
+  private restartCounts = new Map<string, number>();
   private notificationHandlers = new Map<string, Set<(method: string, params: unknown) => void>>();
   private healthCheckTimers = new Map<string, NodeJS.Timeout>();
 
@@ -139,7 +146,6 @@ export class LSPManager extends EventEmitter {
       buffer: "",
       requestId: 0,
       rootPath: options?.rootPath,
-      restartCount: 0,
     };
     this.servers.set(language, server);
     try {
@@ -169,11 +175,22 @@ export class LSPManager extends EventEmitter {
         log.warn(`[${language}] 进程退出: code=${code}`);
         server.state = "stopped";
         this.servers.delete(language);
-        // 非正常退出时自动重启（最多3次，指数退避：2s→4s→8s）
-        if (code !== 0 && server.restartCount < 3) {
-          server.restartCount += 1;
-          const backoff = 2000 * Math.pow(2, server.restartCount - 1);
-          log.info(`[${language}] 尝试自动重启 (${server.restartCount}/3), 延迟 ${backoff}ms`);
+        // 非正常退出时自动重启：按语言累计最多 3 次，指数退避 2s→4s→8s；
+        // 用满后不再重启，服务器保持下线，等用户显式 stop()/start()。
+        if (code !== 0) {
+          const used = this.restartCounts.get(language) ?? 0;
+          if (used >= MAX_AUTO_RESTARTS) {
+            log.error(
+              `[${language}] 自动重启已达上限 (${MAX_AUTO_RESTARTS}/${MAX_AUTO_RESTARTS})，不再重启`,
+            );
+            return;
+          }
+          const attempt = used + 1;
+          this.restartCounts.set(language, attempt);
+          const backoff = 2000 * Math.pow(2, attempt - 1);
+          log.info(
+            `[${language}] 尝试自动重启 (${attempt}/${MAX_AUTO_RESTARTS}), 延迟 ${backoff}ms`,
+          );
           setTimeout(() => this.start(language, { rootPath: server.rootPath }), backoff);
         }
       });
@@ -210,6 +227,9 @@ export class LSPManager extends EventEmitter {
   /** 停止语言服务器 */
   async stop(language: string): Promise<void> {
     this.stopHealthCheck(language);
+    // 显式停止 = 清空该语言的自动重启预算（唯一的重置点，见 proc.on("exit")）。
+    // 刻意不在 start() 里重置：自动重启本身就调用 start()，在那里清零等于取消上限。
+    this.restartCounts.delete(language);
     const server = this.servers.get(language);
     if (!server?.process) return;
     try {
