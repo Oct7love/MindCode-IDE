@@ -5,6 +5,7 @@
 
 import * as monaco from "monaco-editor";
 import type { CompletionRequest } from "./completionService";
+import type { CompletionItem, CompletionList } from "../../core/lsp/types";
 import { completionService } from "./completionService";
 
 // 注释模式检测
@@ -52,17 +53,18 @@ async function getLSPCompletion(
   col: number,
 ): Promise<string | null> {
   try {
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const win = window as any;
-    if (!win.mindcode?.lsp?.request) return null;
-    const result = await win.mindcode.lsp.request(lang, "textDocument/completion", {
+    if (!window.mindcode?.lsp?.request) return null;
+    const result = await window.mindcode.lsp.request(lang, "textDocument/completion", {
       textDocument: { uri },
       position: { line, character: col },
     });
     if (!result?.success || !result.data) return null;
-    const items = Array.isArray(result.data) ? result.data : result.data.items || [];
+    // lsp:request 的契约结果是 IPCResult<unknown>（载荷随 method 而定）；
+    // textDocument/completion 按 LSP 规范返回 CompletionItem[] 或 CompletionList。
+    const payload = result.data as CompletionItem[] | CompletionList;
+    const items: CompletionItem[] = Array.isArray(payload) ? payload : payload.items || [];
     if (items.length === 0) return null;
-    const best = items.sort((a: Record<string, string>, b: Record<string, string>) =>
+    const best = items.sort((a, b) =>
       (b.sortText || b.label) < (a.sortText || a.label) ? 1 : -1,
     )[0]; // 取最佳匹配
     return best?.insertText || best?.label || null;

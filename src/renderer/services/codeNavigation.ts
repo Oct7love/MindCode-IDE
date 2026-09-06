@@ -53,8 +53,40 @@ export enum SymbolKind {
   TypeParameter,
 }
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-const win = window as any;
+/**
+ * 本模块探测的 lsp.definition / typeDefinition / implementation / references /
+ * documentSymbols / workspaceSymbols / rename / prepareRename 在 preload 契约里全都不存在
+ * （lsp 只有 start/stop/request/notify/status/detect/onNotification），所有分支运行时恒不成立，
+ * 每个方法都直接落到"返回 null / []"。这里用显式的"全可选"结构类型替代原来的
+ * `window as any`：行为一字不改，但让"这些通道不存在"在类型上看得见。
+ * 本模块在 src 内无任何导入者，M3 评估整体删除。
+ */
+interface CodeNavigationWindow {
+  mindcode?: {
+    lsp?: {
+      definition?: (file: string, position: Position) => Promise<Location | null>;
+      typeDefinition?: (file: string, position: Position) => Promise<Location | null>;
+      implementation?: (file: string, position: Position) => Promise<Location[] | null>;
+      references?: (
+        file: string,
+        position: Position,
+        includeDeclaration: boolean,
+      ) => Promise<Location[] | null>;
+      documentSymbols?: (file: string) => Promise<Symbol[] | null>;
+      workspaceSymbols?: (query: string) => Promise<Symbol[] | null>;
+      rename?: (
+        file: string,
+        position: Position,
+        newName: string,
+      ) => Promise<{ file: string; edits: { range: Range; newText: string }[] }[] | null>;
+      prepareRename?: (
+        file: string,
+        position: Position,
+      ) => Promise<{ range: Range; placeholder: string } | null>;
+    };
+  };
+}
+const win = window as unknown as CodeNavigationWindow;
 
 class CodeNavigation {
   private navigationHistory: Location[] = [];

@@ -6,15 +6,14 @@ import "./AgentView.css";
 import { createNamedLogger } from "../../utils/logger";
 import { argBoolean, argNumber, argString } from "../../services/agentToolService";
 import type { ToolArgs } from "../../services/agentToolService";
-import type { ChatMessage } from "@shared/types/ai";
+import type { ChatMessage, ToolCallInfo } from "@shared/types/ai";
 
 const log = createNamedLogger("Agent");
 
 interface ToolCall {
   id: string;
   name: string;
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  args: Record<string, any>;
+  args: ToolArgs;
   status: "pending" | "running" | "success" | "failed";
   result?: unknown;
   error?: string;
@@ -264,8 +263,7 @@ export const AgentView: React.FC = memo(() => {
     const chatHistory = messages
       .filter((m) => m.role !== "tool")
       .map((m) => ({ role: m.role as "user" | "assistant", content: m.content }));
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const apiMessages: Record<string, any>[] = [
+    const apiMessages: ChatMessage[] = [
       { role: "system", content: systemPrompt },
       ...chatHistory,
       { role: "user", content: userMsg.content },
@@ -277,15 +275,14 @@ export const AgentView: React.FC = memo(() => {
     while (iterations < maxIterations && !abortRef.current) {
       iterations++;
       let responseText = "";
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      let toolCalls: any[] = [];
+      let toolCalls: ToolCallInfo[] = [];
       try {
         await new Promise<void>((resolve, reject) => {
           if (!window.mindcode?.ai?.chatStreamWithTools) {
             reject(new Error("API 不可用"));
             return;
           }
-          window.mindcode.ai.chatStreamWithTools(model, apiMessages as ChatMessage[], tools, {
+          window.mindcode.ai.chatStreamWithTools(model, apiMessages, tools, {
             onToken: (token) => {
               responseText += token;
               setStreamingText((prev) => prev + token);

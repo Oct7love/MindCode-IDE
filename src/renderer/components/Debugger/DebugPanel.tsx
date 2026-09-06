@@ -13,7 +13,11 @@ import type { Breakpoint, Variable, StackFrame } from "../../../core/debugger";
 import type { DebugBreakpoint, DebugSessionInfo } from "@shared/types/ipc";
 import "./DebugPanel.css";
 
-/** debug:getBreakpoints 返回 DAP 断点，映射为断点视图使用的核心 Breakpoint 形状 */
+/**
+ * debug:getBreakpoints 返回 DAP 断点，映射为断点视图使用的核心 Breakpoint 形状。
+ * 注意：`enabled: true` 与 `id` 的 `file:line` 合成值都是占位——DAP 断点没有 enabled 语义，
+ * 且未验证的断点没有 id。等 P1-11 把真实的 DAP 断点 id / 启用状态接上来后再替换。
+ */
 function toBreakpoint(bp: DebugBreakpoint): Breakpoint {
   const file = bp.source?.path ?? "";
   const line = bp.line ?? 0;

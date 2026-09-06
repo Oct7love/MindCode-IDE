@@ -92,8 +92,7 @@ export function useDebounce<T>(value: T, delay: number): T {
 }
 
 // useDebouncedCallback - 防抖回调
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-export function useDebouncedCallback<T extends (...args: any[]) => any>(
+export function useDebouncedCallback<T extends (...args: never[]) => unknown>(
   callback: T,
   delay: number,
 ): T {
@@ -260,8 +259,10 @@ export function useMounted(): boolean {
 }
 
 // useUpdateEffect - 跳过首次执行
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-export function useUpdateEffect(effect: () => void | (() => void), deps: any[]): void {
+export function useUpdateEffect(
+  effect: () => void | (() => void),
+  deps: React.DependencyList,
+): void {
   const isFirst = useRef(true);
   useEffect(() => {
     if (isFirst.current) {

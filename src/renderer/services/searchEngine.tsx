@@ -27,8 +27,23 @@ export interface ReplaceResult {
   replacements: number;
 }
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-const win = window as any;
+/**
+ * 本模块假定 preload 暴露了 search.files，并把 fs.readFile 的返回当成裸字符串——
+ * 两者都与契约不符（没有 search 命名空间；fs:readFile 返回 IPCResult 包装）。
+ * 因此后端搜索分支恒不成立，replace() 那条路也不可能正确工作。
+ * 这里用显式的"全可选"结构类型替代原来的 `window as any`：行为一字不改，
+ * 但把这些假设摆到类型上。本模块在 src 内无导入者（仅单测引用），M3 评估整体删除。
+ */
+interface SearchEngineWindow {
+  mindcode?: {
+    search?: { files?: (query: string, options: SearchOptions) => Promise<SearchResult[]> };
+    fs?: {
+      readFile?: (path: string) => Promise<string>;
+      writeFile?: (path: string, content: string) => Promise<void>;
+    };
+  };
+}
+const win = window as unknown as SearchEngineWindow;
 
 class SearchEngine {
   private abortController: AbortController | null = null;

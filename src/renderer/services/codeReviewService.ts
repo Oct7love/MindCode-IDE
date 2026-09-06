@@ -12,6 +12,7 @@
  */
 
 import { createNamedLogger } from "../utils/logger";
+import type { GitFileStatus } from "@shared/types/ipc";
 
 const log = createNamedLogger("Review");
 
@@ -183,11 +184,11 @@ export async function reviewStagedFiles(workspacePath: string): Promise<ReviewRe
     return emptyResult(startTime);
   }
 
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const rawData = statusResult.data as any;
-  const fileList = Array.isArray(rawData) ? rawData : rawData?.files || [];
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const stagedFiles = fileList.filter((f: any) => f.staged);
+  // git:status 的契约结果是 IPCResult<GitFileStatus[]>；旧代码额外兜了一层 { files: [...] }，
+  // 契约里没有这种形状，保留兜底但按类型写明白。
+  const rawData = statusResult.data as GitFileStatus[] | { files?: GitFileStatus[] };
+  const fileList: GitFileStatus[] = Array.isArray(rawData) ? rawData : rawData?.files || [];
+  const stagedFiles = fileList.filter((f) => f.staged);
   if (stagedFiles.length === 0) {
     return emptyResult(startTime);
   }
@@ -281,9 +282,9 @@ export async function fixIssue(
 
       const writeResult = await window.mindcode?.fs?.writeFile?.(fullPath, newContent);
       if (writeResult?.success) {
-        // 重新暂存修复后的文件
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        await (window.mindcode?.git?.stage as any)?.(workspacePath, issue.filePath);
+        // 重新暂存修复后的文件。git:stage 的第二个参数是**路径数组**（主进程 execGit(["add", ...filePaths])），
+        // 原先被 `as any` 掩盖着传了单个字符串，会被展开成逐字符的 pathspec，重新暂存实际从未生效。
+        await window.mindcode?.git?.stage?.(workspacePath, [issue.filePath]);
         return { success: true };
       }
     }

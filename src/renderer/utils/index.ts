@@ -3,8 +3,7 @@
  */
 
 // 防抖
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-export function debounce<T extends (...args: any[]) => any>(
+export function debounce<T extends (...args: never[]) => unknown>(
   fn: T,
   ms: number,
 ): T & { cancel: () => void } {
@@ -20,8 +19,7 @@ export function debounce<T extends (...args: any[]) => any>(
 }
 
 // 节流
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-export function throttle<T extends (...args: any[]) => any>(fn: T, ms: number): T {
+export function throttle<T extends (...args: never[]) => unknown>(fn: T, ms: number): T {
   let last = 0;
   return ((...args: Parameters<T>) => {
     const now = Date.now();
@@ -225,7 +223,7 @@ export class LRUCache<K, V> {
 
 // 事件总线
 export class EventBus<T extends Record<string, unknown>> {
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- 事件总线载荷泛型：同一个 Map 要同时存放各 key 的 (data: T[K]) => void，值类型只能擦除到 any，换成 unknown/never 会让 on() 的 add 或 emit() 的调用其中之一不可通过
   private listeners = new Map<keyof T, Set<(data: any) => void>>();
   on<K extends keyof T>(event: K, handler: (data: T[K]) => void): () => void {
     if (!this.listeners.has(event)) this.listeners.set(event, new Set());

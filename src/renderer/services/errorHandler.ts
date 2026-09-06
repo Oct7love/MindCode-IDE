@@ -47,8 +47,7 @@ class ErrorHandler {
     return appError;
   }
 
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  wrap<T extends (...args: any[]) => any>(fn: T, context?: Record<string, unknown>): T {
+  wrap<T extends (...args: never[]) => unknown>(fn: T, context?: Record<string, unknown>): T {
     // 包装函数
     return ((...args: Parameters<T>) => {
       try {

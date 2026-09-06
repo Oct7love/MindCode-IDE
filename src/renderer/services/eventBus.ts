@@ -6,9 +6,9 @@ type EventCallback<T = unknown> = (data: T) => void;
 type EventMap = Record<string, unknown>;
 
 class EventBus<E extends EventMap = EventMap> {
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- 事件总线载荷泛型：同一个 Map 要同时存放各 key 的 EventCallback<E[K]>，值类型只能擦除到 any
   private listeners = new Map<keyof E, Set<EventCallback<any>>>();
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- 同上：once 订阅表同样是按 key 异构的载荷泛型
   private onceListeners = new Map<keyof E, Set<EventCallback<any>>>();
   private history = new Map<keyof E, unknown>();
 

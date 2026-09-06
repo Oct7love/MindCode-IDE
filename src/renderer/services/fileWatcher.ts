@@ -3,6 +3,7 @@
  */
 
 import { createNamedLogger } from "../utils/logger";
+import type { FileStat, IPCResult } from "@shared/types/ipc";
 
 const log = createNamedLogger("FileWatcher");
 
@@ -13,8 +14,23 @@ export interface FileChangeEvent {
 }
 type FileChangeHandler = (event: FileChangeEvent) => void;
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-const win = window as any;
+/**
+ * 本模块探测的 fs.watch / fs.unwatch 在 preload 契约里并不存在（fs 只有
+ * readDir/readFile/writeFile/stat/... 见 shared/types/ipc.ts），两个分支运行时恒不成立，
+ * 真正跑得通的只有 fs.stat 轮询这条路。这里用显式的"全可选"结构类型替代原来的
+ * `window as any`：行为一字不改，但让"这些通道不存在"在类型上看得见。
+ * 本模块在 src 内无导入者（01 已登记），M3 评估整体删除。
+ */
+interface FileWatcherWindow {
+  mindcode?: {
+    fs?: {
+      watch?: (path: string, onChange: (event: FileChangeEvent) => void) => Promise<void>;
+      unwatch?: (path: string) => Promise<void>;
+      stat?: (path: string) => Promise<IPCResult<FileStat> | undefined>;
+    };
+  };
+}
+const win = window as unknown as FileWatcherWindow;
 
 class FileWatcher {
   private watchers = new Map<string, { path: string; handlers: Set<FileChangeHandler> }>();

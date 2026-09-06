@@ -54,7 +54,7 @@ function LoadingFallback(): React.ReactElement {
 /**
  * 创建懒加载组件
  */
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
+// eslint-disable-next-line @typescript-eslint/no-explicit-any -- React 组件类型边界：ComponentType 的 props 是逆变的，ComponentType<unknown>/<never> 无法约束任意组件
 export function createLazyComponent<T extends React.ComponentType<any>>(
   loader: () => Promise<{ default: T }>,
   fallback?: React.ReactNode,
@@ -65,8 +65,7 @@ export function createLazyComponent<T extends React.ComponentType<any>>(
     return createElement(
       Suspense,
       { fallback: fallback || createElement(LoadingFallback) },
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      createElement(LazyComponent, props as any),
+      createElement(LazyComponent, props),
     );
   };
 }

@@ -941,12 +941,6 @@ export type EventArgs<K extends EventChannel> = [EventPayload<K>] extends [void]
   ? []
   : [EventPayload<K>];
 
-/** preload 中 ipcRenderer.on 回调签名 */
-export type IPCEventHandler<K extends EventChannel> = (
-  event: Electron.IpcRendererEvent,
-  data: EventPayload<K>,
-) => void;
-
 // ─── 编译期断言：常量表 与 Map 的 key 集合必须完全一致 ──
 type Equal<A, B> =
   (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false;

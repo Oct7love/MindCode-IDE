@@ -5,6 +5,11 @@ import { ModelPicker } from "./ModelPicker";
 import { MarkdownRenderer } from "../MarkdownRenderer";
 import "./PlanView.css";
 
+/** 计划 JSON 来自模型输出：条目可能是对象，也可能直接是一个字符串 */
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
+const asString = (value: unknown): string => (typeof value === "string" ? value : "");
+
 interface PlanMessage {
   id: string;
   role: "user" | "assistant";
@@ -48,17 +53,23 @@ export const PlanView: React.FC = memo(() => {
         version: 1,
         assumptions: parsed.assumptions || [],
         risks: parsed.risks || [],
-        milestones: (parsed.milestones || []).map((m: Record<string, string>, i: number) => ({
-          id: m.id || `m${i}`,
-          label: m.label || String(m),
-          estimated: m.estimated || "",
-          completed: false,
-        })),
-        tasks: (parsed.tasks || []).map((t: Record<string, string>, i: number) => ({
-          id: t.id || `t${i}`,
-          label: t.label || String(t),
-          completed: false,
-        })),
+        milestones: (parsed.milestones || []).map((m: unknown, i: number) => {
+          const rec = isRecord(m) ? m : {};
+          return {
+            id: asString(rec.id) || `m${i}`,
+            label: asString(rec.label) || String(m),
+            estimated: asString(rec.estimated) || "",
+            completed: false,
+          };
+        }),
+        tasks: (parsed.tasks || []).map((t: unknown, i: number) => {
+          const rec = isRecord(t) ? t : {};
+          return {
+            id: asString(rec.id) || `t${i}`,
+            label: asString(rec.label) || String(t),
+            completed: false,
+          };
+        }),
       };
     } catch {
       return null;

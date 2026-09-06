@@ -148,8 +148,7 @@ export const persistentCache = new CacheManager(1000, 86400000); // 24小时TTL
 
 // 装饰器：缓存方法结果
 export function cached(ttl?: number) {
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  return function <T extends (...args: any[]) => any>(
+  return function <T extends (...args: never[]) => unknown>(
     _target: unknown,
     propertyKey: string,
     descriptor: TypedPropertyDescriptor<T>,

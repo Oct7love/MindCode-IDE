@@ -8,7 +8,7 @@ export type ToolStatus = "pending" | "running" | "success" | "failed";
 /** 工具实参/结果来自模型与工具的 JSON，读取字符串字段时统一收窄 */
 const argStr = (value: unknown): string => (typeof value === "string" ? value : "");
 const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === "object" && value !== null;
+  typeof value === "object" && value !== null && !Array.isArray(value);
 
 interface ToolBlockProps {
   id: string;

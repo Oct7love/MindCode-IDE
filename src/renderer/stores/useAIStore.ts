@@ -35,11 +35,10 @@ export interface ContextItem {
 export interface ToolCallStatus {
   id: string;
   name: string;
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  args: any;
+  /** 工具实参来自模型输出的 JSON（ToolCallInfo.arguments），读取时逐字段收窄 */
+  args: Record<string, unknown>;
   status: "pending" | "running" | "success" | "failed";
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  result?: any;
+  result?: unknown;
   error?: string;
 }
 

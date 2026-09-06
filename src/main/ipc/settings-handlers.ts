@@ -99,9 +99,10 @@ export function registerSettingsHandlers(ctx: IPCContext): void {
   // 补全设置
   typedHandle("ai:completion-settings", async () => {
     // 存储层无类型，契约层收窄为 CompletionSettings（与 settings:get 同源问题）
-    const enabled = (settingsCache["completion.enabled"] ?? true) as boolean;
-    const model = (settingsCache["completion.model"] ?? "claude-haiku-4-5-20251001") as string;
-    const debounceMs = (settingsCache["completion.debounceMs"] ?? 150) as number;
+    const enabled = (settingsCache["completion.enabled"] as boolean | undefined) ?? true;
+    const model =
+      (settingsCache["completion.model"] as string | undefined) ?? "claude-haiku-4-5-20251001";
+    const debounceMs = (settingsCache["completion.debounceMs"] as number | undefined) ?? 150;
     return { enabled, model, debounceMs };
   });
 
