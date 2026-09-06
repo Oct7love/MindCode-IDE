@@ -97,6 +97,12 @@ export class LSPManager extends EventEmitter {
    * 上限永远够不着（P2-13）。只在 stop() 显式停止时清零。
    */
   private restartCounts = new Map<string, number>();
+  /**
+   * 正在被我们主动停止的语言。stop() 在 kill() 之前打标，exit 处理器据此跳过重启。
+   * 不能用退出码判断：kill() 发的 SIGTERM 会让进程以 code=null 退出（`null !== 0`），
+   * 而外部 SIGKILL/OOM 同样是 code=null，却应该照常重启。
+   */
+  private stopping = new Set<string>();
   private notificationHandlers = new Map<string, Set<(method: string, params: unknown) => void>>();
   private healthCheckTimers = new Map<string, NodeJS.Timeout>();
 
@@ -175,6 +181,13 @@ export class LSPManager extends EventEmitter {
         log.warn(`[${language}] 进程退出: code=${code}`);
         server.state = "stopped";
         this.servers.delete(language);
+        // 我方 stop() 发起的退出（SIGTERM，code=null）不算崩溃，直接收工。
+        // 靠 stop() 打的标记而不是退出码来判断：外部 SIGKILL/OOM 的 code 同样是 null，
+        // 那种情况必须保留重启资格。
+        if (this.stopping.has(language)) {
+          this.stopping.delete(language);
+          return;
+        }
         // 非正常退出时自动重启：按语言累计最多 3 次，指数退避 2s→4s→8s；
         // 用满后不再重启，服务器保持下线，等用户显式 stop()/start()。
         if (code !== 0) {
@@ -227,11 +240,18 @@ export class LSPManager extends EventEmitter {
   /** 停止语言服务器 */
   async stop(language: string): Promise<void> {
     this.stopHealthCheck(language);
+    // 打上"这次退出是我们自己要求的"标记，必须早于下面的 kill()：
+    // kill 发出的 SIGTERM 会让进程以 code=null 退出，exit 处理器靠这个标记跳过重启。
+    this.stopping.add(language);
     // 显式停止 = 清空该语言的自动重启预算（唯一的重置点，见 proc.on("exit")）。
     // 刻意不在 start() 里重置：自动重启本身就调用 start()，在那里清零等于取消上限。
     this.restartCounts.delete(language);
     const server = this.servers.get(language);
-    if (!server?.process) return;
+    if (!server?.process) {
+      // 没有进程可杀，不会有 exit 事件来清标记，这里自行清掉，免得抑制后续真正的崩溃重启。
+      this.stopping.delete(language);
+      return;
+    }
     try {
       await this.request(language, "shutdown", null, 3000);
     } catch {}

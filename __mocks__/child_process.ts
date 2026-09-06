@@ -12,13 +12,15 @@ import { vi } from "vitest";
 
 const actual = await vi.importActual<typeof import("child_process")>("child_process");
 
+type ExitHandler = (code: number | null, signal: NodeJS.Signals | null) => void;
+
 /** 一个假子进程句柄，测试可用它触发 exit / error 事件 */
 export interface SpawnedFake {
   command: string;
   args: readonly string[];
   killed: boolean;
-  /** 触发 'exit' 事件 */
-  emitExit: (code: number | null) => void;
+  /** 触发 'exit' 事件；signal 退出用 code=null（与真实 ChildProcess 一致） */
+  emitExit: (code: number | null, signal?: NodeJS.Signals | null) => void;
   /** 触发 'error' 事件 */
   emitError: (err: Error) => void;
 }
@@ -32,14 +34,14 @@ export function resetSpawnedProcesses(): void {
 }
 
 export const spawn = vi.fn((command: string, args: readonly string[] = []) => {
-  const exitHandlers: Array<(code: number | null) => void> = [];
+  const exitHandlers: ExitHandler[] = [];
   const errorHandlers: Array<(err: Error) => void> = [];
   const fake: SpawnedFake = {
     command,
     args,
     killed: false,
-    emitExit: (code) => {
-      for (const handler of exitHandlers) handler(code);
+    emitExit: (code, signal = null) => {
+      for (const handler of exitHandlers) handler(code, signal);
     },
     emitError: (err) => {
       for (const handler of errorHandlers) handler(err);
@@ -49,11 +51,14 @@ export const spawn = vi.fn((command: string, args: readonly string[] = []) => {
     stdout: { on: (): void => {} },
     stderr: { on: (): void => {} },
     stdin: { write: (): void => {} },
+    // 真实进程收到 SIGTERM 后会以 code=null / signal="SIGTERM" 退出，
+    // 这一点正是"显式 stop() 会不会被误判成崩溃"的关键，所以照实模拟。
     kill: (): void => {
       fake.killed = true;
+      fake.emitExit(null, "SIGTERM");
     },
     on(event: string, cb: (...args: never[]) => void) {
-      if (event === "exit") exitHandlers.push(cb as unknown as (code: number | null) => void);
+      if (event === "exit") exitHandlers.push(cb as unknown as ExitHandler);
       if (event === "error") errorHandlers.push(cb as unknown as (err: Error) => void);
       return proc;
     },

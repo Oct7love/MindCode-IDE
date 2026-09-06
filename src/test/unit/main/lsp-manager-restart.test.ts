@@ -110,4 +110,31 @@ describe("LSPManager 自动重启（P2-13）", () => {
     await vi.advanceTimersByTimeAsync(600_000);
     expect(spawnCount()).toBe(1);
   });
+
+  it("显式 stop() 触发的 SIGTERM 退出不被当成崩溃", async () => {
+    const manager = new LSPManager();
+    void manager.start(LANG);
+    expect(spawnCount()).toBe(1);
+
+    // stop() 内部先发 LSP shutdown 请求（3s 超时后被自身 catch 吞掉），再 kill()；
+    // kill 让假进程以 code=null / SIGTERM 退出，正是会被误判成崩溃的那条路径。
+    const stopping = manager.stop(LANG);
+    await vi.advanceTimersByTimeAsync(3000);
+    await stopping;
+
+    await vi.advanceTimersByTimeAsync(600_000);
+    expect(spawnCount()).toBe(1);
+    expect(manager.getStatus(LANG)).toBeNull();
+  });
+
+  it("外部信号杀掉进程（code null 但非我方 stop）仍然自动重启", async () => {
+    const manager = new LSPManager();
+    void manager.start(LANG);
+
+    // 外部 SIGKILL / OOM：code 同样是 null，但不是我们发起的，必须照常重启。
+    // 这条用来防止"把 code === null 一律当作干净退出"的过度抑制式修法。
+    spawnedProcesses[0].emitExit(null, "SIGKILL");
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(spawnCount()).toBe(2);
+  });
 });
