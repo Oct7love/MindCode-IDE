@@ -69,15 +69,16 @@ function parseThinkingOutput(text: string): ThinkingUIOutput | null {
   return null;
 }
 
-function isValidThinkingOutput(obj: any): obj is ThinkingUIOutput {
+function isValidThinkingOutput(obj: unknown): obj is ThinkingUIOutput {
+  if (typeof obj !== "object" || obj === null) return false;
+  const o = obj as Record<string, unknown>;
+  if (typeof o.ui !== "object" || o.ui === null) return false;
+  const ui = o.ui as Record<string, unknown>;
   return (
-    obj &&
-    typeof obj === "object" &&
-    obj.ui &&
-    typeof obj.ui.title === "string" &&
-    Array.isArray(obj.thought_summary) &&
-    Array.isArray(obj.trace) &&
-    typeof obj.final_answer === "string"
+    typeof ui.title === "string" &&
+    Array.isArray(o.thought_summary) &&
+    Array.isArray(o.trace) &&
+    typeof o.final_answer === "string"
   );
 }
 
@@ -121,7 +122,7 @@ export function useThinkingUI(options: UseThinkingUIOptions = {}): UseThinkingUI
         // 检测 ui.mode
         const modeMatch = buffer.match(/"mode"\s*:\s*"(\w+)"/);
         if (modeMatch && newData.ui) {
-          newData.ui.mode = modeMatch[1] as any;
+          newData.ui.mode = modeMatch[1] as ThinkingUIOutput["ui"]["mode"];
           if (modeMatch[1] === "done") {
             newData.ui.title = "Done";
           } else if (modeMatch[1] === "answering") {

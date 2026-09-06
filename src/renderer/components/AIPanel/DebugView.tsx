@@ -1,4 +1,5 @@
 import React, { useState, useCallback } from "react";
+import type { GitFileStatus } from "../../../shared/types/ipc";
 import { useAIStore, useFileStore } from "../../stores";
 import { ModelPicker } from "./ModelPicker";
 import "./DebugView.css";
@@ -46,7 +47,7 @@ export const DebugView: React.FC = () => {
     // 从 Git 收集信息
     const status = await window.mindcode?.git?.status?.(workspaceRoot || "");
     if (status?.success) {
-      const files = status.data?.map((f: any) => `${f.status}: ${f.path}`).join("\n");
+      const files = status.data?.map((f: GitFileStatus) => `${f.status}: ${f.path}`).join("\n");
       setErrorInput((prev) => prev + "\n[Git Status]\n" + files);
     }
   }, [workspaceRoot]);

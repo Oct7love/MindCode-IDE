@@ -5,6 +5,7 @@
 import React, { useState, useEffect, useCallback, memo } from "react";
 import { DiffBlock } from "./DiffBlock";
 import { useFileStore } from "../../stores";
+import { getRawErrorMessage } from "../../../shared/utils/errors";
 
 interface WriteFileToolBlockProps {
   id: string;
@@ -75,8 +76,8 @@ export const WriteFileToolBlock: React.FC<WriteFileToolBlockProps> = memo(
         } else {
           setApplyError(result?.error || "写入失败");
         }
-      } catch (err: any) {
-        setApplyError(err.message || "写入失败");
+      } catch (err: unknown) {
+        setApplyError(getRawErrorMessage(err) || "写入失败");
       } finally {
         setIsApplying(false);
       }

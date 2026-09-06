@@ -18,7 +18,7 @@ import type { DocumentSymbol } from "../../core/lsp/types";
 /** 工具调用实参：来自模型输出的 JSON，键固定为字符串，值需逐个收窄 */
 export type ToolArgs = Record<string, unknown>;
 
-function argString(args: ToolArgs, key: string, fallback = ""): string {
+export function argString(args: ToolArgs, key: string, fallback = ""): string {
   const v = args[key];
   return typeof v === "string" ? v : fallback;
 }
@@ -27,11 +27,11 @@ function argString(args: ToolArgs, key: string, fallback = ""): string {
  * 非有限数值、缺失、以及 0 都回退到 fallback（本文件所有数值参数均为 1 起算的行列号
  * 或结果条数上限，0 本就是无效值）。
  */
-function argNumber(args: ToolArgs, key: string, fallback: number): number {
+export function argNumber(args: ToolArgs, key: string, fallback: number): number {
   const v = args[key];
   return typeof v === "number" && Number.isFinite(v) && v !== 0 ? v : fallback;
 }
-function argBoolean(args: ToolArgs, key: string, fallback = false): boolean {
+export function argBoolean(args: ToolArgs, key: string, fallback = false): boolean {
   const v = args[key];
   return typeof v === "boolean" ? v : fallback;
 }

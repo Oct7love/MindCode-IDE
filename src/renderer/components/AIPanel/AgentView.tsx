@@ -4,6 +4,8 @@ import { ModelPicker, TOOL_CAPABLE_MODELS } from "./ModelPicker";
 import { MarkdownRenderer } from "../MarkdownRenderer";
 import "./AgentView.css";
 import { createNamedLogger } from "../../utils/logger";
+import { argBoolean, argNumber, argString } from "../../services/agentToolService";
+import type { ToolArgs } from "../../services/agentToolService";
 import type { ChatMessage } from "@shared/types/ai";
 
 const log = createNamedLogger("Agent");
@@ -63,56 +65,68 @@ export const AgentView: React.FC = memo(() => {
   const executeTool = useCallback(
     async (
       name: string,
-      args: Record<string, any>,
+      args: ToolArgs,
     ): Promise<{ success: boolean; data?: unknown; error?: string }> => {
       log.debug(`executeTool: ${name}`, args);
       try {
         switch (name) {
           case "workspace_listDir":
             return (
-              (await window.mindcode?.fs?.readDir?.(resolvePath(args.path))) || {
+              (await window.mindcode?.fs?.readDir?.(resolvePath(argString(args, "path")))) || {
                 success: false,
                 error: "API 不可用",
               }
             );
           case "workspace_readFile": {
-            const res = await window.mindcode?.fs?.readFile?.(resolvePath(args.path));
+            const res = await window.mindcode?.fs?.readFile?.(resolvePath(argString(args, "path")));
             if (!res?.success) return res || { success: false, error: "读取失败" };
             let content = res.data || "";
-            if (args.startLine || args.endLine) {
+            if (argNumber(args, "startLine", 0) || argNumber(args, "endLine", 0)) {
               const lines = content.split("\n");
               content = lines
-                .slice((args.startLine || 1) - 1, args.endLine || lines.length)
+                .slice(
+                  argNumber(args, "startLine", 1) - 1,
+                  argNumber(args, "endLine", lines.length),
+                )
                 .join("\n");
             }
             return { success: true, data: { content, lines: res.data?.split("\n").length } };
           }
-          case "workspace_writeFile":
+          case "workspace_writeFile": {
+            // content 是 schema 必填项；缺失时不落盘（原先送 undefined 到主进程由 fs 抛错失败）
+            const fileContent = args.content;
+            if (typeof fileContent !== "string") return { success: false, error: "写入失败" };
             return (
-              (await window.mindcode?.fs?.writeFile?.(resolvePath(args.path), args.content)) || {
+              (await window.mindcode?.fs?.writeFile?.(
+                resolvePath(argString(args, "path")),
+                fileContent,
+              )) || {
                 success: false,
                 error: "写入失败",
               }
             );
+          }
           case "workspace_search":
             return (
               (await window.mindcode?.fs?.searchInFiles?.({
                 workspacePath: workspaceRoot || "",
-                query: args.query,
-                maxResults: args.maxResults || 50,
+                query: argString(args, "query"),
+                maxResults: argNumber(args, "maxResults", 50),
               })) || { success: false, error: "搜索失败" }
             );
           case "editor_getActiveFile": {
             const f = getActiveFile();
             return { success: true, data: f ? { path: f.path, content: f.content } : null };
           }
-          case "terminal_execute":
+          case "terminal_execute": {
+            const cwd = argString(args, "cwd");
             return (
               (await window.mindcode?.terminal?.execute?.(
-                args.command,
-                args.cwd ? resolvePath(args.cwd) : workspaceRoot || undefined,
+                argString(args, "command"),
+                cwd ? resolvePath(cwd) : workspaceRoot || undefined,
               )) || { success: false, error: "执行失败" }
             );
+          }
           case "git_status":
             return (
               (await window.mindcode?.git?.status?.(workspaceRoot || "")) || {
@@ -122,7 +136,11 @@ export const AgentView: React.FC = memo(() => {
             );
           case "git_diff":
             return (
-              (await window.mindcode?.git?.diff?.(workspaceRoot || "", args.path, args.staged)) || {
+              (await window.mindcode?.git?.diff?.(
+                workspaceRoot || "",
+                argString(args, "path"),
+                argBoolean(args, "staged"),
+              )) || {
                 success: false,
                 error: "Git 不可用",
               }

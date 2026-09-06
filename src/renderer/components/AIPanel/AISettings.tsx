@@ -126,14 +126,16 @@ export const AISettings: React.FC<AISettingsProps> = ({ isOpen, onClose, onSave 
 
         {/* Tabs */}
         <div style={{ display: "flex", borderBottom: "1px solid var(--color-border)" }}>
-          {[
-            { id: "model", label: "模型" },
-            { id: "params", label: "参数" },
-            { id: "prompt", label: "系统提示" },
-          ].map((tab) => (
+          {(
+            [
+              { id: "model", label: "模型" },
+              { id: "params", label: "参数" },
+              { id: "prompt", label: "系统提示" },
+            ] as const
+          ).map((tab) => (
             <button
               key={tab.id}
-              onClick={() => setActiveTab(tab.id as any)}
+              onClick={() => setActiveTab(tab.id)}
               style={{
                 flex: 1,
                 padding: "10px",
@@ -172,7 +174,7 @@ export const AISettings: React.FC<AISettingsProps> = ({ isOpen, onClose, onSave 
                   {Object.entries(PROVIDERS).map(([key, { name }]) => (
                     <button
                       key={key}
-                      onClick={() => handleProviderChange(key as any)}
+                      onClick={() => handleProviderChange(key as keyof typeof PROVIDERS)}
                       style={{
                         flex: 1,
                         padding: "8px",

@@ -6,6 +6,7 @@
 import { useState, useCallback } from "react";
 import type { FileChange } from "../MultiFileChanges";
 import { useFileStore } from "../../../stores";
+import { getRawErrorMessage } from "../../../../shared/utils/errors";
 
 interface UseMultiFileChangesReturn {
   /** 变更列表 */
@@ -139,8 +140,8 @@ export function useMultiFileChanges(): UseMultiFileChangesReturn {
         );
 
         return true;
-      } catch (err: any) {
-        setError(err.message || "应用变更失败");
+      } catch (err: unknown) {
+        setError(getRawErrorMessage(err) || "应用变更失败");
         return false;
       } finally {
         setIsApplying(false);
@@ -187,8 +188,8 @@ export function useMultiFileChanges(): UseMultiFileChangesReturn {
       );
 
       return true;
-    } catch (err: any) {
-      setError(err.message || "批量应用失败");
+    } catch (err: unknown) {
+      setError(getRawErrorMessage(err) || "批量应用失败");
       return false;
     } finally {
       setIsApplying(false);

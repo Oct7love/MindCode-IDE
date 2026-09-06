@@ -4,6 +4,7 @@
  */
 
 import React, { useState, useCallback } from "react";
+import { getRawErrorMessage } from "../../../shared/utils/errors";
 
 export interface ReviewIssue {
   id: string;
@@ -71,8 +72,8 @@ export const CodeReviewer: React.FC<CodeReviewerProps> = ({
           timestamp: Date.now(),
         });
       }
-    } catch (err: any) {
-      setError(err.message || "审查失败");
+    } catch (err: unknown) {
+      setError(getRawErrorMessage(err) || "审查失败");
     } finally {
       setReviewing(false);
     }
@@ -112,7 +113,7 @@ export const CodeReviewer: React.FC<CodeReviewerProps> = ({
       >
         <select
           value={reviewType}
-          onChange={(e) => setReviewType(e.target.value as any)}
+          onChange={(e) => setReviewType(e.target.value as keyof typeof REVIEW_PROMPTS)}
           style={{
             flex: 1,
             padding: "6px",
@@ -207,9 +208,9 @@ export const CodeReviewer: React.FC<CodeReviewerProps> = ({
                 fontSize: 11,
               }}
             >
-              {["error", "warning", "info", "suggestion"].map((type) => {
+              {(["error", "warning", "info", "suggestion"] as const).map((type) => {
                 const count = result.issues.filter((i) => i.type === type).length;
-                const style = getIssueStyle(type as any);
+                const style = getIssueStyle(type);
                 return (
                   <span key={type} style={{ color: style.color }}>
                     {style.icon} {count}

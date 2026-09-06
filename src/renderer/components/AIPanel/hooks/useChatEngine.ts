@@ -149,7 +149,7 @@ const getModelInfoSuffix = (modelId: string, modelName: string, provider: string
 
 interface ToolResult {
   success: boolean;
-  data?: any;
+  data?: unknown;
   error?: string;
 }
 

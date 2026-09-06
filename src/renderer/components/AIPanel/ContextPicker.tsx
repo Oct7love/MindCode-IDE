@@ -1,5 +1,14 @@
 import React, { useState, useEffect, useRef, useCallback } from "react";
+import type {
+  FileEntry,
+  FileListEntry,
+  GitCommitLog,
+  IndexSymbol,
+  RelatedCodeEntry,
+  SearchMatch,
+} from "../../../shared/types/ipc";
 import { useAIStore, useFileStore } from "../../stores";
+import type { ContextItem } from "../../stores/useAIStore";
 import "./ContextPicker.css";
 
 type PickerMode =
@@ -12,6 +21,27 @@ type PickerMode =
   | "docs"
   | "git"
   | "menu";
+
+/** 结果列表项的类型：PickerMode 去掉纯菜单态与选区态，余下的都是 ContextType 的成员 */
+type PickerResultType = Exclude<PickerMode, "menu" | "selection">;
+
+/** 结果项携带的数据：ContextItem 的 data，加上各来源的附加字段 */
+type PickerResultData = ContextItem["data"] & {
+  relevance?: number;
+  line?: number;
+  query?: string;
+  hash?: string;
+  message?: string;
+  author?: string;
+  date?: string;
+};
+
+interface PickerResult {
+  id: string;
+  label: string;
+  type: PickerResultType;
+  data: PickerResultData;
+}
 
 interface ContextPickerProps {
   isOpen: boolean;
@@ -33,9 +63,7 @@ export const ContextPicker: React.FC<ContextPickerProps> = ({
   const { fileTree, workspaceRoot, getActiveFile } = useFileStore();
   const [mode, setMode] = useState<PickerMode>("menu");
   const [search, setSearch] = useState("");
-  const [results, setResults] = useState<
-    { id: string; label: string; type: PickerMode; data: any }[]
-  >([]);
+  const [results, setResults] = useState<PickerResult[]>([]);
   const [selectedIndex, setSelectedIndex] = useState(0);
   const [loading, setLoading] = useState(false);
   const pickerRef = useRef<HTMLDivElement>(null);
@@ -96,13 +124,13 @@ export const ContextPicker: React.FC<ContextPickerProps> = ({
         const response = await window.mindcode?.fs?.getAllFiles?.(workspaceRoot);
         const allFiles = response?.data || [];
         const matches = allFiles
-          .filter((f: any) => {
+          .filter((f: FileListEntry | string) => {
             const filePath = typeof f === "string" ? f : f.path;
             return filePath.toLowerCase().includes(query.toLowerCase());
           })
           .slice(0, 10);
         setResults(
-          matches.map((f: any) => {
+          matches.map((f: FileListEntry | string) => {
             const filePath = typeof f === "string" ? f : f.path;
             const fileName = filePath.split(/[/\\]/).pop() || filePath;
             return {
@@ -154,7 +182,7 @@ export const ContextPicker: React.FC<ContextPickerProps> = ({
         const res = await window.mindcode?.index?.searchSymbols?.(query, 10);
         if (res?.success && res.data) {
           setResults(
-            res.data.map((s: any) => ({
+            res.data.map((s: IndexSymbol) => ({
               id: s.id || s.name,
               label: `${s.kind || ""} ${s.name} (${s.filePath?.split(/[/\\]/).pop()}:${s.startLine})`,
               type: "symbol" as const,
@@ -182,7 +210,7 @@ export const ContextPicker: React.FC<ContextPickerProps> = ({
         const res = await window.mindcode?.index?.getRelatedCode?.(query, 10);
         if (res?.success && res.data) {
           setResults(
-            res.data.map((r: any, i: number) => ({
+            res.data.map((r: RelatedCodeEntry, i: number) => ({
               id: `code-${i}`,
               label: `${r.filePath?.split(/[/\\]/).pop()} (相关度: ${Math.round(r.relevance * 100)}%)`,
               type: "codebase" as const,
@@ -229,9 +257,9 @@ export const ContextPicker: React.FC<ContextPickerProps> = ({
           maxResults: 10,
         });
         if (res?.success && res.data) {
-          const mdFiles = res.data.filter((r: any) => r.file.endsWith(".md"));
+          const mdFiles = res.data.filter((r: SearchMatch) => r.file.endsWith(".md"));
           setResults(
-            mdFiles.map((r: any) => ({
+            mdFiles.map((r: SearchMatch) => ({
               id: r.file + ":" + r.line,
               label: `${r.relativePath}:${r.line}`,
               type: "docs" as const,
@@ -258,13 +286,13 @@ export const ContextPicker: React.FC<ContextPickerProps> = ({
         if (res?.success && res.data) {
           const filtered = query
             ? res.data.filter(
-                (c: any) =>
+                (c: GitCommitLog) =>
                   c.message.toLowerCase().includes(query.toLowerCase()) ||
                   c.author.toLowerCase().includes(query.toLowerCase()),
               )
             : res.data;
           setResults(
-            filtered.slice(0, 10).map((c: any) => ({
+            filtered.slice(0, 10).map((c: GitCommitLog) => ({
               id: c.hash,
               label: `${c.shortHash} - ${c.message.slice(0, 50)}`,
               type: "git" as const,
@@ -351,7 +379,7 @@ export const ContextPicker: React.FC<ContextPickerProps> = ({
           content =
             res?.success && res.data
               ? res.data
-                  .map((f: any) => `${f.type === "folder" ? "📁" : "📄"} ${f.name}`)
+                  .map((f: FileEntry) => `${f.type === "folder" ? "📁" : "📄"} ${f.name}`)
                   .join("\n")
               : "";
         } catch {}
@@ -367,7 +395,7 @@ export const ContextPicker: React.FC<ContextPickerProps> = ({
       };
       addContext({
         id: `ctx-${Date.now()}`,
-        type: item.type as any,
+        type: item.type,
         label: `${iconMap[item.type] || ""} ${item.label}`,
         data: { ...item.data, content },
       });
@@ -386,7 +414,7 @@ export const ContextPicker: React.FC<ContextPickerProps> = ({
       setSelectedIndex((i) => Math.max(i - 1, 0));
     } else if (e.key === "Enter") {
       e.preventDefault();
-      if (items[selectedIndex]) handleSelect(items[selectedIndex] as any);
+      if (items[selectedIndex]) handleSelect(items[selectedIndex]);
     } else if (e.key === "Escape") {
       e.preventDefault();
       if (mode === "menu") onClose();

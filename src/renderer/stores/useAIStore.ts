@@ -17,7 +17,12 @@ export type ContextType =
   | "symbol"
   | "error"
   | "terminal"
-  | "diff";
+  | "diff"
+  // ContextPicker 实际产生的来源
+  | "codebase"
+  | "web"
+  | "docs"
+  | "git";
 
 export interface ContextItem {
   id: string;

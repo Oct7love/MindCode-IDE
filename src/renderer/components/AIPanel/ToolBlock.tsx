@@ -5,12 +5,17 @@ import "./ToolBlock.css";
 
 export type ToolStatus = "pending" | "running" | "success" | "failed";
 
+/** 工具实参/结果来自模型与工具的 JSON，读取字符串字段时统一收窄 */
+const argStr = (value: unknown): string => (typeof value === "string" ? value : "");
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null;
+
 interface ToolBlockProps {
   id: string;
   name: string;
-  args: Record<string, any>;
+  args: Record<string, unknown>;
   status: ToolStatus;
-  result?: any;
+  result?: unknown;
   error?: string;
   duration?: number;
   onCopy?: (content: string) => void;
@@ -82,7 +87,7 @@ export const ToolBlock: React.FC<ToolBlockProps> = memo(
     const contentPreview = args.content && typeof args.content === "string" ? args.content : null;
     const highlightedContent = useMemo(() => {
       if (!contentPreview) return null;
-      const language = args.path ? getLanguageFromPath(args.path) : "text";
+      const language = typeof args.path === "string" ? getLanguageFromPath(args.path) : "text";
       return highlightCode(contentPreview, language);
     }, [contentPreview, args.path]);
     // ===== hooks 结束 =====
@@ -90,16 +95,18 @@ export const ToolBlock: React.FC<ToolBlockProps> = memo(
     const icon = TOOL_ICONS[name] || TOOL_ICONS.default;
     const statusIcon = STATUS_ICONS[status];
     const label = TOOL_LABELS[name] || name.replace(/_/g, " ");
-    const pathArg = args.path || args.cwd || args.query || "";
+    const pathStr = argStr(args.path);
+    const contentStr = argStr(args.content);
+    const pathArg = pathStr || argStr(args.cwd) || argStr(args.query);
     const shortPath = pathArg.length > 30 ? "..." + pathArg.slice(-30) : pathArg;
 
     // workspace_writeFile 特殊处理
-    if (name === "workspace_writeFile" && args.path && args.content) {
+    if (name === "workspace_writeFile" && pathStr && contentStr) {
       return (
         <WriteFileToolBlock
           id={id}
-          filePath={args.path}
-          newContent={args.content}
+          filePath={pathStr}
+          newContent={contentStr}
           status={status}
           error={error}
           duration={duration}
@@ -127,7 +134,7 @@ export const ToolBlock: React.FC<ToolBlockProps> = memo(
           <span className="tool-compact-icon">{icon}</span>
           <span className="tool-compact-label">{label}</span>
           {shortPath && <span className="tool-compact-path">{shortPath}</span>}
-          {result?.items && <span className="tool-compact-badge">📋</span>}
+          {isRecord(result) && result.items ? <span className="tool-compact-badge">📋</span> : null}
           <span className="tool-compact-expand">▾</span>
         </div>
       );
@@ -135,7 +142,7 @@ export const ToolBlock: React.FC<ToolBlockProps> = memo(
 
     // 辅助函数
     const formatToolName = (n: string) => n.replace(/_/g, " ").replace(/([a-z])([A-Z])/g, "$1 $2");
-    const formatArgs = (a: Record<string, any>) => {
+    const formatArgs = (a: Record<string, unknown>) => {
       const entries = Object.entries(a);
       if (entries.length === 0) return "(no arguments)";
       if (entries.length === 1) {
@@ -145,10 +152,10 @@ export const ToolBlock: React.FC<ToolBlockProps> = memo(
           return strValue.length > 60 ? strValue.slice(0, 60) + "..." : strValue;
         return strValue.length > 50 ? strValue.slice(0, 50) + "..." : strValue;
       }
-      if (a.path) return `${a.path}`;
+      if (a.path) return String(a.path);
       return `${entries.length} parameters`;
     };
-    const formatArgsForDisplay = (a: Record<string, any>) => {
+    const formatArgsForDisplay = (a: Record<string, unknown>) => {
       if (a.content && typeof a.content === "string") {
         const { content: _, ...rest } = a;
         const otherArgs =
@@ -204,8 +211,8 @@ export const ToolBlock: React.FC<ToolBlockProps> = memo(
               <div className="tool-block-section">
                 <div className="tool-block-section-title tool-block-section-code">
                   📄 Content{" "}
-                  {args.path && (
-                    <span className="tool-block-lang-badge">{getLanguageFromPath(args.path)}</span>
+                  {pathStr && (
+                    <span className="tool-block-lang-badge">{getLanguageFromPath(pathStr)}</span>
                   )}
                 </div>
                 <div className="tool-block-code-preview">
@@ -215,16 +222,16 @@ export const ToolBlock: React.FC<ToolBlockProps> = memo(
             )}
 
             {/* Result or Error */}
-            {status === "success" && result && (
+            {status === "success" && Boolean(result) && (
               <div className="tool-block-section">
                 <div className="tool-block-section-title tool-block-section-success">Result</div>
                 {/* 对于 readFile 结果，特殊处理 content 字段 */}
-                {name === "workspace_readFile" && result.content ? (
+                {name === "workspace_readFile" && isRecord(result) && argStr(result.content) ? (
                   <div className="tool-block-code-preview">
                     <code>
                       {highlightCode(
-                        result.content,
-                        args.path ? getLanguageFromPath(args.path) : "text",
+                        argStr(result.content),
+                        pathStr ? getLanguageFromPath(pathStr) : "text",
                       )}
                     </code>
                   </div>

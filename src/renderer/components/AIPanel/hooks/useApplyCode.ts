@@ -7,6 +7,7 @@
 import { useState, useCallback } from "react";
 import { cleanCodeForApply, detectFilePath, getExtensionForLanguage } from "../utils/applyService";
 import { useFileStore } from "../../../stores";
+import { getRawErrorMessage } from "../../../../shared/utils/errors";
 
 interface UseApplyCodeReturn {
   /** 直接应用代码 */
@@ -122,8 +123,8 @@ export function useApplyCode(): UseApplyCodeReturn {
         setTimeout(() => setSuccessMessage(null), 3000);
 
         return true;
-      } catch (err: any) {
-        setError(err.message || "应用代码失败");
+      } catch (err: unknown) {
+        setError(getRawErrorMessage(err) || "应用代码失败");
         console.error("[ApplyCode] Error:", err);
         return false;
       } finally {

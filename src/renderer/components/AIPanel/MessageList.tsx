@@ -7,6 +7,7 @@ import { MessageBubble } from "./MessageBubble";
 import { EmptyState } from "./EmptyState";
 import { TypingIndicator } from "./TypingIndicator";
 import type { AIMode } from "../../stores";
+import type { Plan, ToolCallStatus } from "../../stores/useAIStore";
 import "./MessageList.css";
 
 interface Message {
@@ -14,8 +15,8 @@ interface Message {
   role: "user" | "assistant" | "system";
   content: string;
   mode?: AIMode;
-  toolCalls?: any[];
-  plan?: any;
+  toolCalls?: ToolCallStatus[];
+  plan?: Plan;
   isStreaming?: boolean;
 }
 

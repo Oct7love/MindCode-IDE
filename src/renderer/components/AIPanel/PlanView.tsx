@@ -48,15 +48,15 @@ export const PlanView: React.FC = memo(() => {
         version: 1,
         assumptions: parsed.assumptions || [],
         risks: parsed.risks || [],
-        milestones: (parsed.milestones || []).map((m: any, i: number) => ({
+        milestones: (parsed.milestones || []).map((m: Record<string, string>, i: number) => ({
           id: m.id || `m${i}`,
-          label: m.label || m,
+          label: m.label || String(m),
           estimated: m.estimated || "",
           completed: false,
         })),
-        tasks: (parsed.tasks || []).map((t: any, i: number) => ({
+        tasks: (parsed.tasks || []).map((t: Record<string, string>, i: number) => ({
           id: t.id || `t${i}`,
-          label: t.label || t,
+          label: t.label || String(t),
           completed: false,
         })),
       };
