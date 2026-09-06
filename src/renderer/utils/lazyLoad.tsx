@@ -15,6 +15,7 @@ interface LazyOptions {
 }
 
 /** 创建懒加载组件 */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any -- React ComponentType 泛型边界：需接受任意 props 的组件
 export function createLazyComponent<T extends ComponentType<any>>(
   importFn: () => Promise<{ default: T }>,
   options: LazyOptions = {},
@@ -237,10 +238,10 @@ export const DeferredRender: React.FC<{ children: React.ReactNode; delay?: numbe
 
 // ============ 预加载管理 ============
 
-const preloadQueue: (() => Promise<any>)[] = [];
+const preloadQueue: (() => Promise<unknown>)[] = [];
 let preloading = false;
 
-export const addToPreloadQueue = (importFn: () => Promise<any>) => {
+export const addToPreloadQueue = (importFn: () => Promise<unknown>) => {
   preloadQueue.push(importFn);
   if (!preloading) processPreloadQueue();
 };

@@ -15,16 +15,37 @@ import type { DocumentSymbol } from "../../core/lsp/types";
 
 // ==================== Types ====================
 
+/** 工具调用实参：来自模型输出的 JSON，键固定为字符串，值需逐个收窄 */
+export type ToolArgs = Record<string, unknown>;
+
+function argString(args: ToolArgs, key: string, fallback = ""): string {
+  const v = args[key];
+  return typeof v === "string" ? v : fallback;
+}
+/**
+ * 读取数值实参。与原先各调用点的 `args[key] || fallback` 完全一致：
+ * 非有限数值、缺失、以及 0 都回退到 fallback（本文件所有数值参数均为 1 起算的行列号
+ * 或结果条数上限，0 本就是无效值）。
+ */
+function argNumber(args: ToolArgs, key: string, fallback: number): number {
+  const v = args[key];
+  return typeof v === "number" && Number.isFinite(v) && v !== 0 ? v : fallback;
+}
+function argBoolean(args: ToolArgs, key: string, fallback = false): boolean {
+  const v = args[key];
+  return typeof v === "boolean" ? v : fallback;
+}
+
 export interface ToolResult {
   success: boolean;
-  data?: any;
+  data?: unknown;
   error?: string;
 }
 
 export interface ToolCallRecord {
   id: string;
   tool: string;
-  args: Record<string, any>;
+  args: ToolArgs;
   result: ToolResult;
   duration: number;
   timestamp: number;
@@ -70,7 +91,7 @@ export class AgentToolService {
   }
 
   /** 主执行入口 */
-  async execute(name: string, args: Record<string, any>): Promise<ToolResult> {
+  async execute(name: string, args: ToolArgs): Promise<ToolResult> {
     const startTime = Date.now();
 
     // 1. 安全检查
@@ -84,8 +105,9 @@ export class AgentToolService {
 
     // 2. 检查点（写入操作前备份）
     let checkpointId: string | undefined;
-    if (name === "workspace_writeFile" && args.path) {
-      checkpointId = await this.createCheckpoint(args.path);
+    if (name === "workspace_writeFile") {
+      const path = argString(args, "path");
+      if (path) checkpointId = await this.createCheckpoint(path);
     }
 
     // 3. 执行工具（带重试）
@@ -204,11 +226,11 @@ export class AgentToolService {
     return undefined;
   }
 
-  private async executeHandler(name: string, args: Record<string, any>): Promise<ToolResult> {
+  private async executeHandler(name: string, args: ToolArgs): Promise<ToolResult> {
     switch (name) {
       case "workspace_listDir":
         return (
-          (await window.mindcode?.fs?.readDir?.(this.resolvePath(args.path))) || {
+          (await window.mindcode?.fs?.readDir?.(this.resolvePath(argString(args, "path")))) || {
             success: false,
             error: "API 不可用",
           }
@@ -217,13 +239,20 @@ export class AgentToolService {
       case "workspace_readFile":
         return await this.handleReadFile(args);
 
-      case "workspace_writeFile":
+      case "workspace_writeFile": {
+        // content 是 schema 必填项；缺失时不落盘（原先会把 undefined 送到主进程并由 fs 抛错失败）
+        const content = args.content;
+        if (typeof content !== "string") return { success: false, error: "写入失败" };
         return (
-          (await window.mindcode?.fs?.writeFile?.(this.resolvePath(args.path), args.content)) || {
+          (await window.mindcode?.fs?.writeFile?.(
+            this.resolvePath(argString(args, "path")),
+            content,
+          )) || {
             success: false,
             error: "写入失败",
           }
         );
+      }
 
       case "workspace_search":
         return await this.handleSearch(args);
@@ -241,13 +270,15 @@ export class AgentToolService {
         return { success: true, data: { text: sel } };
       }
 
-      case "terminal_execute":
+      case "terminal_execute": {
+        const cwd = argString(args, "cwd");
         return (
           (await window.mindcode?.terminal?.execute?.(
-            args.command,
-            args.cwd ? this.resolvePath(args.cwd) : this.workspaceRoot || undefined,
+            argString(args, "command"),
+            cwd ? this.resolvePath(cwd) : this.workspaceRoot || undefined,
           )) || { success: false, error: "终端不可用" }
         );
+      }
 
       case "diagnostics_getLogs":
         return { success: true, data: { logs: "暂无日志", hint: "日志服务开发中" } };
@@ -264,8 +295,8 @@ export class AgentToolService {
         return (
           (await window.mindcode?.git?.diff?.(
             this.workspaceRoot || "",
-            args.path,
-            args.staged,
+            argString(args, "path"),
+            argBoolean(args, "staged"),
           )) || { success: false, error: "Git 不可用" }
         );
 
@@ -295,8 +326,8 @@ export class AgentToolService {
   }
 
   /** 智能文件读取 - 大文件返回摘要 */
-  private async handleReadFile(args: Record<string, any>): Promise<ToolResult> {
-    const fullPath = this.resolvePath(args.path);
+  private async handleReadFile(args: ToolArgs): Promise<ToolResult> {
+    const fullPath = this.resolvePath(argString(args, "path"));
     const res = await window.mindcode?.fs?.readFile?.(fullPath);
     if (!res?.success) return res || { success: false, error: "读取失败" };
 
@@ -305,9 +336,9 @@ export class AgentToolService {
     const totalLines = lines.length;
 
     // 行范围截取
-    if (args.startLine || args.endLine) {
-      const start = Math.max(0, (args.startLine || 1) - 1);
-      const end = Math.min(totalLines, args.endLine || totalLines);
+    if (argNumber(args, "startLine", 0) || argNumber(args, "endLine", 0)) {
+      const start = Math.max(0, argNumber(args, "startLine", 1) - 1);
+      const end = Math.min(totalLines, argNumber(args, "endLine", totalLines));
       content = lines.slice(start, end).join("\n");
       return { success: true, data: { content, startLine: start + 1, endLine: end, totalLines } };
     }
@@ -330,7 +361,7 @@ export class AgentToolService {
   }
 
   /** 搜索 - 限制结果数量 */
-  private async handleSearch(args: Record<string, any>): Promise<ToolResult> {
+  private async handleSearch(args: ToolArgs): Promise<ToolResult> {
     const searchParams: {
       workspacePath: string;
       query: string;
@@ -338,18 +369,22 @@ export class AgentToolService {
       glob?: string;
     } = {
       workspacePath: this.workspaceRoot || "",
-      query: args.query,
-      maxResults: Math.min(args.maxResults || MAX_SEARCH_RESULTS, MAX_SEARCH_RESULTS),
+      query: argString(args, "query"),
+      maxResults: Math.min(argNumber(args, "maxResults", MAX_SEARCH_RESULTS), MAX_SEARCH_RESULTS),
     };
-    if (args.glob) searchParams.glob = args.glob;
+    const glob = argString(args, "glob");
+    if (glob) searchParams.glob = glob;
     const result = await window.mindcode?.fs?.searchInFiles?.(searchParams);
     return result || { success: false, error: "搜索失败" };
   }
 
   /** 语义搜索 */
-  private async handleSemanticSearch(args: Record<string, any>): Promise<ToolResult> {
+  private async handleSemanticSearch(args: ToolArgs): Promise<ToolResult> {
     try {
-      const results = await window.mindcode?.index?.getRelatedCode?.(args.query, args.topK || 5);
+      const results = await window.mindcode?.index?.getRelatedCode?.(
+        argString(args, "query"),
+        argNumber(args, "topK", 5),
+      );
       if (!results?.success) {
         return { success: false, error: "语义搜索失败。代码索引可能未构建，请先打开工作区。" };
       }
@@ -385,16 +420,16 @@ export class AgentToolService {
   }
 
   /** LSP Hover — 获取符号类型信息 */
-  private async handleLSPHover(args: Record<string, any>): Promise<ToolResult> {
-    const info = this.resolveFileForLSP(args.path);
+  private async handleLSPHover(args: ToolArgs): Promise<ToolResult> {
+    const info = this.resolveFileForLSP(argString(args, "path"));
     if (!info) return { success: false, error: "不支持的文件类型" };
     const client = getLSPClient(info.language);
     if (!client || client.getState() !== "running")
       return { success: false, error: `LSP 未运行: ${info.language}` };
     try {
       const hover = await client.getHover(info.uri, {
-        line: (args.line || 1) - 1,
-        character: (args.column || 1) - 1,
+        line: argNumber(args, "line", 1) - 1,
+        character: argNumber(args, "column", 1) - 1,
       });
       if (!hover) return { success: true, data: null };
       const contents = typeof hover.contents === "string" ? hover.contents : hover.contents.value;
@@ -405,16 +440,16 @@ export class AgentToolService {
   }
 
   /** LSP Definition — 跳转定义 */
-  private async handleLSPDefinition(args: Record<string, any>): Promise<ToolResult> {
-    const info = this.resolveFileForLSP(args.path);
+  private async handleLSPDefinition(args: ToolArgs): Promise<ToolResult> {
+    const info = this.resolveFileForLSP(argString(args, "path"));
     if (!info) return { success: false, error: "不支持的文件类型" };
     const client = getLSPClient(info.language);
     if (!client || client.getState() !== "running")
       return { success: false, error: `LSP 未运行: ${info.language}` };
     try {
       const result = await client.getDefinition(info.uri, {
-        line: (args.line || 1) - 1,
-        character: (args.column || 1) - 1,
+        line: argNumber(args, "line", 1) - 1,
+        character: argNumber(args, "column", 1) - 1,
       });
       if (!result) return { success: true, data: null };
       const locations = Array.isArray(result) ? result : [result];
@@ -432,16 +467,16 @@ export class AgentToolService {
   }
 
   /** LSP References — 查找引用 */
-  private async handleLSPReferences(args: Record<string, any>): Promise<ToolResult> {
-    const info = this.resolveFileForLSP(args.path);
+  private async handleLSPReferences(args: ToolArgs): Promise<ToolResult> {
+    const info = this.resolveFileForLSP(argString(args, "path"));
     if (!info) return { success: false, error: "不支持的文件类型" };
     const client = getLSPClient(info.language);
     if (!client || client.getState() !== "running")
       return { success: false, error: `LSP 未运行: ${info.language}` };
     try {
       const refs = await client.getReferences(info.uri, {
-        line: (args.line || 1) - 1,
-        character: (args.column || 1) - 1,
+        line: argNumber(args, "line", 1) - 1,
+        character: argNumber(args, "column", 1) - 1,
       });
       return {
         success: true,
@@ -457,8 +492,8 @@ export class AgentToolService {
   }
 
   /** LSP Symbols — 文档符号列表 */
-  private async handleLSPSymbols(args: Record<string, any>): Promise<ToolResult> {
-    const info = this.resolveFileForLSP(args.path);
+  private async handleLSPSymbols(args: ToolArgs): Promise<ToolResult> {
+    const info = this.resolveFileForLSP(argString(args, "path"));
     if (!info) return { success: false, error: "不支持的文件类型" };
     const client = getLSPClient(info.language);
     if (!client || client.getState() !== "running")
@@ -483,8 +518,8 @@ export class AgentToolService {
   }
 
   /** LSP Diagnostics — 获取文件诊断 */
-  private async handleLSPDiagnostics(args: Record<string, any>): Promise<ToolResult> {
-    const info = this.resolveFileForLSP(args.path);
+  private async handleLSPDiagnostics(args: ToolArgs): Promise<ToolResult> {
+    const info = this.resolveFileForLSP(argString(args, "path"));
     if (!info) return { success: false, error: "不支持的文件类型" };
     const client = getLSPClient(info.language);
     if (!client || client.getState() !== "running")
@@ -514,20 +549,20 @@ export class AgentToolService {
   }
 
   /** LSP Completions — 获取补全建议 */
-  private async handleLSPCompletions(args: Record<string, any>): Promise<ToolResult> {
-    const info = this.resolveFileForLSP(args.path);
+  private async handleLSPCompletions(args: ToolArgs): Promise<ToolResult> {
+    const info = this.resolveFileForLSP(argString(args, "path"));
     if (!info) return { success: false, error: "不支持的文件类型" };
     const client = getLSPClient(info.language);
     if (!client || client.getState() !== "running")
       return { success: false, error: `LSP 未运行: ${info.language}` };
     try {
       const items = await client.getCompletion(info.uri, {
-        line: (args.line || 1) - 1,
-        character: (args.column || 1) - 1,
+        line: argNumber(args, "line", 1) - 1,
+        character: argNumber(args, "column", 1) - 1,
       });
       return {
         success: true,
-        data: items.slice(0, args.maxItems || 20).map((i) => ({
+        data: items.slice(0, argNumber(args, "maxItems", 20)).map((i) => ({
           label: i.label,
           kind: i.kind,
           detail: i.detail,
@@ -602,7 +637,7 @@ export class AgentToolService {
   /** 记录审计日志并返回结果 */
   private logAndReturn(
     name: string,
-    args: Record<string, any>,
+    args: ToolArgs,
     startTime: number,
     result: ToolResult,
     checkpointId?: string,

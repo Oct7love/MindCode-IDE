@@ -121,6 +121,7 @@ export type SymbolKind =
   | 26;
 export interface DocumentSymbol {
   name: string;
+  detail?: string;
   kind: SymbolKind;
   range: Range;
   selectionRange: Range;

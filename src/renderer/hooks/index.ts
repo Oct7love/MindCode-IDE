@@ -2,6 +2,7 @@
  * Hooks - 自定义 React Hooks 集合
  */
 
+import type { DependencyList } from "react";
 import { useState, useEffect, useCallback, useRef } from "react";
 
 // useLocalStorage - 本地存储
@@ -65,7 +66,7 @@ export interface AsyncState<T> {
 
 export function useAsync<T>(
   asyncFn: () => Promise<T>,
-  deps: any[] = [],
+  deps: DependencyList = [],
 ): AsyncState<T> & { execute: () => Promise<void> } {
   const [state, setState] = useState<AsyncState<T>>({ data: null, loading: false, error: null });
   const execute = useCallback(async () => {

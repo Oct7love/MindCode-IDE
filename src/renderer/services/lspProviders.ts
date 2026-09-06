@@ -32,7 +32,10 @@ async function getLSPClient(language: string, rootPath?: string): Promise<LSPCli
 }
 
 /** 将LSP CompletionItem转换为Monaco CompletionItem */
-function mapToMonacoCompletionItem(item: CompletionItem): monaco.languages.CompletionItem {
+function mapToMonacoCompletionItem(
+  item: CompletionItem,
+  range: monaco.IRange,
+): monaco.languages.CompletionItem {
   // 映射CompletionItemKind
   const kindMap: Record<number, monaco.languages.CompletionItemKind> = {
     1: monaco.languages.CompletionItemKind.Text,
@@ -72,7 +75,7 @@ function mapToMonacoCompletionItem(item: CompletionItem): monaco.languages.Compl
     documentation: item.documentation,
     sortText: item.sortText,
     filterText: item.filterText,
-    range: undefined as any, // Monaco 会在 provideCompletionItems 时自动填充
+    range, // 由调用方按当前光标处的词范围计算，与 Monaco 原先的自动填充一致
   };
 }
 
@@ -113,8 +116,16 @@ export class LSPCompletionProvider implements monaco.languages.CompletionItemPro
 
       if (token.isCancellationRequested) return null;
 
+      const word = model.getWordUntilPosition(position);
+      const range = new monaco.Range(
+        position.lineNumber,
+        word.startColumn,
+        position.lineNumber,
+        word.endColumn,
+      );
+
       return {
-        suggestions: items.map(mapToMonacoCompletionItem),
+        suggestions: items.map((item) => mapToMonacoCompletionItem(item, range)),
         incomplete: false,
       };
     } catch (error) {
@@ -154,7 +165,7 @@ export class LSPHoverProvider implements monaco.languages.HoverProvider {
           typeof c === "string" ? { value: c } : { value: c.value, isTrusted: true },
         );
       } else {
-        contents = [{ value: (hover.contents as any).value || "" }];
+        contents = [{ value: hover.contents.value }];
       }
 
       return {
@@ -293,7 +304,7 @@ function mapDocumentSymbol(symbol: DocumentSymbol): monaco.languages.DocumentSym
 
   return {
     name: symbol.name,
-    detail: (symbol as any).detail || "",
+    detail: symbol.detail ?? "",
     kind: kindMap[symbol.kind] || monaco.languages.SymbolKind.Variable,
     tags: [],
     range: new monaco.Range(
@@ -371,7 +382,7 @@ export async function notifyDocumentChange(
 
   if (client) {
     const uri = model.uri.toString();
-    const version = (model as any).getVersionId?.() || 1;
+    const version = model.getVersionId();
 
     // 转换Monaco changes到LSP格式
     const lspChanges = changes.map((change) => ({

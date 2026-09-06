@@ -30,7 +30,7 @@ export function deferNonCriticalResources() {
 export function precompileMonacoLanguages() {
   // 在空闲时预加载常用语言
   if ("requestIdleCallback" in window) {
-    (window as any).requestIdleCallback(
+    window.requestIdleCallback(
       () => {
         import("monaco-editor/esm/vs/language/typescript/monaco.contribution");
         import("monaco-editor/esm/vs/language/json/monaco.contribution");

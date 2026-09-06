@@ -17,7 +17,7 @@ export function preloadCriticalComponents() {
   };
 
   if ("requestIdleCallback" in window) {
-    (window as any).requestIdleCallback(preload, { timeout: 2000 });
+    window.requestIdleCallback(preload, { timeout: 2000 });
   } else {
     setTimeout(preload, 1000);
   }
@@ -34,7 +34,7 @@ export function preloadAIComponents() {
   };
 
   if ("requestIdleCallback" in window) {
-    (window as any).requestIdleCallback(preload, { timeout: 3000 });
+    window.requestIdleCallback(preload, { timeout: 3000 });
   } else {
     setTimeout(preload, 1500);
   }

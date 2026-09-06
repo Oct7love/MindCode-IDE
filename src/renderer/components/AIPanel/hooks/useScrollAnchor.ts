@@ -6,10 +6,11 @@
  * - 用户主动向上滚动：暂停自动滚动，允许查看历史
  * - 提供"回到底部"状态
  */
+import type { DependencyList } from "react";
 import { useRef, useEffect, useState, useCallback } from "react";
 
 interface ScrollAnchorOptions {
-  dependencies: any[];
+  dependencies: DependencyList;
   behavior?: ScrollBehavior;
   /** 距离底部多少像素内视为"在底部" */
   threshold?: number;

@@ -226,7 +226,7 @@ export const db = {
     delete: (key: string) => mindcodeDB.delete("settings", key),
   },
   history: {
-    add: (type: string, data: any) =>
+    add: (type: string, data: unknown) =>
       mindcodeDB.add("history", {
         id: `${Date.now()}-${Math.random().toString(36).slice(2)}`,
         type,
@@ -234,7 +234,7 @@ export const db = {
         timestamp: Date.now(),
       }),
     getByType: (type: string) =>
-      mindcodeDB.query<{ id: string; type: string; data: any; timestamp: number }>(
+      mindcodeDB.query<{ id: string; type: string; data: unknown; timestamp: number }>(
         "history",
         "type",
         type,

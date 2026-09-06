@@ -171,6 +171,17 @@ export function getUserFriendlyMessage(errorType: ErrorType): string {
 }
 
 /**
+ * 提取错误的原始消息，不做分类映射。
+ *
+ * 与 `catch (e: any) { e.message }` 等价，用于 `catch (e: unknown)` 收窄后仍需保留
+ * 原始诊断文本的场景（Git / 终端 / 文件系统等错误的具体信息对用户排查是必要的）。
+ * 需要面向用户的友好文案时用 {@link getErrorMessage}。
+ */
+export function getRawErrorMessage(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
+
+/**
  * 从错误对象获取用户友好消息
  */
 export function getErrorMessage(error: unknown): string {

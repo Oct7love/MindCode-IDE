@@ -4,6 +4,7 @@
  */
 
 import * as monaco from "monaco-editor";
+import { getRawErrorMessage } from "../../shared/utils/errors";
 
 /**
  * 修复Tab切换焦点问题
@@ -101,15 +102,16 @@ export async function callToolWithTimeout<T>(
 
     clearTimeout(timeoutId!);
     return { success: true, data: result };
-  } catch (error: any) {
+  } catch (error: unknown) {
     clearTimeout(timeoutId!);
 
-    const isTimeout = error.message?.includes("超时");
+    const message = getRawErrorMessage(error);
+    const isTimeout = message.includes("超时");
     console.error(`[BugFix] 工具调用失败: ${toolName}`, error);
 
     return {
       success: false,
-      error: error.message || "工具调用失败",
+      error: message || "工具调用失败",
       timedOut: isTimeout,
     };
   }
