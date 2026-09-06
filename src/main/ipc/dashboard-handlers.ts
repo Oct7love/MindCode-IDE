@@ -3,11 +3,11 @@
  *
  * 汇聚系统资源、AI 请求、启动性能、缓存状态等指标，供渲染进程 Dashboard 消费。
  */
-import { ipcMain } from "electron";
 import * as os from "os";
 import { getRequestPipeline } from "../../core/ai/request-pipeline";
 import { startupTracker, completionCache } from "../../core/performance";
 import type { IPCContext } from "./types";
+import { typedHandle } from "./_typed";
 
 /** 百分位数计算 */
 function percentile(sorted: number[], p: number): number {
@@ -17,7 +17,7 @@ function percentile(sorted: number[], p: number): number {
 }
 
 export function registerDashboardHandlers(_ctx: IPCContext): void {
-  ipcMain.handle("dashboard:stats", () => {
+  typedHandle("dashboard:stats", () => {
     const pipeline = getRequestPipeline();
     const pipelineStats = pipeline.getStats();
     const latencies = pipeline.getLatencies();

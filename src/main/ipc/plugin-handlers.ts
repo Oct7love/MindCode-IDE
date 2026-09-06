@@ -3,11 +3,12 @@
  * 主进程端插件安装、卸载、验证
  */
 
-import { ipcMain } from "electron";
 import * as fs from "fs";
 import * as path from "path";
 import * as crypto from "crypto";
-import type { IPCContext, IPCResult } from "./types";
+import type { IPCContext } from "./types";
+import type { IPCResult, InstalledPluginInfo, PluginVerifyInfo } from "../../shared/types/ipc";
+import { typedHandle } from "./_typed";
 import { logger } from "../../core/logger";
 
 const log = logger.child("PluginIPC");
@@ -42,11 +43,11 @@ function isSafePath(target: string, base: string): boolean {
 
 export function registerPluginHandlers(ctx: IPCContext): void {
   // 列出已安装插件
-  ipcMain.handle("plugins:list", async (): Promise<IPCResult> => {
+  typedHandle("plugins:list", async (): Promise<IPCResult<InstalledPluginInfo[]>> => {
     try {
       const dir = ensurePluginsDir();
       const entries = fs.readdirSync(dir, { withFileTypes: true });
-      const plugins = [];
+      const plugins: InstalledPluginInfo[] = [];
       for (const entry of entries) {
         if (!entry.isDirectory()) continue;
         const manifestPath = path.join(dir, entry.name, "manifest.json");
@@ -67,7 +68,7 @@ export function registerPluginHandlers(ctx: IPCContext): void {
   });
 
   // 获取插件详情（含完整性校验）
-  ipcMain.handle("plugins:verify", async (_, pluginId: string): Promise<IPCResult> => {
+  typedHandle("plugins:verify", async (_, pluginId): Promise<IPCResult<PluginVerifyInfo>> => {
     try {
       const dir = ensurePluginsDir();
       const pluginDir = path.join(dir, pluginId);
@@ -115,7 +116,7 @@ export function registerPluginHandlers(ctx: IPCContext): void {
   });
 
   // 卸载插件（清理文件）
-  ipcMain.handle("plugins:uninstall", async (_, pluginId: string): Promise<IPCResult> => {
+  typedHandle("plugins:uninstall", async (_, pluginId): Promise<IPCResult> => {
     try {
       const dir = ensurePluginsDir();
       const pluginDir = path.join(dir, pluginId);
@@ -136,7 +137,7 @@ export function registerPluginHandlers(ctx: IPCContext): void {
   });
 
   // 获取插件目录路径
-  ipcMain.handle("plugins:getDir", async (): Promise<IPCResult<string>> => {
+  typedHandle("plugins:getDir", async (): Promise<IPCResult<string>> => {
     return { success: true, data: ensurePluginsDir() };
   });
 

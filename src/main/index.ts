@@ -14,7 +14,7 @@ import * as _path from "path";
 loadDotenv({ path: _path.resolve(__dirname, "../../../.env") });
 
 import type { MenuItemConstructorOptions } from "electron";
-import { app, BrowserWindow, ipcMain, dialog, Menu, session, shell } from "electron";
+import { app, BrowserWindow, dialog, Menu, session, shell } from "electron";
 import * as path from "path";
 import { markStartup } from "../core/performance";
 import {
@@ -33,6 +33,7 @@ import {
   abortAllStreamSessions,
   type IPCContext,
 } from "./ipc";
+import { typedHandle, typedOn } from "./ipc/_typed";
 import { initLogging } from "./log-setup";
 
 markStartup("main_start");
@@ -123,14 +124,14 @@ function createWindow(): void {
 }
 
 // ==================== Window Control IPC ====================
-ipcMain.on("window:minimize", () => mainWindow?.minimize());
-ipcMain.on("window:maximize", () => {
+typedOn("window:minimize", () => mainWindow?.minimize());
+typedOn("window:maximize", () => {
   if (mainWindow?.isMaximized()) mainWindow.unmaximize();
   else mainWindow?.maximize();
 });
-ipcMain.on("window:close", () => mainWindow?.close());
-ipcMain.handle("window:isMaximized", () => mainWindow?.isMaximized() ?? false);
-ipcMain.on("window:showMenu", (_event, x: number, y: number) => {
+typedOn("window:close", () => mainWindow?.close());
+typedHandle("window:isMaximized", () => mainWindow?.isMaximized() ?? false);
+typedOn("window:showMenu", (_event, x, y) => {
   const menu = Menu.getApplicationMenu();
   if (menu && mainWindow) menu.popup({ window: mainWindow, x: Math.round(x), y: Math.round(y) });
 });

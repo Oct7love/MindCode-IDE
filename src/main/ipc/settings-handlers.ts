@@ -3,10 +3,12 @@
  *
  * 处理应用设置的读写、对话框显示、主题切换、补全设置等。
  */
-import { ipcMain, dialog, app } from "electron";
+import { dialog, app } from "electron";
 import * as path from "path";
 import * as fs from "fs";
 import type { IPCContext } from "./types";
+import type { SettingValue } from "../../shared/types/ipc";
+import { typedHandle, typedOn, sendToRenderer } from "./_typed";
 import { logger } from "../../core/logger";
 
 const log = logger.child("Settings");
@@ -43,98 +45,72 @@ export function getSettingsCache(): Record<string, unknown> {
 export function registerSettingsHandlers(ctx: IPCContext): void {
   const mainWindow = ctx.getMainWindow;
 
-  ipcMain.handle("get-app-version", () => app.getVersion());
+  typedHandle("get-app-version", () => app.getVersion());
 
   // 设置读写
-  ipcMain.handle("settings:get", (_event, key: string) => {
-    return settingsCache[key];
+  typedHandle("settings:get", (_event, key) => {
+    // 存储层无类型，契约层收窄为 SettingValue
+    return settingsCache[key] as SettingValue;
   });
 
-  ipcMain.handle("settings:set", (_event, key: string, value: unknown) => {
+  typedHandle("settings:set", (_event, key, value) => {
     settingsCache[key] = value;
     saveSettings(settingsCache);
   });
 
   // 对话框
-  ipcMain.handle(
-    "dialog:showSaveDialog",
-    async (
-      _event,
-      options: { defaultPath?: string; filters?: { name: string; extensions: string[] }[] },
-    ) => {
-      const win = mainWindow();
-      if (!win) return { canceled: true, filePath: undefined };
-      const result = await dialog.showSaveDialog(win, {
-        defaultPath: options.defaultPath,
-        filters: options.filters || [{ name: "All Files", extensions: ["*"] }],
-      });
-      return { canceled: result.canceled, filePath: result.filePath };
-    },
-  );
+  typedHandle("dialog:showSaveDialog", async (_event, options) => {
+    const win = mainWindow();
+    if (!win) return { canceled: true, filePath: undefined };
+    const result = await dialog.showSaveDialog(win, {
+      defaultPath: options.defaultPath,
+      filters: options.filters || [{ name: "All Files", extensions: ["*"] }],
+    });
+    return { canceled: result.canceled, filePath: result.filePath };
+  });
 
-  ipcMain.handle(
-    "dialog:showOpenDialog",
-    async (
-      _event,
-      options: { filters?: { name: string; extensions: string[] }[]; properties?: string[] },
-    ) => {
-      const win = mainWindow();
-      if (!win) return { canceled: true, filePaths: [] };
-      const result = await dialog.showOpenDialog(win, {
-        filters: options.filters || [{ name: "All Files", extensions: ["*"] }],
-        properties: (options.properties as ("openFile" | "openDirectory")[]) || ["openFile"],
-      });
-      return { canceled: result.canceled, filePaths: result.filePaths };
-    },
-  );
+  typedHandle("dialog:showOpenDialog", async (_event, options) => {
+    const win = mainWindow();
+    if (!win) return { canceled: true, filePaths: [] };
+    const result = await dialog.showOpenDialog(win, {
+      filters: options.filters || [{ name: "All Files", extensions: ["*"] }],
+      properties: (options.properties as ("openFile" | "openDirectory")[]) || ["openFile"],
+    });
+    return { canceled: result.canceled, filePaths: result.filePaths };
+  });
 
-  ipcMain.handle(
-    "dialog:showMessageBox",
-    async (
-      _event,
-      options: { type?: string; title?: string; message: string; buttons?: string[] },
-    ) => {
-      const win = mainWindow();
-      if (!win) return { response: 0 };
-      const result = await dialog.showMessageBox(win, {
-        type: (options.type as "info" | "warning" | "error" | "question") || "info",
-        title: options.title || "MindCode",
-        message: options.message,
-        buttons: options.buttons || ["OK"],
-      });
-      return { response: result.response };
-    },
-  );
+  typedHandle("dialog:showMessageBox", async (_event, options) => {
+    const win = mainWindow();
+    if (!win) return { response: 0 };
+    const result = await dialog.showMessageBox(win, {
+      type: (options.type as "info" | "warning" | "error" | "question") || "info",
+      title: options.title || "MindCode",
+      message: options.message,
+      buttons: options.buttons || ["OK"],
+    });
+    return { response: result.response };
+  });
 
   // 主题切换
-  ipcMain.on("theme:change", (_event, themeId: string) => {
-    mainWindow()?.webContents.send("theme:change", themeId);
+  typedOn("theme:change", (_event, themeId) => {
+    sendToRenderer(mainWindow()?.webContents, "theme:change", themeId);
   });
 
   // 补全设置
-  ipcMain.handle("ai:completion-settings", async () => {
-    const enabled = settingsCache["completion.enabled"] ?? true;
-    const model = settingsCache["completion.model"] ?? "claude-haiku-4-5-20251001";
-    const debounceMs = settingsCache["completion.debounceMs"] ?? 150;
+  typedHandle("ai:completion-settings", async () => {
+    // 存储层无类型，契约层收窄为 CompletionSettings（与 settings:get 同源问题）
+    const enabled = (settingsCache["completion.enabled"] ?? true) as boolean;
+    const model = (settingsCache["completion.model"] ?? "claude-haiku-4-5-20251001") as string;
+    const debounceMs = (settingsCache["completion.debounceMs"] ?? 150) as number;
     return { enabled, model, debounceMs };
   });
 
-  ipcMain.handle(
-    "ai:completion-settings-set",
-    async (
-      _event,
-      settings: {
-        enabled?: boolean;
-        model?: string;
-        debounceMs?: number;
-      },
-    ) => {
-      if (settings.enabled !== undefined) settingsCache["completion.enabled"] = settings.enabled;
-      if (settings.model !== undefined) settingsCache["completion.model"] = settings.model;
-      if (settings.debounceMs !== undefined)
-        settingsCache["completion.debounceMs"] = settings.debounceMs;
-      saveSettings(settingsCache);
-      return { success: true };
-    },
-  );
+  typedHandle("ai:completion-settings-set", async (_event, settings) => {
+    if (settings.enabled !== undefined) settingsCache["completion.enabled"] = settings.enabled;
+    if (settings.model !== undefined) settingsCache["completion.model"] = settings.model;
+    if (settings.debounceMs !== undefined)
+      settingsCache["completion.debounceMs"] = settings.debounceMs;
+    saveSettings(settingsCache);
+    return { success: true };
+  });
 }
