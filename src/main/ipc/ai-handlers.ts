@@ -4,7 +4,6 @@
  * 处理 AI 聊天、流式对话、代码补全等 AI 相关的 IPC 请求。
  * 使用 LLM 客户端统一管理多个 AI Provider。
  */
-import { ipcMain } from "electron";
 import { ClaudeProvider } from "../../core/ai/providers/claude";
 import { OpenAIProvider } from "../../core/ai/providers/openai";
 import { DeepSeekProvider } from "../../core/ai/providers/deepseek";
@@ -33,6 +32,7 @@ import {
   finishStreamSession,
   startStreamSession,
 } from "./ai-stream-sessions";
+import { sendToRenderer, typedHandle, typedOn } from "./_typed";
 
 export { abortAllStreamSessions };
 
@@ -144,7 +144,7 @@ export function warmupAIProviders(): void {
 
 export function registerAIHandlers(ctx: IPCContext): void {
   // AI 聊天（非流式）
-  ipcMain.handle("ai-chat", async (_event, { model, messages }) => {
+  typedHandle("ai-chat", async (_event, { model, messages }) => {
     const result = await aiPipeline.add(() => getLLMClient().chat({ model, messages }), 1);
     if (result.success) {
       return {
@@ -162,12 +162,12 @@ export function registerAIHandlers(ctx: IPCContext): void {
   });
 
   // AI 聊天（流式）
-  ipcMain.on("ai-chat-stream", async (event, { model, messages, requestId }) => {
+  typedOn("ai-chat-stream", async (event, { model, messages, requestId }) => {
     if (!validateSender(event, ctx)) return;
     const session = startStreamSession(requestId);
     const buffer = new StreamBuffer((text) => {
       if (!session.cancelled) {
-        event.sender.send("ai-stream-token", { requestId, token: text });
+        sendToRenderer(event.sender, "ai-stream-token", { requestId, token: text });
       }
     }, STREAM_BUFFER_INTERVAL_MS);
     session.buffer = buffer;
@@ -186,7 +186,7 @@ export function registerAIHandlers(ctx: IPCContext): void {
                 buffer.destroy();
                 finishStreamSession(requestId);
                 if (!session.cancelled) {
-                  event.sender.send("ai-stream-complete", {
+                  sendToRenderer(event.sender, "ai-stream-complete", {
                     requestId,
                     fullText,
                     model: meta.model,
@@ -198,7 +198,7 @@ export function registerAIHandlers(ctx: IPCContext): void {
                 buffer.destroy();
                 finishStreamSession(requestId);
                 if (!session.cancelled) {
-                  event.sender.send("ai-stream-error", {
+                  sendToRenderer(event.sender, "ai-stream-error", {
                     requestId,
                     error: getUserFriendlyError(error),
                     errorType: error.type,
@@ -207,7 +207,7 @@ export function registerAIHandlers(ctx: IPCContext): void {
               },
               onFallback: (from, to) => {
                 if (!session.cancelled) {
-                  event.sender.send("ai-stream-fallback", { requestId, from, to });
+                  sendToRenderer(event.sender, "ai-stream-fallback", { requestId, from, to });
                 }
               },
             },
@@ -218,7 +218,7 @@ export function registerAIHandlers(ctx: IPCContext): void {
         buffer.destroy();
         finishStreamSession(requestId);
         if (!session.cancelled) {
-          event.sender.send("ai-stream-error", {
+          sendToRenderer(event.sender, "ai-stream-error", {
             requestId,
             error: (e as Error)?.message || "Request failed",
             errorType: "unknown",
@@ -228,12 +228,12 @@ export function registerAIHandlers(ctx: IPCContext): void {
   });
 
   // AI 聊天（流式 + 工具调用）
-  ipcMain.on("ai-chat-stream-with-tools", async (event, { model, messages, tools, requestId }) => {
+  typedOn("ai-chat-stream-with-tools", async (event, { model, messages, tools, requestId }) => {
     if (!validateSender(event, ctx)) return;
     const session = startStreamSession(requestId);
     const buffer = new StreamBuffer((text) => {
       if (!session.cancelled) {
-        event.sender.send("ai-stream-token", { requestId, token: text });
+        sendToRenderer(event.sender, "ai-stream-token", { requestId, token: text });
       }
     }, STREAM_BUFFER_INTERVAL_MS);
     session.buffer = buffer;
@@ -248,14 +248,14 @@ export function registerAIHandlers(ctx: IPCContext): void {
           },
           onToolCall: (calls) => {
             if (!session.cancelled) {
-              event.sender.send("ai-stream-tool-call", { requestId, toolCalls: calls });
+              sendToRenderer(event.sender, "ai-stream-tool-call", { requestId, toolCalls: calls });
             }
           },
           onComplete: (fullText, meta) => {
             buffer.destroy();
             finishStreamSession(requestId);
             if (!session.cancelled) {
-              event.sender.send("ai-stream-complete", {
+              sendToRenderer(event.sender, "ai-stream-complete", {
                 requestId,
                 fullText,
                 model: meta.model,
@@ -267,7 +267,7 @@ export function registerAIHandlers(ctx: IPCContext): void {
             buffer.destroy();
             finishStreamSession(requestId);
             if (!session.cancelled) {
-              event.sender.send("ai-stream-error", {
+              sendToRenderer(event.sender, "ai-stream-error", {
                 requestId,
                 error: getUserFriendlyError(error),
                 errorType: error.type,
@@ -276,7 +276,7 @@ export function registerAIHandlers(ctx: IPCContext): void {
           },
           onFallback: (from, to) => {
             if (!session.cancelled) {
-              event.sender.send("ai-stream-fallback", { requestId, from, to });
+              sendToRenderer(event.sender, "ai-stream-fallback", { requestId, from, to });
             }
           },
         },
@@ -285,7 +285,7 @@ export function registerAIHandlers(ctx: IPCContext): void {
       buffer.destroy();
       finishStreamSession(requestId);
       if (!session.cancelled) {
-        event.sender.send("ai-stream-error", {
+        sendToRenderer(event.sender, "ai-stream-error", {
           requestId,
           error: (e as Error)?.message || "Request failed",
           errorType: "unknown",
@@ -295,213 +295,188 @@ export function registerAIHandlers(ctx: IPCContext): void {
   });
 
   // LLM 状态查询
-  ipcMain.handle("ai-stats", () => getLLMClient().getStats());
+  typedHandle("ai-stats", () => getLLMClient().getStats());
 
   // AI 流式请求取消
-  ipcMain.on("ai-stream-cancel", (event, { requestId }: { requestId: string }) => {
+  typedOn("ai-stream-cancel", (event, { requestId }) => {
     if (!validateSender(event, ctx)) return;
     cancelStreamSession(requestId);
   });
 
   // 代码补全
-  ipcMain.handle(
-    "ai:completion",
-    async (
-      _event,
-      request: {
-        filePath: string;
-        code: string;
-        cursorLine: number;
-        cursorColumn: number;
-        model?: string;
-      },
-    ) => {
-      const {
-        filePath,
-        code,
-        cursorLine,
-        cursorColumn,
-        model = "claude-sonnet-4-5-20250929",
-      } = request;
-      const _start = Date.now();
+  typedHandle("ai:completion", async (_event, request) => {
+    const {
+      filePath,
+      code,
+      cursorLine,
+      cursorColumn,
+      model = "claude-sonnet-4-5-20250929",
+    } = request;
+    const _start = Date.now();
 
-      // 生成缓存 key
-      const prefix = code
-        .split("\n")
-        .slice(Math.max(0, cursorLine - COMPLETION_CONTEXT_LINES), cursorLine)
-        .join("\n");
-      const cacheKey = `${model}:${filePath}:${cursorLine}:${prefix.slice(-CACHE_KEY_SUFFIX_LENGTH)}`;
+    // 生成缓存 key
+    const prefix = code
+      .split("\n")
+      .slice(Math.max(0, cursorLine - COMPLETION_CONTEXT_LINES), cursorLine)
+      .join("\n");
+    const cacheKey = `${model}:${filePath}:${cursorLine}:${prefix.slice(-CACHE_KEY_SUFFIX_LENGTH)}`;
 
-      // 检查缓存
-      const cached = perfCompletionCache.get(cacheKey);
-      if (cached) {
-        return { success: true, data: cached, cached: true };
-      }
+    // 检查缓存
+    const cached = perfCompletionCache.get(cacheKey);
+    if (cached) {
+      return { success: true, data: cached, cached: true };
+    }
 
-      try {
-        const context = await buildCompletionContext(filePath, code, cursorLine, cursorColumn, {
-          maxPrefixLines: DEFAULT_COMPLETION_REQUEST_CONFIG.maxPrefixLines,
-          maxSuffixLines: DEFAULT_COMPLETION_REQUEST_CONFIG.maxSuffixLines,
-        });
+    try {
+      const context = await buildCompletionContext(filePath, code, cursorLine, cursorColumn, {
+        maxPrefixLines: DEFAULT_COMPLETION_REQUEST_CONFIG.maxPrefixLines,
+        maxSuffixLines: DEFAULT_COMPLETION_REQUEST_CONFIG.maxSuffixLines,
+      });
 
-        const messages = generateCompletionMessages(context, {
-          useFIM: true,
-          includeSymbols: true,
-          includeDiagnostics: false,
-          includeRelatedSnippets: true,
-          includeStyleHints: true,
-        });
+      const messages = generateCompletionMessages(context, {
+        useFIM: true,
+        includeSymbols: true,
+        includeDiagnostics: false,
+        includeRelatedSnippets: true,
+        includeStyleHints: true,
+      });
 
-        // 多模型并行补全
-        const fastModel = "claude-haiku-4-5-20251001";
-        const primaryModel = model;
-        const useDualModel = primaryModel !== fastModel;
+      // 多模型并行补全
+      const fastModel = "claude-haiku-4-5-20251001";
+      const primaryModel = model;
+      const useDualModel = primaryModel !== fastModel;
 
-        if (useDualModel) {
-          const fastPromise = (async () => {
-            try {
-              const p = getProviderForModel(fastModel);
-              const r = await Promise.race([
-                p.setModel(fastModel).chat(messages),
-                new Promise<null>((_, reject) =>
-                  setTimeout(() => reject(new Error("timeout")), FAST_MODEL_TIMEOUT_MS),
-                ),
-              ]);
-              return r ? { model: fastModel, response: r } : null;
-            } catch {
-              return null;
-            }
-          })();
-
-          const primaryPromise = (async () => {
-            try {
-              const p = getProviderForModel(primaryModel);
-              const r = await p.setModel(primaryModel).chat(messages);
-              return { model: primaryModel, response: r };
-            } catch {
-              return null;
-            }
-          })();
-
-          const winner = await Promise.race(
-            [fastPromise.then((r) => (r ? r : primaryPromise)), primaryPromise].filter(Boolean),
-          );
-
-          if (winner && winner.response) {
-            const cleaned = cleanCompletionOutput(winner.response);
-            const result = truncateCompletion(cleaned, COMPLETION_MAX_LINES, COMPLETION_MAX_CHARS);
-            perfCompletionCache.set(cacheKey, result);
-            return { success: true, data: result, cached: false, model: winner.model };
+      if (useDualModel) {
+        const fastPromise = (async () => {
+          try {
+            const p = getProviderForModel(fastModel);
+            const r = await Promise.race([
+              p.setModel(fastModel).chat(messages),
+              new Promise<null>((_, reject) =>
+                setTimeout(() => reject(new Error("timeout")), FAST_MODEL_TIMEOUT_MS),
+              ),
+            ]);
+            return r ? { model: fastModel, response: r } : null;
+          } catch {
+            return null;
           }
+        })();
 
-          return { success: false, error: "All models returned no results" };
+        const primaryPromise = (async () => {
+          try {
+            const p = getProviderForModel(primaryModel);
+            const r = await p.setModel(primaryModel).chat(messages);
+            return { model: primaryModel, response: r };
+          } catch {
+            return null;
+          }
+        })();
+
+        const winner = await Promise.race(
+          [fastPromise.then((r) => (r ? r : primaryPromise)), primaryPromise].filter(Boolean),
+        );
+
+        if (winner && winner.response) {
+          const cleaned = cleanCompletionOutput(winner.response);
+          const result = truncateCompletion(cleaned, COMPLETION_MAX_LINES, COMPLETION_MAX_CHARS);
+          perfCompletionCache.set(cacheKey, result);
+          return { success: true, data: result, cached: false, model: winner.model };
         }
 
-        // 单模型回退
-        const provider = getProviderForModel(model);
-        const response = await provider.setModel(model).chat(messages);
-        const cleaned = cleanCompletionOutput(response);
-        const result = truncateCompletion(cleaned, COMPLETION_MAX_LINES, COMPLETION_MAX_CHARS);
-        perfCompletionCache.set(cacheKey, result);
-        return { success: true, data: result, cached: false };
-      } catch (error: unknown) {
-        return { success: false, error: (error as Error)?.message || "Completion failed" };
+        return { success: false, error: "All models returned no results" };
       }
-    },
-  );
+
+      // 单模型回退
+      const provider = getProviderForModel(model);
+      const response = await provider.setModel(model).chat(messages);
+      const cleaned = cleanCompletionOutput(response);
+      const result = truncateCompletion(cleaned, COMPLETION_MAX_LINES, COMPLETION_MAX_CHARS);
+      perfCompletionCache.set(cacheKey, result);
+      return { success: true, data: result, cached: false };
+    } catch (error: unknown) {
+      return { success: false, error: (error as Error)?.message || "Completion failed" };
+    }
+  });
 
   // 流式代码补全
-  ipcMain.on(
-    "ai:completion-stream",
-    async (
-      event,
-      request: {
-        filePath: string;
-        code: string;
-        cursorLine: number;
-        cursorColumn: number;
-        model?: string;
-        requestId: string;
-      },
-    ) => {
-      const {
-        filePath,
-        code,
-        cursorLine,
-        cursorColumn,
-        model = "claude-sonnet-4-5-20250929",
+  typedOn("ai:completion-stream", async (event, request) => {
+    const {
+      filePath,
+      code,
+      cursorLine,
+      cursorColumn,
+      model = "claude-sonnet-4-5-20250929",
+      requestId,
+    } = request;
+
+    // 检查缓存
+    const prefix = code
+      .split("\n")
+      .slice(Math.max(0, cursorLine - COMPLETION_CONTEXT_LINES), cursorLine)
+      .join("\n");
+    const cacheKey = `${model}:${filePath}:${cursorLine}:${prefix.slice(-CACHE_KEY_SUFFIX_LENGTH)}`;
+    const cached = perfCompletionCache.get(cacheKey);
+    if (cached) {
+      sendToRenderer(event.sender, "ai:completion-stream-token", { requestId, token: cached });
+      sendToRenderer(event.sender, "ai:completion-stream-done", {
         requestId,
-      } = request;
+        fullText: cached,
+        cached: true,
+      });
+      return;
+    }
 
-      // 检查缓存
-      const prefix = code
-        .split("\n")
-        .slice(Math.max(0, cursorLine - COMPLETION_CONTEXT_LINES), cursorLine)
-        .join("\n");
-      const cacheKey = `${model}:${filePath}:${cursorLine}:${prefix.slice(-CACHE_KEY_SUFFIX_LENGTH)}`;
-      const cached = perfCompletionCache.get(cacheKey);
-      if (cached) {
-        event.sender.send("ai:completion-stream-token", { requestId, token: cached });
-        event.sender.send("ai:completion-stream-done", {
-          requestId,
-          fullText: cached,
-          cached: true,
-        });
-        return;
-      }
+    try {
+      const context = await buildCompletionContext(filePath, code, cursorLine, cursorColumn, {
+        maxPrefixLines: DEFAULT_COMPLETION_REQUEST_CONFIG.maxPrefixLines,
+        maxSuffixLines: DEFAULT_COMPLETION_REQUEST_CONFIG.maxSuffixLines,
+      });
 
-      try {
-        const context = await buildCompletionContext(filePath, code, cursorLine, cursorColumn, {
-          maxPrefixLines: DEFAULT_COMPLETION_REQUEST_CONFIG.maxPrefixLines,
-          maxSuffixLines: DEFAULT_COMPLETION_REQUEST_CONFIG.maxSuffixLines,
-        });
+      const messages = generateCompletionMessages(context, {
+        useFIM: true,
+        includeSymbols: true,
+        includeDiagnostics: false,
+        includeRelatedSnippets: true,
+        includeStyleHints: true,
+      });
 
-        const messages = generateCompletionMessages(context, {
-          useFIM: true,
-          includeSymbols: true,
-          includeDiagnostics: false,
-          includeRelatedSnippets: true,
-          includeStyleHints: true,
-        });
+      const provider = getProviderForModel(model);
+      let fullText = "";
 
-        const provider = getProviderForModel(model);
-        let fullText = "";
+      const buffer = new StreamBuffer((chunk: string) => {
+        sendToRenderer(event.sender, "ai:completion-stream-token", { requestId, token: chunk });
+      }, STREAM_BUFFER_INTERVAL_MS);
 
-        const buffer = new StreamBuffer((chunk: string) => {
-          event.sender.send("ai:completion-stream-token", { requestId, token: chunk });
-        }, STREAM_BUFFER_INTERVAL_MS);
-
-        await provider.setModel(model).chatStream(messages, {
-          onToken: (token: string) => {
-            fullText += token;
-            buffer.push(token);
-          },
-          onComplete: () => {
-            buffer.flush();
-            buffer.destroy();
-            const cleaned = cleanCompletionOutput(fullText);
-            const result = truncateCompletion(cleaned, COMPLETION_MAX_LINES, COMPLETION_MAX_CHARS);
-            perfCompletionCache.set(cacheKey, result);
-            event.sender.send("ai:completion-stream-done", {
-              requestId,
-              fullText: result,
-              cached: false,
-            });
-          },
-          onError: (err: any) => {
-            buffer.destroy();
-            event.sender.send("ai:completion-stream-error", {
-              requestId,
-              error: err?.message || "Stream failed",
-            });
-          },
-        });
-      } catch (e: any) {
-        event.sender.send("ai:completion-stream-error", {
-          requestId,
-          error: e?.message || "Completion stream failed",
-        });
-      }
-    },
-  );
+      await provider.setModel(model).chatStream(messages, {
+        onToken: (token: string) => {
+          fullText += token;
+          buffer.push(token);
+        },
+        onComplete: () => {
+          buffer.flush();
+          buffer.destroy();
+          const cleaned = cleanCompletionOutput(fullText);
+          const result = truncateCompletion(cleaned, COMPLETION_MAX_LINES, COMPLETION_MAX_CHARS);
+          perfCompletionCache.set(cacheKey, result);
+          sendToRenderer(event.sender, "ai:completion-stream-done", {
+            requestId,
+            fullText: result,
+            cached: false,
+          });
+        },
+        onError: (err: any) => {
+          buffer.destroy();
+          sendToRenderer(event.sender, "ai:completion-stream-error", {
+            requestId,
+            error: err?.message || "Stream failed",
+          });
+        },
+      });
+    } catch (e: any) {
+      sendToRenderer(event.sender, "ai:completion-stream-error", {
+        requestId,
+        error: e?.message || "Completion stream failed",
+      });
+    }
+  });
 }

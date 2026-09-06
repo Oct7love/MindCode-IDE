@@ -7,7 +7,8 @@ import { DAPClient } from "./dap-client";
 import { getAdapter, detectAdapter, type LaunchParams } from "./adapter-registry";
 import type { BrowserWindow } from "electron";
 import { logger } from "../../core/logger";
-import type { DebugSessionInfo } from "../../shared/types/ipc";
+import { sendToRenderer } from "../ipc/_typed";
+import type { DebugEventPayload, DebugSessionInfo } from "../../shared/types/ipc";
 export type { DebugSessionInfo };
 
 const log = logger.child("Debug");
@@ -22,8 +23,11 @@ export class DebugSessionManager {
   }
 
   /** 向渲染进程发送事件 */
-  private sendEvent(event: string, data: unknown): void {
-    this.mainWindow?.webContents?.send(`debug:event`, { event, ...(data as object) });
+  private sendEvent(
+    event: DebugEventPayload["event"],
+    data: Omit<DebugEventPayload, "event">,
+  ): void {
+    sendToRenderer(this.mainWindow?.webContents, "debug:event", { event, ...data });
   }
 
   /** 启动调试会话 */

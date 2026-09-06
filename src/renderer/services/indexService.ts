@@ -4,6 +4,7 @@
  */
 
 import { create } from "zustand";
+import type { IndexSearchResultItem, IndexSymbol } from "../../shared/types/ipc";
 import { createNamedLogger } from "../utils/logger";
 
 const log = createNamedLogger("IndexService");
@@ -291,7 +292,7 @@ export async function collectCodebaseContext(
 
   // 提取符号信息
   const symbols = searchResults.items
-    .filter((item) => "kind" in item.item)
+    .filter((item): item is IndexSearchResultItem & { item: IndexSymbol } => "kind" in item.item)
     .slice(0, 10)
     .map((item) => ({
       name: item.item.name,

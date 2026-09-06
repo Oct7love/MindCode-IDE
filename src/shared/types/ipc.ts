@@ -346,14 +346,15 @@ export interface DebugEventPayload {
 
 export interface IndexSearchQuery {
   query: string;
-  type?: string;
+  /** 与 core/indexing 的 SearchType 一致（handler 透传给 searchCode，缺省 "hybrid"） */
+  type?: "symbol" | "semantic" | "hybrid";
   limit?: number;
   fileFilter?: string[];
   kindFilter?: string[];
 }
 
 export interface IndexSearchResultItem {
-  item: IndexSymbol;
+  item: IndexSymbol | IndexChunk;
   score: number;
   matchType: string;
   highlights?: string[];
@@ -376,6 +377,25 @@ export interface IndexSymbol {
   endLine: number;
   containerName?: string;
   signature?: string;
+}
+
+/** 代码块（语义检索命中时 IndexSearchResultItem.item 的另一种形态） */
+export interface IndexChunk {
+  id: string;
+  symbolId?: string;
+  filePath: string;
+  startLine: number;
+  endLine: number;
+  text: string;
+  embedding?: number[];
+  embeddingModel?: string;
+}
+
+/** index:findReferences 的一条调用点（handler 返回调用者而非符号本身） */
+export interface IndexReference {
+  caller: IndexSymbol | null;
+  line: number;
+  expression: string;
 }
 
 export interface IndexProgress {
@@ -821,7 +841,7 @@ export interface IPCInvokeChannelMap {
   "index:searchSymbols": { params: [string, number?]; result: IPCResult<IndexSymbol[]> };
   "index:getFileSymbols": { params: [string]; result: IPCResult<IndexSymbol[]> };
   "index:findDefinition": { params: [string]; result: IPCResult<IndexSymbol | null> };
-  "index:findReferences": { params: [string]; result: IPCResult<IndexSymbol[]> };
+  "index:findReferences": { params: [string]; result: IPCResult<IndexReference[]> };
   "index:getRelatedCode": { params: [string, number?]; result: IPCResult<RelatedCodeEntry[]> };
   "index:cancel": { params: []; result: IPCResult };
   "index:clear": { params: []; result: IPCResult };
