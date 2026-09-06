@@ -160,12 +160,17 @@
 | P2-21 | electron-builder 引用的 resources/icons 不存在，dist/pack 打包失败 | `package.json:94/102/107` | 补图标或移除 icon 字段；CI 加 `electron-builder --dir` smoke |
 | P2-22 | 主进程构建无 path-alias 解析，任何值导入 @shared/@core 会运行期崩溃 | `tsconfig.main.json:10`、`package.json:14` | build:main 接 tsc-alias，或 main/core 统一相对导入 |
 | P2-23 | 两套 ESLint flat config，.mjs 是死配置且规则已分叉 | `eslint.config.mjs`、`eslint.config.js` | 删 .mjs；package.json 加 `type:module` 消告警 |
-| P2-24 | 测试代码从不类型检查（两 tsconfig 都排除 src/test） | `tsconfig.json:30`、`tsconfig.main.json:16` | 新增 tsconfig.test.json 入 lint，或 CI 加 vitest --typecheck |
+| P2-24 | 测试代码从不类型检查（两 tsconfig 都排除 src/test） | `tsconfig.json:30`、`tsconfig.main.json:16` | **CLOSED**（M2 Task 2：新增 tsconfig.test.json 并接入 `npm run lint`） |
 | P2-25 | 产品核心链路（AI 调用/IPC/Agent 文件写入）0 测试，256 用例集中外围 | `ai/tools/executor.ts`、`rollback.ts`、`fs-handlers.ts`、`llm-client.ts` | 优先补 executor/rollback 写入回滚单测 + fs 路径穿越 + llm 降级 |
 | P2-26 | StatusBar.test 测死组件 StatusBarEnhanced，生产 StatusBar 0 测试 | `test/components/StatusBar.test.tsx:7` | 删死组件、测试改指生产 StatusBar |
 | P2-27 | integration 目录名不副实（jsdom+mock 单测冒充集成） | `test/integration/*` | 重命名 unit 或补真跨进程集成 |
 | P2-28 | e2e 从不进 CI，多个条件断言元素缺失时静默通过 | `.github/workflows/ci.yml` e2e job、`file-operations.spec.ts` | **CLOSED**：Linux xvfb Electron e2e 已进 CI；发现全部 `src/test/e2e/*.spec.ts`、禁止 skip/fixme、失败上传 report/trace；Explorer/Search/命令面板/版本号改为硬断言。M5 切 tab 与 Open VSX CSP 规格随 PR #3/#4 合入后自动被同一 job 拾取。 |
 | P2-29 | fileWatcher 从 IPCResult 包装层读 mtime，恒为 null，外部修改检测失效 | `renderer/services/fileWatcher.ts:92` | **CLOSED**（M2 Task 9：改读 data.mtime；该模块当前无导入者，留 M3 死模块清扫） |
+| P2-30 | `workspace_writeFile` 的 content 缺失/非字符串时无显式判断：原先把 `undefined` 直接送进 `fs:writeFile` 由主进程抛错；消 any 时若沿用 `argString` 的空串回退就会变成“清空文件”截断 | `renderer/services/agentToolService.ts` | **CLOSED**（M2 Batch B commit 9624541：改为显式 `typeof content === "string"` 判断，非字符串直接返回失败、不落盘） |
+| P2-31 | `TaskRunner.tsx` / `TerminalPanel.tsx` 读取契约里不存在的字段（路径恒抛错 / 恒 undefined） | `renderer/components/TaskRunner.tsx`、`TerminalPanel.tsx` | M2 已按契约修正读法；两者在 src 内均无挂载点（`<TaskRunner>`/`<TerminalPanel>` 从未被渲染，TaskRunner 只在 `components/index.ts` 与 `lazyComponents` 注册表里挂着名字，TerminalPanel 零引用）→ **M3 死模块评估删除** |
+| P2-32 | `ai:completion-stream` 是 ai-handlers 中唯一没有 `validateSender` 的 `ipcMain.on` 通道 | `main/ipc/ai-handlers.ts` | **M3：中间件把 sender 校验改为默认开**，覆盖全部 handle/on 通道 |
+| P2-33 | vitest 对 node 内建模块的 `vi.mock(path, factory)` 不作用于被测的 src 源码模块，须用根级 `__mocks__/` | `src/test/unit/ipc/git-handlers.test.ts`、`__mocks__/child_process.ts` | **CLOSED**（M2 Task 15：git-handlers.test 改走根级手写 mock，"未 spawn git" 从空断言变成真断言，并已用临时去掉 validateSender 验证其会失败） |
+| P2-34 | `fixIssue` 重新暂存时把单个路径字符串传给 `git:stage`（契约为 `string[]`），被 `execGit(["add", ...filePaths])` 展开成逐字符 pathspec，"一键修复后重新暂存"从未生效 | `renderer/services/codeReviewService.ts:286` | **CLOSED**（M2 Task 15：改传 `[issue.filePath]`；原写法被 `as any` 掩盖） |
 
 ---
 
@@ -176,8 +181,8 @@
 | P3-1 | log:write 用渲染传入字符串做 `logger[level]` 动态方法调用 | `log-setup.ts:42` | level 白名单校验（debug/info/warn/error），非法回退 info |
 | P3-2 | completion-server（Python）未接入构建/打包=死代码 + 垃圾文件 `=0.24.0`（泄漏 Windows 路径） | `src/completion-server/` | 删除该目录或文档化+spawn 集成；无条件删 `=0.24.0` |
 | P3-3 | 无关目录混入仓库（python_examples、.kiro 空 tasks.md） | `python_examples/`、`.kiro/` | 移出仓库或归入 docs/examples 说明用途 |
-| P3-4 | .prettierrc/.editorconfig 强制 CRLF 但无 .gitattributes，跨平台行尾抖动 | `.prettierrc:9` | 改 `endOfLine:lf` + 加 `.gitattributes (* text=auto eol=lf)` |
-| P3-5 | ESLint 规则偏弱（no-explicit-any 仅 warn 且无 --max-warnings；no-empty-catch 笔误规则） | `eslint.config.js:31/46` | any 升 error 或 lint 加 --max-warnings=0；修 no-empty 配置 |
+| P3-4 | .prettierrc/.editorconfig 强制 CRLF 但无 .gitattributes，跨平台行尾抖动 | `.prettierrc:9` | **CLOSED**（M2 Task 2 commit 02f312d：`.prettierrc` 改 `endOfLine:lf`、`.editorconfig` 同步、新增 `.gitattributes`，并 renormalize 58 个 CRLF 文件；commit 5075ac2 顺带统一格式化 183 个漂移文件）。注：02f312d 的提交标题写的是「P3-2/3/4」，但实际只处理了 P3-4——P3-2、P3-3 仍未动，见上两行。 |
+| P3-5 | ESLint 规则偏弱（no-explicit-any 仅 warn 且无 --max-warnings；no-empty-catch 笔误规则） | `eslint.config.js:31/46` | **CLOSED**（M0：笔误规则改为 `no-empty {allowEmptyCatch}`；M2 Task 15：`no-explicit-any` 升 error（M3 删除清单用覆盖块跳过）+ `lint --max-warnings 555`，其余五类 warning 只能降不能升） |
 | P3-6 | ~~Monaco 单 model + setValue 切文件~~ ✅CLOSED 随 P0-4（每文件独立 model） | `CodeEditor.tsx` | — |
 | P3-7 | 轮询：DebugPanel 每 1s、StatusBar 每 5s IPC 轮询 | `DebugPanel.tsx:28`、`StatusBar.tsx:136` | 改事件驱动或仅活动会话时轮询 |
 | P3-8 | 占位/凑数断言 | `requestPipeline.test.ts` 空断言已改为真实并发上限（2026-08-19）；`example.test.ts` 内联 debounce 仍在 | 删无价值用例 |

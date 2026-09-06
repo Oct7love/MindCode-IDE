@@ -75,6 +75,15 @@
 **验证命令**：`npm run lint`（含 test typecheck）。
 **回滚**：类型层改动，revert 无运行时风险。
 
+**状态**：✅ 完成于 2026-09-07（分支 `refactor/m2-type-contracts`）。
+
+- **契约**：实测通道 96 invoke / 10 send / 35 event，单一源在 `src/shared/types/ipc.ts`；main 侧全部经 `typedHandle/typedOn/sendToRenderer` 注册，preload 侧全部经 `typedInvoke/typedSend/typedOn`（91/96 个 invoke 通道被暴露，未暴露的 5 个是 `log:getBuffer`、`debug:setBreakpoints`、`debug:stackTrace`、`debug:detect`、`debug:supportedLanguages`）。契约一致性由静态扫描单测锁定，多一个少一个都会失败。
+- **any**：213 → 0（M3 删除清单内的 31 处用 eslint 覆盖块跳过：core 18 + renderer 5 + `src/types/index.ts` 8，随 M3 删除模块时一并移除覆盖块）。`@typescript-eslint/no-explicit-any` 已升为 **error**，`src/` 0 违规。
+- **warning 门禁**：M0 收尾时 801 → Task 2 统一 LF/格式化后的真实基线 793 → M2 结束 **555**；`lint` 脚本加 `--max-warnings 555`，其余五类 warning 只能降不能升。
+- **测试**：`tsconfig.test.json` 入 lint（P2-24 CLOSED）；单测 32 文件 / 365 用例。
+- **按"类型暴露的真实缺陷"规则顺带修掉的运行时问题**：P2-13（LSP 自动重启，含两次补全：按语言计数、显式 stop 不触发重启）、P1-11 的两处 M2 补充（preload `getVariables` 参数错位、DebugPanel 读错结果字段）、P2-29（fileWatcher 读 `data.mtime`）、P2-30（`workspace_writeFile` 非字符串 content 不再截断文件）、P2-34（`git:stage` 传数组而非单字符串）。
+- **两次卫生提交**：02f312d（统一 LF + `.gitattributes`，P3-4 CLOSED）、5075ac2（一次性 prettier 格式化 183 个漂移文件）。
+
 ---
 
 ## M3 · main/preload/renderer/core 边界收敛

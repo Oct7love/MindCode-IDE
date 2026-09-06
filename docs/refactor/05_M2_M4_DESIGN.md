@@ -36,6 +36,8 @@
 
 801 条 warning 按规则：`explicit-function-return-type` 401、`no-explicit-any` 213、`no-console` 83、`only-export-components` 39、`no-unused-vars` 34、`exhaustive-deps` 31。
 
+> **基线订正（M2 收尾实测）**：801 是 M0 收尾时的数。M2 Task 2 统一 LF 行尾并一次性 prettier 格式化（02f312d、5075ac2）后，真实基线是 **793**（`explicit-function-return-type` 393、`no-explicit-any` 213、`no-console` 83、`only-export-components` 39、`no-unused-vars` 34、`exhaustive-deps` 31）——两次卫生提交把 8 条 `explicit-function-return-type` 一并带掉了。M2 结束时为 **555**（`explicit-function-return-type` 370、`no-console` 83、`only-export-components` 39、`no-unused-vars` 32、`exhaustive-deps` 31，`no-explicit-any` 归零并升为 error），`lint` 脚本已加 `--max-warnings 555` 锁死。
+
 ### 1.2 IPC 现状
 
 - 渲染→主进程：**96 个 `ipcMain.handle` + 10 个 `ipcMain.on`**（`ai-chat-stream`、`ai-chat-stream-with-tools`、`ai-stream-cancel`、`ai:completion-stream`、`log:write`、`theme:change`、`window:close/maximize/minimize/showMenu`），分布在 `src/main/ipc/` 11 个 handler 文件、`src/main/log-setup.ts`（4 个）与 `src/main/index.ts`（5 个）。
@@ -323,7 +325,7 @@ P2-7 顺带修前三项：`lsp:start` 加 sender + 信任门，`cwd` 用现有 `
 
 ## 6. 登记册与文档同步（各 M 收尾时勾选）
 
-- [ ] M2：P2-24 → CLOSED；`03` M2 勾选。
+- [x] M2：P2-24 → CLOSED；P2-13 顺带 CLOSED；`03` M2 勾选。
 - [ ] M3：P2-14 / P2-15 / P2-26 → CLOSED；P2-7 标"部分（npx 留 M6）"；P1-6 补回归确认；README/README_CN 去宣称；`03` M3 勾选。
 - [ ] M4：P1-5 / P2-3 / P2-4 / P2-17 / P2-18 / P2-19 / P2-20 → CLOSED；P2-25 标"核心链路测试已补（llm / 权限 / checkpoint）"；README 模型口径 5 家；`03` M4 勾选。
 

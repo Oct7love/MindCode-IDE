@@ -1444,7 +1444,7 @@ sed -i '' -E 's/ipcRenderer\.invoke\(/typedInvoke(/g; s/ipcRenderer\.send\(/type
 grep -c "typedInvoke(\|typedSend(" src/main/preload.ts
 ```
 
-Expected: 计数为 `108`（96 invoke + 12 send 调用点：window 4 + ai 8）。注意 sed 也会把三个助手函数内部的 `ipcRenderer.invoke(`/`ipcRenderer.send(` 改掉——**把这两处改回来**（助手函数体必须调用真正的 `ipcRenderer.*`）。
+Expected: 计数为 `102`（91 invoke + 11 send 调用点：window 4 + ai 6 + log:write 1）。注：preload 只暴露了 96 个 invoke 通道中的 91 个，未暴露 `log:getBuffer`、`debug:setBreakpoints`、`debug:stackTrace`、`debug:detect`、`debug:supportedLanguages`。注意 sed 也会把三个助手函数内部的 `ipcRenderer.invoke(`/`ipcRenderer.send(` 改掉——**把这两处改回来**（助手函数体必须调用真正的 `ipcRenderer.*`）。
 
 - [ ] **Step 3: 手工改写 12 个 on/removeListener 方法为 `typedOn`**
 
