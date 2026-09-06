@@ -149,7 +149,7 @@
 | P2-10 | 实时增量索引（chokidar startWatching）已实现但从未调用 | `indexService.ts:511/539` | indexWorkspace 完成后调 startWatching 或提供 IPC 开关 |
 | P2-11 | 编码检测未用 chardet，仅 UTF BOM + GBK 启发式，多编码误判 | `encoding/index.ts:69/113` | detectEncoding 接入 chardet.detect 映射 iconv |
 | P2-12 | 崩溃恢复/自动保存引擎休眠（init/saveFileState 从不调用） | `recovery/index.ts:49/67` | 启动 await init，编辑/会话变更调 saveFileState，启动接 hasRecoverableState |
-| P2-13 | LSP 自动重启逻辑死代码（`undefined < 3` 恒 false） | `lsp-manager.ts:165` | 初始化 `_restartCount=0` 或 `(?? 0) < 3` |
+| P2-13 | LSP 自动重启逻辑死代码（`undefined < 3` 恒 false） | `lsp-manager.ts:165` | 初始化 `_restartCount=0` 或 `(?? 0) < 3` **CLOSED**（M2 类型治理时修复） |
 | P2-14 | i18n 完全未接线（摆设） | `i18n/index.ts:12/252` | main.tsx 挂 I18nProvider + t() 或删模块并去掉多语言宣称 |
 | P2-15 | 死模块：contexts 整套 Provider + createStore 工厂零引用 | `contexts/index.ts`、`stores/createStore.ts` | 删除，或让 store 真接入工厂 |
 | P2-16 | useChatEngine 巨型 hook（~1300 行）职责过载 | `AIPanel/hooks/useChatEngine.ts` | 拆 useStreaming/useToolLoop/useMessageQueue/useModelRouting |

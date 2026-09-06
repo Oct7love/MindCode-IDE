@@ -79,6 +79,8 @@ interface LSPServer {
   buffer: string;
   requestId: number;
   rootPath?: string;
+  /** 已尝试的自动重启次数（上限 3，见 proc.on("exit")） */
+  restartCount: number;
 }
 
 export class LSPManager extends EventEmitter {
@@ -132,6 +134,7 @@ export class LSPManager extends EventEmitter {
       buffer: "",
       requestId: 0,
       rootPath: options?.rootPath,
+      restartCount: 0,
     };
     this.servers.set(language, server);
     try {
@@ -162,12 +165,10 @@ export class LSPManager extends EventEmitter {
         server.state = "stopped";
         this.servers.delete(language);
         // 非正常退出时自动重启（最多3次，指数退避：2s→4s→8s）
-        if (code !== 0 && (server as any)._restartCount < 3) {
-          (server as any)._restartCount = ((server as any)._restartCount || 0) + 1;
-          const backoff = 2000 * Math.pow(2, (server as any)._restartCount - 1);
-          log.info(
-            `[${language}] 尝试自动重启 (${(server as any)._restartCount}/3), 延迟 ${backoff}ms`,
-          );
+        if (code !== 0 && server.restartCount < 3) {
+          server.restartCount += 1;
+          const backoff = 2000 * Math.pow(2, server.restartCount - 1);
+          log.info(`[${language}] 尝试自动重启 (${server.restartCount}/3), 延迟 ${backoff}ms`);
           setTimeout(() => this.start(language, { rootPath: server.rootPath }), backoff);
         }
       });
