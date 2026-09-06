@@ -79,3 +79,16 @@ describe("_typed.ts", () => {
     expect(getRegisteredChannels()).toEqual({ invoke: ["fs:exists"], send: ["window:close"] });
   });
 });
+
+// 编译期负向用例：每一行都必须是类型错误；若某行开始能编译，tsc 会报 "Unused '@ts-expect-error' directive"。
+// 函数永不调用，仅供 tsc 检查。
+function _contractNegatives(target: Electron.WebContents): void {
+  // @ts-expect-error theme:change 需要 string 载荷
+  sendToRenderer(target, "theme:change");
+  // @ts-expect-error menu:save 无载荷，不得多传
+  sendToRenderer(target, "menu:save", "x");
+  // @ts-expect-error 通道名不在契约内
+  typedHandle("fs:nope", async () => ({ success: true }));
+  // @ts-expect-error fs:exists 第一参数是 string，不是 number
+  typedHandle("fs:exists", async (_event, n: number) => ({ success: true, data: n > 0 }));
+}
