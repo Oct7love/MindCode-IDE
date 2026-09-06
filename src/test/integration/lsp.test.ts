@@ -3,15 +3,17 @@
  * 测试 LSPClient 与 mock IPC 的交互
  */
 
-import { describe, it, expect, beforeAll, beforeEach, afterAll, vi } from "vitest";
+import { describe, it, expect, beforeEach, afterAll } from "vitest";
 import { LSPClient } from "../../core/lsp/client";
+import { mindcodeMock } from "../setup";
+import type { CompletionItem } from "../../core/lsp/types";
 
 describe("LSP Integration Tests", () => {
   let client: LSPClient;
 
   beforeEach(() => {
     // 配置 mock 使 lsp.start 返回 capabilities
-    (window as any).mindcode.lsp.start.mockResolvedValue({
+    mindcodeMock.lsp.start.mockResolvedValue({
       success: true,
       capabilities: {
         completionProvider: { triggerCharacters: ["."] },
@@ -19,7 +21,7 @@ describe("LSP Integration Tests", () => {
         definitionProvider: true,
       },
     });
-    (window as any).mindcode.lsp.request.mockResolvedValue(null);
+    mindcodeMock.lsp.request.mockResolvedValue(null);
 
     client = new LSPClient({
       language: "typescript",
@@ -46,7 +48,7 @@ describe("LSP Integration Tests", () => {
 
   it("should provide completions from mock", async () => {
     // mock 补全响应（需要 IPCResult 格式）
-    (window as any).mindcode.lsp.request.mockResolvedValue({
+    mindcodeMock.lsp.request.mockResolvedValue({
       success: true,
       data: [
         { label: "map", kind: 2 },
@@ -63,13 +65,13 @@ describe("LSP Integration Tests", () => {
     const completions = await client.getCompletion(uri, { line: 1, character: 4 });
     expect(Array.isArray(completions)).toBe(true);
     expect(completions.length).toBeGreaterThan(0);
-    const labels = completions.map((c: any) => c.label);
+    const labels = completions.map((c: CompletionItem) => c.label);
     expect(labels).toContain("map");
     expect(labels).toContain("filter");
   });
 
   it("should provide hover information from mock", async () => {
-    (window as any).mindcode.lsp.request.mockResolvedValue({
+    mindcodeMock.lsp.request.mockResolvedValue({
       success: true,
       data: {
         contents: { kind: "markdown", value: "```typescript\nconst message: string\n```" },
@@ -87,7 +89,7 @@ describe("LSP Integration Tests", () => {
   });
 
   it("should find definition from mock", async () => {
-    (window as any).mindcode.lsp.request.mockResolvedValue({
+    mindcodeMock.lsp.request.mockResolvedValue({
       success: true,
       data: {
         uri: "file:///test3.ts",
@@ -110,7 +112,7 @@ const result = greet("World");
   });
 
   it("should handle start failure", async () => {
-    (window as any).mindcode.lsp.start.mockResolvedValue({
+    mindcodeMock.lsp.start.mockResolvedValue({
       success: false,
       error: "Server not found",
     });

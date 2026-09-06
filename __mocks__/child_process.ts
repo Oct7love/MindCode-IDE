@@ -36,11 +36,14 @@ export function resetSpawnedProcesses(): void {
 export const spawn = vi.fn((command: string, args: readonly string[] = []) => {
   const exitHandlers: ExitHandler[] = [];
   const errorHandlers: Array<(err: Error) => void> = [];
+  // 真实 ChildProcess 的 'exit' 只会派发一次；用它挡住"已退出的进程被 kill 再补一次 exit"。
+  let exited = false;
   const fake: SpawnedFake = {
     command,
     args,
     killed: false,
     emitExit: (code, signal = null) => {
+      exited = true;
       for (const handler of exitHandlers) handler(code, signal);
     },
     emitError: (err) => {
@@ -53,7 +56,10 @@ export const spawn = vi.fn((command: string, args: readonly string[] = []) => {
     stdin: { write: (): void => {} },
     // 真实进程收到 SIGTERM 后会以 code=null / signal="SIGTERM" 退出，
     // 这一点正是"显式 stop() 会不会被误判成崩溃"的关键，所以照实模拟。
+    // 已经退出（或已经被 kill 过）的进程不会再发 exit——真实 ChildProcess 的
+    // 'exit' 恰好派发一次，这里照同样的语义收敛。
     kill: (): void => {
+      if (fake.killed || exited) return;
       fake.killed = true;
       fake.emitExit(null, "SIGTERM");
     },

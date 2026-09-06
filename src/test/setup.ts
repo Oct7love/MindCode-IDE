@@ -93,12 +93,12 @@ const mindcodeMock = {
     getLineCount: vi.fn().mockResolvedValue(mockIPCResult(0)),
     writeFile: vi.fn().mockResolvedValue(mockIPCResult(undefined)),
     stat: vi.fn().mockResolvedValue(
+      // 契约 fs:stat = IPCResult<FileStat>，FileStat 只有 isFile/isDirectory/size/mtime(ISO 字符串)
       mockIPCResult({
-        size: 0,
         isFile: true,
         isDirectory: false,
-        modified: Date.now(),
-        created: Date.now(),
+        size: 0,
+        mtime: new Date(0).toISOString(),
       }),
     ),
     getEncodings: vi.fn().mockResolvedValue([]),
@@ -177,11 +177,13 @@ const mindcodeMock = {
     addBreakpoint: vi.fn().mockResolvedValue(mockIPCResult(undefined)),
     removeBreakpoint: vi.fn().mockResolvedValue(mockIPCResult(undefined)),
     toggleBreakpoint: vi.fn().mockResolvedValue(mockIPCResult(undefined)),
-    getBreakpoints: vi.fn().mockResolvedValue(mockIPCResult([])),
-    getVariables: vi.fn().mockResolvedValue(mockIPCResult([])),
-    evaluate: vi.fn().mockResolvedValue(mockIPCResult({ result: "" })),
+    // 以下四个通道的契约结果把数据直挂在结果对象上（breakpoints/variables/result/sessions），
+    // 不走 IPCResult 的 data 包装；mock 必须照契约给形状，否则组件读到的永远是 undefined。
+    getBreakpoints: vi.fn().mockResolvedValue({ success: true, breakpoints: [] }),
+    getVariables: vi.fn().mockResolvedValue({ success: true, variables: [] }),
+    evaluate: vi.fn().mockResolvedValue({ success: true, result: null }),
     getSession: vi.fn().mockResolvedValue(mockIPCResult(null)),
-    listSessions: vi.fn().mockResolvedValue(mockIPCResult([])),
+    listSessions: vi.fn().mockResolvedValue({ success: true, sessions: [] }),
   },
 
   dashboard: {

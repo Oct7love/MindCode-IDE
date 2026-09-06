@@ -117,5 +117,10 @@ describe("IPC 契约一致性（preload）", () => {
   it("preload 不再保留手写的 window.mindcode 接口副本", () => {
     expect(preload).toMatch(/mindcode:\s*MindcodeApi;/);
     expect(preload).not.toMatch(/mindcode:\s*\{\s*\n\s*getVersion:/);
+    // 上一条只认得旧副本"以 getVersion 开头"的那种排版。declare global 区域内只应剩
+    // 类型引用，一旦手写方法签名以任何排版回来，必然重新出现 `Promise<IPCResult<…>>`。
+    const declareGlobalAt = preload.indexOf("declare global");
+    expect(declareGlobalAt).toBeGreaterThan(-1);
+    expect(preload.slice(declareGlobalAt)).not.toMatch(/Promise<IPCResult</);
   });
 });

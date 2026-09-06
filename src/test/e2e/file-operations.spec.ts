@@ -44,21 +44,21 @@ test.describe("键盘快捷键", () => {
 test.describe("IPC 通信", () => {
   test("mindcode API 在渲染进程可用", async () => {
     const hasAPI = await page.evaluate(() => {
-      return typeof (window as any).mindcode !== "undefined";
+      return typeof window.mindcode !== "undefined";
     });
     expect(hasAPI).toBe(true);
   });
 
   test("electronAPI 在渲染进程可用", async () => {
     const hasElectronAPI = await page.evaluate(() => {
-      return typeof (window as any).electronAPI !== "undefined";
+      return typeof window.electronAPI !== "undefined";
     });
     expect(hasElectronAPI).toBe(true);
   });
 
   test("获取应用版本", async () => {
     const version = await page.evaluate(async () => {
-      return await (window as any).mindcode?.getVersion?.();
+      return await window.mindcode?.getVersion?.();
     });
     expect(typeof version).toBe("string");
     expect(version.length).toBeGreaterThan(0);
