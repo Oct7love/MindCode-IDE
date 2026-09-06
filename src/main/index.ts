@@ -33,7 +33,7 @@ import {
   abortAllStreamSessions,
   type IPCContext,
 } from "./ipc";
-import { typedHandle, typedOn } from "./ipc/_typed";
+import { typedHandle, typedOn, sendToRenderer } from "./ipc/_typed";
 import { initLogging } from "./log-setup";
 
 markStartup("main_start");
@@ -146,7 +146,7 @@ function createMenu(): void {
         {
           label: "New File",
           accelerator: "CmdOrCtrl+N",
-          click: () => mainWindow?.webContents.send("menu:newFile"),
+          click: () => sendToRenderer(mainWindow?.webContents, "menu:newFile"),
         },
         { type: "separator" },
         {
@@ -163,7 +163,7 @@ function createMenu(): void {
               ],
             });
             if (!result.canceled && result.filePaths.length > 0) {
-              mainWindow?.webContents.send("menu:openFile", result.filePaths[0]);
+              sendToRenderer(mainWindow?.webContents, "menu:openFile", result.filePaths[0]);
             }
           },
         },
@@ -175,7 +175,7 @@ function createMenu(): void {
               properties: ["openDirectory"],
             });
             if (!result.canceled && result.filePaths.length > 0) {
-              mainWindow?.webContents.send("menu:openFolder", result.filePaths[0]);
+              sendToRenderer(mainWindow?.webContents, "menu:openFolder", result.filePaths[0]);
             }
           },
         },
@@ -183,18 +183,18 @@ function createMenu(): void {
         {
           label: "Save",
           accelerator: "CmdOrCtrl+S",
-          click: () => mainWindow?.webContents.send("menu:save"),
+          click: () => sendToRenderer(mainWindow?.webContents, "menu:save"),
         },
         {
           label: "Save As...",
           accelerator: "CmdOrCtrl+Shift+S",
-          click: () => mainWindow?.webContents.send("menu:saveAs"),
+          click: () => sendToRenderer(mainWindow?.webContents, "menu:saveAs"),
         },
         { type: "separator" },
         {
           label: "Close Editor",
           accelerator: "CmdOrCtrl+W",
-          click: () => mainWindow?.webContents.send("menu:closeEditor"),
+          click: () => sendToRenderer(mainWindow?.webContents, "menu:closeEditor"),
         },
         {
           label: "Close Window",
@@ -218,17 +218,17 @@ function createMenu(): void {
         {
           label: "Find",
           accelerator: "CmdOrCtrl+F",
-          click: () => mainWindow?.webContents.send("menu:find"),
+          click: () => sendToRenderer(mainWindow?.webContents, "menu:find"),
         },
         {
           label: "Find in Files",
           accelerator: "CmdOrCtrl+Shift+F",
-          click: () => mainWindow?.webContents.send("menu:findInFiles"),
+          click: () => sendToRenderer(mainWindow?.webContents, "menu:findInFiles"),
         },
         {
           label: "Replace",
           accelerator: "CmdOrCtrl+H",
-          click: () => mainWindow?.webContents.send("menu:replace"),
+          click: () => sendToRenderer(mainWindow?.webContents, "menu:replace"),
         },
       ],
     },
@@ -238,34 +238,34 @@ function createMenu(): void {
         {
           label: "Command Palette...",
           accelerator: "CmdOrCtrl+Shift+P",
-          click: () => mainWindow?.webContents.send("menu:commandPalette"),
+          click: () => sendToRenderer(mainWindow?.webContents, "menu:commandPalette"),
         },
         { type: "separator" },
         {
           label: "Explorer",
           accelerator: "CmdOrCtrl+Shift+E",
-          click: () => mainWindow?.webContents.send("menu:showExplorer"),
+          click: () => sendToRenderer(mainWindow?.webContents, "menu:showExplorer"),
         },
         {
           label: "Search",
           accelerator: "CmdOrCtrl+Shift+F",
-          click: () => mainWindow?.webContents.send("menu:showSearch"),
+          click: () => sendToRenderer(mainWindow?.webContents, "menu:showSearch"),
         },
         {
           label: "Source Control",
           accelerator: "CmdOrCtrl+Shift+G",
-          click: () => mainWindow?.webContents.send("menu:showGit"),
+          click: () => sendToRenderer(mainWindow?.webContents, "menu:showGit"),
         },
         { type: "separator" },
         {
           label: "Terminal",
           accelerator: "CmdOrCtrl+`",
-          click: () => mainWindow?.webContents.send("menu:toggleTerminal"),
+          click: () => sendToRenderer(mainWindow?.webContents, "menu:toggleTerminal"),
         },
         {
           label: "AI Chat",
           accelerator: "CmdOrCtrl+L",
-          click: () => mainWindow?.webContents.send("menu:toggleAI"),
+          click: () => sendToRenderer(mainWindow?.webContents, "menu:toggleAI"),
         },
         { type: "separator" },
         {
@@ -282,89 +282,102 @@ function createMenu(): void {
               submenu: [
                 {
                   label: "MindCode Dark",
-                  click: () => mainWindow?.webContents.send("theme:change", "mindcode-dark"),
+                  click: () =>
+                    sendToRenderer(mainWindow?.webContents, "theme:change", "mindcode-dark"),
                 },
                 {
                   label: "Dark+ (VS Code)",
-                  click: () => mainWindow?.webContents.send("theme:change", "dark-plus"),
+                  click: () => sendToRenderer(mainWindow?.webContents, "theme:change", "dark-plus"),
                 },
                 { type: "separator" },
                 {
                   label: "Catppuccin Mocha",
-                  click: () => mainWindow?.webContents.send("theme:change", "catppuccin-mocha"),
+                  click: () =>
+                    sendToRenderer(mainWindow?.webContents, "theme:change", "catppuccin-mocha"),
                 },
                 {
                   label: "Catppuccin Macchiato",
-                  click: () => mainWindow?.webContents.send("theme:change", "catppuccin-macchiato"),
+                  click: () =>
+                    sendToRenderer(mainWindow?.webContents, "theme:change", "catppuccin-macchiato"),
                 },
                 {
                   label: "Catppuccin Frappé",
-                  click: () => mainWindow?.webContents.send("theme:change", "catppuccin-frappe"),
+                  click: () =>
+                    sendToRenderer(mainWindow?.webContents, "theme:change", "catppuccin-frappe"),
                 },
                 { type: "separator" },
                 {
                   label: "Tokyo Night",
-                  click: () => mainWindow?.webContents.send("theme:change", "tokyo-night"),
+                  click: () =>
+                    sendToRenderer(mainWindow?.webContents, "theme:change", "tokyo-night"),
                 },
                 {
                   label: "Tokyo Night Storm",
-                  click: () => mainWindow?.webContents.send("theme:change", "tokyo-night-storm"),
+                  click: () =>
+                    sendToRenderer(mainWindow?.webContents, "theme:change", "tokyo-night-storm"),
                 },
                 { type: "separator" },
                 {
                   label: "Kanagawa Wave",
-                  click: () => mainWindow?.webContents.send("theme:change", "kanagawa-wave"),
+                  click: () =>
+                    sendToRenderer(mainWindow?.webContents, "theme:change", "kanagawa-wave"),
                 },
                 {
                   label: "Kanagawa Dragon",
-                  click: () => mainWindow?.webContents.send("theme:change", "kanagawa-dragon"),
+                  click: () =>
+                    sendToRenderer(mainWindow?.webContents, "theme:change", "kanagawa-dragon"),
                 },
                 { type: "separator" },
                 {
                   label: "Dracula",
-                  click: () => mainWindow?.webContents.send("theme:change", "dracula"),
+                  click: () => sendToRenderer(mainWindow?.webContents, "theme:change", "dracula"),
                 },
                 {
                   label: "One Dark Pro",
-                  click: () => mainWindow?.webContents.send("theme:change", "one-dark-pro"),
+                  click: () =>
+                    sendToRenderer(mainWindow?.webContents, "theme:change", "one-dark-pro"),
                 },
                 {
                   label: "Monokai",
-                  click: () => mainWindow?.webContents.send("theme:change", "monokai"),
+                  click: () => sendToRenderer(mainWindow?.webContents, "theme:change", "monokai"),
                 },
                 { type: "separator" },
                 {
                   label: "GitHub Dark",
-                  click: () => mainWindow?.webContents.send("theme:change", "github-dark"),
+                  click: () =>
+                    sendToRenderer(mainWindow?.webContents, "theme:change", "github-dark"),
                 },
                 {
                   label: "Nord",
-                  click: () => mainWindow?.webContents.send("theme:change", "nord"),
+                  click: () => sendToRenderer(mainWindow?.webContents, "theme:change", "nord"),
                 },
                 {
                   label: "Gruvbox Dark",
-                  click: () => mainWindow?.webContents.send("theme:change", "gruvbox-dark"),
+                  click: () =>
+                    sendToRenderer(mainWindow?.webContents, "theme:change", "gruvbox-dark"),
                 },
                 {
                   label: "Solarized Dark",
-                  click: () => mainWindow?.webContents.send("theme:change", "solarized-dark"),
+                  click: () =>
+                    sendToRenderer(mainWindow?.webContents, "theme:change", "solarized-dark"),
                 },
                 { type: "separator" },
                 {
                   label: "Rosé Pine",
-                  click: () => mainWindow?.webContents.send("theme:change", "rose-pine"),
+                  click: () => sendToRenderer(mainWindow?.webContents, "theme:change", "rose-pine"),
                 },
                 {
                   label: "Night Owl",
-                  click: () => mainWindow?.webContents.send("theme:change", "night-owl"),
+                  click: () => sendToRenderer(mainWindow?.webContents, "theme:change", "night-owl"),
                 },
                 {
                   label: "Material Ocean",
-                  click: () => mainWindow?.webContents.send("theme:change", "material-ocean"),
+                  click: () =>
+                    sendToRenderer(mainWindow?.webContents, "theme:change", "material-ocean"),
                 },
                 {
                   label: "Ayu Dark",
-                  click: () => mainWindow?.webContents.send("theme:change", "ayu-dark"),
+                  click: () => sendToRenderer(mainWindow?.webContents, "theme:change", "ayu-dark"),
                 },
               ],
             },
@@ -373,32 +386,38 @@ function createMenu(): void {
               submenu: [
                 {
                   label: "Light+ (default light)",
-                  click: () => mainWindow?.webContents.send("theme:change", "light-plus"),
+                  click: () =>
+                    sendToRenderer(mainWindow?.webContents, "theme:change", "light-plus"),
                 },
                 {
                   label: "GitHub Light",
-                  click: () => mainWindow?.webContents.send("theme:change", "github-light"),
+                  click: () =>
+                    sendToRenderer(mainWindow?.webContents, "theme:change", "github-light"),
                 },
                 {
                   label: "Quiet Light",
-                  click: () => mainWindow?.webContents.send("theme:change", "quiet-light"),
+                  click: () =>
+                    sendToRenderer(mainWindow?.webContents, "theme:change", "quiet-light"),
                 },
                 { type: "separator" },
                 {
                   label: "Catppuccin Latte",
-                  click: () => mainWindow?.webContents.send("theme:change", "catppuccin-latte"),
+                  click: () =>
+                    sendToRenderer(mainWindow?.webContents, "theme:change", "catppuccin-latte"),
                 },
                 {
                   label: "Solarized Light",
-                  click: () => mainWindow?.webContents.send("theme:change", "solarized-light"),
+                  click: () =>
+                    sendToRenderer(mainWindow?.webContents, "theme:change", "solarized-light"),
                 },
                 {
                   label: "One Light",
-                  click: () => mainWindow?.webContents.send("theme:change", "one-light"),
+                  click: () => sendToRenderer(mainWindow?.webContents, "theme:change", "one-light"),
                 },
                 {
                   label: "Rosé Pine Dawn",
-                  click: () => mainWindow?.webContents.send("theme:change", "rose-pine-dawn"),
+                  click: () =>
+                    sendToRenderer(mainWindow?.webContents, "theme:change", "rose-pine-dawn"),
                 },
               ],
             },
@@ -407,18 +426,18 @@ function createMenu(): void {
               submenu: [
                 {
                   label: "Dark High Contrast",
-                  click: () => mainWindow?.webContents.send("theme:change", "hc-black"),
+                  click: () => sendToRenderer(mainWindow?.webContents, "theme:change", "hc-black"),
                 },
                 {
                   label: "Light High Contrast",
-                  click: () => mainWindow?.webContents.send("theme:change", "hc-light"),
+                  click: () => sendToRenderer(mainWindow?.webContents, "theme:change", "hc-light"),
                 },
               ],
             },
             { type: "separator" },
             {
               label: "Follow System",
-              click: () => mainWindow?.webContents.send("theme:change", "system"),
+              click: () => sendToRenderer(mainWindow?.webContents, "theme:change", "system"),
             },
           ],
         },
@@ -436,12 +455,12 @@ function createMenu(): void {
         {
           label: "Go to File...",
           accelerator: "CmdOrCtrl+P",
-          click: () => mainWindow?.webContents.send("menu:goToFile"),
+          click: () => sendToRenderer(mainWindow?.webContents, "menu:goToFile"),
         },
         {
           label: "Go to Line...",
           accelerator: "CmdOrCtrl+G",
-          click: () => mainWindow?.webContents.send("menu:goToLine"),
+          click: () => sendToRenderer(mainWindow?.webContents, "menu:goToLine"),
         },
       ],
     },
@@ -451,7 +470,7 @@ function createMenu(): void {
         {
           label: "New Terminal",
           accelerator: "CmdOrCtrl+Shift+`",
-          click: () => mainWindow?.webContents.send("menu:newTerminal"),
+          click: () => sendToRenderer(mainWindow?.webContents, "menu:newTerminal"),
         },
       ],
     },
