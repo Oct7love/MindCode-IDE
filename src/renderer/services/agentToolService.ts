@@ -23,17 +23,24 @@ export function argString(args: ToolArgs, key: string, fallback = ""): string {
   return typeof v === "string" ? v : fallback;
 }
 /**
- * 读取数值实参。与原先各调用点的 `args[key] || fallback` 完全一致：
- * 非有限数值、缺失、以及 0 都回退到 fallback（本文件所有数值参数均为 1 起算的行列号
- * 或结果条数上限，0 本就是无效值）。
+ * 读取数值实参，逐字复刻原先各调用点的 `args[key] || fallback` 再参与算术运算：
+ * - `||` 作用在**原值**的真假上（数字 0、""、null、undefined、NaN 回落；字符串 "0" 是真值）；
+ * - 随后按 JS 隐式转换取数（模型发 `{"line":"5"}` 时原先 `"5" - 1 === 4`，必须仍当 5 用）。
+ *
+ * 唯一的收敛：无法转成有限数的值（如 "abc"）返回 fallback，原先会把 NaN 传给下游。
  */
 export function argNumber(args: ToolArgs, key: string, fallback: number): number {
-  const v = args[key];
-  return typeof v === "number" && Number.isFinite(v) && v !== 0 ? v : fallback;
+  const n = Number(args[key] || fallback);
+  return Number.isFinite(n) ? n : fallback;
 }
+/**
+ * 读取布尔实参。唯一调用点是 git:diff 的 staged：原先把原值透传，preload 做 `staged || false`，
+ * 主进程只做 `staged ? ... : ...` 的真假判断，所以非布尔值取其真假（含字符串 "false" 判真）。
+ */
 export function argBoolean(args: ToolArgs, key: string, fallback = false): boolean {
   const v = args[key];
-  return typeof v === "boolean" ? v : fallback;
+  if (typeof v === "boolean") return v;
+  return v === undefined ? fallback : Boolean(v);
 }
 
 export interface ToolResult {
@@ -336,7 +343,8 @@ export class AgentToolService {
     const totalLines = lines.length;
 
     // 行范围截取
-    if (argNumber(args, "startLine", 0) || argNumber(args, "endLine", 0)) {
+    // 真假判断作用在原值上（字符串 "0" 为真），与原表达式一致
+    if (args.startLine || args.endLine) {
       const start = Math.max(0, argNumber(args, "startLine", 1) - 1);
       const end = Math.min(totalLines, argNumber(args, "endLine", totalLines));
       content = lines.slice(start, end).join("\n");

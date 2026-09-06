@@ -81,7 +81,8 @@ export const AgentView: React.FC = memo(() => {
             const res = await window.mindcode?.fs?.readFile?.(resolvePath(argString(args, "path")));
             if (!res?.success) return res || { success: false, error: "读取失败" };
             let content = res.data || "";
-            if (argNumber(args, "startLine", 0) || argNumber(args, "endLine", 0)) {
+            // 真假判断作用在原值上（字符串 "0" 为真），与原表达式一致
+            if (args.startLine || args.endLine) {
               const lines = content.split("\n");
               content = lines
                 .slice(
