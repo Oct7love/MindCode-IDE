@@ -129,6 +129,7 @@
 - **验证**：编辑器点 gutter 设断点，运行到断点处真实暂停。
 - **M2 补充（2026-09-06，契约化时核实）**：`src/main/preload.ts` 的 `debug.getVariables(frameId)` 把 frameId 传进 handler 的 sessionId 槽（`debug-handlers.ts` 签名为 `(sessionId?, frameId?)`）。修复安排：M2 plan Task 9 Step 5（preload 按契约改签名）。**已在 M2 Task 9 修正**（preload 改为 `(sessionId?, frameId?)`）
 - **M2 补充（2026-09-06）**：`DebugPanel.tsx` 读取 `result.data`，而 `debug:listSessions/getBreakpoints/evaluate` 直接返回 `sessions/breakpoints/result` 字段，面板永远读到 undefined。修复安排：M2 plan Task 9 Step 6（渲染层按真实契约字段改）。**已在 M2 Task 9 修正**（DebugPanel 改读 `sessions` / `breakpoints` / `result.value`）
+- **M2 补充（2026-09-07，Task 9 复审）**：`core/debugger/index.ts` 的 `DebugWindow` 垫片声明 `evaluate(sessionId, expression, frameId?)`，而 preload 的 `debug.evaluate(expression, frameId?)` 只收两参，调用处传参错位（sessionId 被当作表达式发出，tsc 不报是因为交叉类型把垫片当第二重载吸收）；DebuggerManager 无活跃调用方（仅 integration 测试引用），留 M6 调试器修复。
 
 ---
 
@@ -164,7 +165,7 @@
 | P2-26 | StatusBar.test 测死组件 StatusBarEnhanced，生产 StatusBar 0 测试 | `test/components/StatusBar.test.tsx:7` | 删死组件、测试改指生产 StatusBar |
 | P2-27 | integration 目录名不副实（jsdom+mock 单测冒充集成） | `test/integration/*` | 重命名 unit 或补真跨进程集成 |
 | P2-28 | e2e 从不进 CI，多个条件断言元素缺失时静默通过 | `.github/workflows/ci.yml` e2e job、`file-operations.spec.ts` | **CLOSED**：Linux xvfb Electron e2e 已进 CI；发现全部 `src/test/e2e/*.spec.ts`、禁止 skip/fixme、失败上传 report/trace；Explorer/Search/命令面板/版本号改为硬断言。M5 切 tab 与 Open VSX CSP 规格随 PR #3/#4 合入后自动被同一 job 拾取。 |
-| P2-29 | fileWatcher 从 IPCResult 包装层读 mtime，恒为 null，外部修改检测失效 | `renderer/services/fileWatcher.ts:92` | **CLOSED**（M2 Task 9：改读 data.mtime） |
+| P2-29 | fileWatcher 从 IPCResult 包装层读 mtime，恒为 null，外部修改检测失效 | `renderer/services/fileWatcher.ts:92` | **CLOSED**（M2 Task 9：改读 data.mtime；该模块当前无导入者，留 M3 死模块清扫） |
 
 ---
 
