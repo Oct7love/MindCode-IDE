@@ -128,7 +128,7 @@
 - **修复**：preload 暴露 `setBreakpoints`，编辑器 gutter 点击调 `debug:setBreakpoints`（真实的 session-manager.setBreakpoints 已存在）；渲染端维护断点 Map 整文件重设（DAP 语义）；修正 DebugPanel 读 `result.breakpoints`。
 - **验证**：编辑器点 gutter 设断点，运行到断点处真实暂停。
 - **M2 补充（2026-09-06，契约化时核实）**：`src/main/preload.ts` 的 `debug.getVariables(frameId)` 把 frameId 传进 handler 的 sessionId 槽（`debug-handlers.ts` 签名为 `(sessionId?, frameId?)`）。修复安排：M2 plan Task 9 Step 5（preload 按契约改签名）。**已在 M2 Task 9 修正**（preload 改为 `(sessionId?, frameId?)`）
-- **M2 补充（2026-09-06）**：`DebugPanel.tsx` 读取 `result.data`，而 `debug:listSessions/getBreakpoints/evaluate` 直接返回 `sessions/breakpoints/result` 字段，面板永远读到 undefined。修复安排：M2 plan Task 9 Step 6（渲染层按真实契约字段改）。
+- **M2 补充（2026-09-06）**：`DebugPanel.tsx` 读取 `result.data`，而 `debug:listSessions/getBreakpoints/evaluate` 直接返回 `sessions/breakpoints/result` 字段，面板永远读到 undefined。修复安排：M2 plan Task 9 Step 6（渲染层按真实契约字段改）。**已在 M2 Task 9 修正**（DebugPanel 改读 `sessions` / `breakpoints` / `result.value`）
 
 ---
 

@@ -4,10 +4,10 @@
  */
 
 import React from "react";
-import type { DebugSession } from "../../../core/debugger";
+import type { DebugSessionInfo } from "@shared/types/ipc";
 
 interface DebugToolbarProps {
-  session: DebugSession | null;
+  session: DebugSessionInfo | null;
   onStart: () => void;
   onContinue: () => void;
   onPause: () => void;

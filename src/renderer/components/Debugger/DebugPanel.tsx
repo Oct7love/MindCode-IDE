@@ -9,14 +9,33 @@ import { VariablesView } from "./VariablesView";
 import { CallStackView } from "./CallStackView";
 import { BreakpointsView } from "./BreakpointsView";
 import { DebugConsole } from "./DebugConsole";
-import type { DebugSession, Breakpoint, Variable, StackFrame } from "../../../core/debugger";
+import type { Breakpoint, Variable, StackFrame } from "../../../core/debugger";
+import type { DebugBreakpoint, DebugSessionInfo } from "@shared/types/ipc";
 import "./DebugPanel.css";
 
+/** debug:getBreakpoints 返回 DAP 断点，映射为断点视图使用的核心 Breakpoint 形状 */
+function toBreakpoint(bp: DebugBreakpoint): Breakpoint {
+  const file = bp.source?.path ?? "";
+  const line = bp.line ?? 0;
+  return {
+    id: bp.id !== undefined ? String(bp.id) : `${file}:${line}`,
+    file,
+    line,
+    column: bp.column,
+    enabled: true,
+    verified: bp.verified,
+  };
+}
+
+// debug:listSessions 的会话（DebugSessionInfo）不携带变量与调用栈；原代码读取
+// active.variables / active.stackFrames 恒为 undefined，两个视图从未有过数据。
+// 对应通道 debug:getVariables / debug:stackTrace 尚未接入面板，先如实保持为空。
+const EMPTY_VARIABLES: Variable[] = [];
+const EMPTY_STACK_FRAMES: StackFrame[] = [];
+
 export const DebugPanel: React.FC = () => {
-  const [activeSession, setActiveSession] = useState<DebugSession | null>(null);
-  const [sessions, setSessions] = useState<DebugSession[]>([]);
-  const [variables, setVariables] = useState<Variable[]>([]);
-  const [stackFrames, setStackFrames] = useState<StackFrame[]>([]);
+  const [activeSession, setActiveSession] = useState<DebugSessionInfo | null>(null);
+  const [sessions, setSessions] = useState<DebugSessionInfo[]>([]);
   const [breakpoints, setBreakpoints] = useState<Breakpoint[]>([]);
   const [selectedPanel, setSelectedPanel] = useState<
     "variables" | "callstack" | "breakpoints" | "console"
@@ -31,16 +50,12 @@ export const DebugPanel: React.FC = () => {
 
   const loadSessions = async () => {
     const result = await window.mindcode.debug.listSessions();
-    if (result.success && result.data) {
-      const sessionList = result.data as unknown as DebugSession[];
+    if (result.success && result.sessions) {
+      const sessionList = result.sessions;
       setSessions(sessionList);
       if (sessionList.length > 0) {
         const active = sessionList.find((s) => s.state === "running" || s.state === "paused");
-        if (active) {
-          setActiveSession(active);
-          setVariables(active.variables || []);
-          setStackFrames(active.stackFrames || []);
-        }
+        if (active) setActiveSession(active);
       }
     }
   };
@@ -52,8 +67,8 @@ export const DebugPanel: React.FC = () => {
 
   const loadBreakpoints = async () => {
     const result = await window.mindcode.debug.getBreakpoints();
-    if (result.success && result.data) {
-      setBreakpoints(result.data as unknown as Breakpoint[]);
+    if (result.success && result.breakpoints) {
+      setBreakpoints(result.breakpoints.map(toBreakpoint));
     }
   };
 
@@ -135,7 +150,9 @@ export const DebugPanel: React.FC = () => {
               className={`session-item ${session.id === activeSession?.id ? "active" : ""}`}
               onClick={() => setActiveSession(session)}
             >
-              <span className="session-name">{session.name}</span>
+              <span className="session-name" title={session.id}>
+                {session.language}
+              </span>
               <span className={`session-state state-${session.state}`}>{session.state}</span>
             </div>
           ))}
@@ -173,11 +190,11 @@ export const DebugPanel: React.FC = () => {
       {/* 内容区域 */}
       <div className="debug-content">
         {selectedPanel === "variables" && (
-          <VariablesView variables={variables} onRefresh={loadSessions} />
+          <VariablesView variables={EMPTY_VARIABLES} onRefresh={loadSessions} />
         )}
         {selectedPanel === "callstack" && (
           <CallStackView
-            frames={stackFrames}
+            frames={EMPTY_STACK_FRAMES}
             onFrameClick={(frame) => {
               // TODO: 跳转到对应位置
               console.log("Navigate to frame:", frame);
@@ -203,7 +220,7 @@ export const DebugPanel: React.FC = () => {
             session={activeSession}
             onEvaluate={async (expr) => {
               const result = await window.mindcode.debug.evaluate(expr);
-              return result.success && result.data ? result.data.result : "Error";
+              return result.success && result.result ? result.result.value : "Error";
             }}
           />
         )}

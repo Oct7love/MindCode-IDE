@@ -4,10 +4,10 @@
  */
 
 import React, { useState, useRef, useEffect } from "react";
-import type { DebugSession } from "../../../core/debugger";
+import type { DebugSessionInfo } from "@shared/types/ipc";
 
 interface DebugConsoleProps {
-  session: DebugSession | null;
+  session: DebugSessionInfo | null;
   onEvaluate: (expression: string) => Promise<string>;
 }
 
