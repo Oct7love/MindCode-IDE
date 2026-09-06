@@ -4,7 +4,7 @@
  */
 
 import { create } from "zustand";
-import type { IndexSearchResultItem, IndexSymbol } from "../../shared/types/ipc";
+import type { IndexSearchResultItem, IndexSymbol, IndexSymbolKind } from "../../shared/types/ipc";
 import { createNamedLogger } from "../utils/logger";
 
 const log = createNamedLogger("IndexService");
@@ -168,7 +168,7 @@ export async function searchCode(
     type?: "symbol" | "semantic" | "hybrid";
     limit?: number;
     fileFilter?: string[];
-    kindFilter?: string[];
+    kindFilter?: IndexSymbolKind[];
   },
 ) {
   if (!window.mindcode?.index) {

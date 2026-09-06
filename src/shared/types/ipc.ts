@@ -332,7 +332,7 @@ export interface DebugStartResult {
 
 /** main → renderer 的 debug:event 载荷 */
 export interface DebugEventPayload {
-  event: "stopped" | "continued" | "exited" | "output" | string;
+  event: "sessionStopped" | "stopped" | "continued" | "exited" | "output";
   sessionId: string;
   reason?: string;
   threadId?: number;
@@ -344,19 +344,36 @@ export interface DebugEventPayload {
 
 // ─── Index 模块类型 ─────────────────────────────────────
 
+/** 符号类型，成员与 core/indexing/types.ts 的 SymbolKind 完全一致 */
+export type IndexSymbolKind =
+  | "function"
+  | "class"
+  | "interface"
+  | "type"
+  | "variable"
+  | "constant"
+  | "enum"
+  | "method"
+  | "property"
+  | "parameter"
+  | "import"
+  | "export"
+  | "namespace"
+  | "module";
+
 export interface IndexSearchQuery {
   query: string;
   /** 与 core/indexing 的 SearchType 一致（handler 透传给 searchCode，缺省 "hybrid"） */
   type?: "symbol" | "semantic" | "hybrid";
   limit?: number;
   fileFilter?: string[];
-  kindFilter?: string[];
+  kindFilter?: IndexSymbolKind[];
 }
 
 export interface IndexSearchResultItem {
   item: IndexSymbol | IndexChunk;
   score: number;
-  matchType: string;
+  matchType: "exact" | "fuzzy" | "semantic";
   highlights?: string[];
   context?: string;
 }
@@ -371,7 +388,7 @@ export interface IndexSearchResult {
 export interface IndexSymbol {
   id: string;
   name: string;
-  kind: string;
+  kind: IndexSymbolKind;
   filePath: string;
   startLine: number;
   endLine: number;
@@ -398,11 +415,16 @@ export interface IndexReference {
   expression: string;
 }
 
+/** 索引进度，字段与 core/indexing/types.ts 的 IndexProgress 一一对应 */
 export interface IndexProgress {
-  status: string; // 'idle' | 'scanning' | 'indexing' | 'complete' | 'error' 等
   totalFiles: number;
   indexedFiles: number;
   currentFile?: string;
+  status: "idle" | "scanning" | "indexing" | "complete" | "error";
+  startTime?: number;
+  /** 预计剩余时间（秒） */
+  estimatedRemaining?: number;
+  errors?: Array<{ file: string; error: string }>;
 }
 
 export interface IndexStats {

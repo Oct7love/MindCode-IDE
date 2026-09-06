@@ -3,7 +3,7 @@
  *
  * 处理代码索引的创建、搜索、符号查找等操作。
  */
-import { type IndexService, createIndexService, type SymbolKind } from "../../core/indexing";
+import { type IndexService, createIndexService } from "../../core/indexing";
 import type { IPCContext } from "./types";
 import { sendToRenderer, typedHandle } from "./_typed";
 
@@ -72,7 +72,7 @@ export function registerIndexHandlers(ctx: IPCContext): void {
         type: query.type || "hybrid",
         limit: query.limit || 20,
         fileFilter: query.fileFilter,
-        kindFilter: query.kindFilter as SymbolKind[],
+        kindFilter: query.kindFilter,
       });
       return { success: true, data: results };
     } catch (err: unknown) {
