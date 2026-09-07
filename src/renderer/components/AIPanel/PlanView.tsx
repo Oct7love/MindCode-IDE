@@ -8,7 +8,13 @@ import "./PlanView.css";
 /** 计划 JSON 来自模型输出：条目可能是对象，也可能直接是一个字符串 */
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
-const asString = (value: unknown): string => (typeof value === "string" ? value : "");
+/**
+ * 忠实复刻原先 `m.x || fallback` 的语义：**按原值的真假**决定是否回落，真值再转成字符串。
+ * 因此 `3 → "3"`、`true → "true"`（原先原样透传，渲染结果相同），而 `0 / false / "" /
+ * null / undefined → ""` 从而回落到兜底值（原先这些也都是假值、同样回落）。
+ * 不能写成"只排除 null 和空串"——那会让 `0` / `false` 不再回落。
+ */
+const coerce = (value: unknown): string => (value ? String(value) : "");
 
 interface PlanMessage {
   id: string;
@@ -56,17 +62,17 @@ export const PlanView: React.FC = memo(() => {
         milestones: (parsed.milestones || []).map((m: unknown, i: number) => {
           const rec = isRecord(m) ? m : {};
           return {
-            id: asString(rec.id) || `m${i}`,
-            label: asString(rec.label) || String(m),
-            estimated: asString(rec.estimated) || "",
+            id: coerce(rec.id) || `m${i}`,
+            label: coerce(rec.label) || String(m),
+            estimated: coerce(rec.estimated) || "",
             completed: false,
           };
         }),
         tasks: (parsed.tasks || []).map((t: unknown, i: number) => {
           const rec = isRecord(t) ? t : {};
           return {
-            id: asString(rec.id) || `t${i}`,
-            label: asString(rec.label) || String(t),
+            id: coerce(rec.id) || `t${i}`,
+            label: coerce(rec.label) || String(t),
             completed: false,
           };
         }),

@@ -141,6 +141,7 @@
 - 213 处按批次清理，顺序 **main → core → shared/types → renderer → test**（安全边界优先）。热点：`main/lsp-manager.ts` 17、`renderer/services/agentToolService.ts` 14、`AIPanel/ContextPicker.tsx` 12、`types/index.ts` 8、`indexing/storage/sqliteStore.ts` 7。
 - 替换规则：优先精确类型；确实未知用 `unknown` + 类型守卫收窄；禁止 `Record<string, any>` 式换皮；禁止为通过编译放宽函数签名。
 - 允许保留的唯一形态：第三方库边界处 `// eslint-disable-next-line @typescript-eslint/no-explicit-any -- <原因>`，必须带原因。
+  - **M2 实测**：接手时 `src/renderer` 有 23 处无原因抑制，收尾时 **19 处换成精确类型、4 处保留并补原因**（React `ComponentType<any>` 组件类型边界 1 处、事件总线载荷泛型 3 处）；另有 `src/main/debugger/dap-client.ts` 2 处 DAP 协议边界同样保留并补原因。全仓 `grep -rn "eslint-disable.*no-explicit-any" src | grep -v -- " -- "` 为空。
 - 收尾：`eslint.config.js` 把 `no-explicit-any` 升为 `error`；`lint` 脚本加 `--max-warnings <N>`，N 取 M2 结束时的实际 warning 数（其余 5 类规则不上涨，后续 M 只降不升）。
 - 若消 any 过程中发现真实类型缺陷需要改运行时行为，**单独 commit 并登记到 `01`**，不混在类型 commit 里。
 

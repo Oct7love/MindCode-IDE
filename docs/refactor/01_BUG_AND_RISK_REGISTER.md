@@ -170,7 +170,7 @@
 | P2-31 | `TaskRunner.tsx` / `TerminalPanel.tsx` 读取契约里不存在的字段（路径恒抛错 / 恒 undefined） | `renderer/components/TaskRunner.tsx`、`TerminalPanel.tsx` | M2 已按契约修正读法；两者在 src 内均无挂载点（`<TaskRunner>`/`<TerminalPanel>` 从未被渲染，TaskRunner 只在 `components/index.ts` 与 `lazyComponents` 注册表里挂着名字，TerminalPanel 零引用）→ **M3 死模块评估删除** |
 | P2-32 | `ai:completion-stream` 是 ai-handlers 中唯一没有 `validateSender` 的 `ipcMain.on` 通道 | `main/ipc/ai-handlers.ts` | **M3：中间件把 sender 校验改为默认开**，覆盖全部 handle/on 通道 |
 | P2-33 | vitest 对 node 内建模块的 `vi.mock(path, factory)` 不作用于被测的 src 源码模块，须用根级 `__mocks__/` | `src/test/unit/ipc/git-handlers.test.ts`、`__mocks__/child_process.ts` | **CLOSED**（M2 Task 15：git-handlers.test 改走根级手写 mock，"未 spawn git" 从空断言变成真断言，并已用临时去掉 validateSender 验证其会失败） |
-| P2-34 | `fixIssue` 重新暂存时把单个路径字符串传给 `git:stage`（契约为 `string[]`），被 `execGit(["add", ...filePaths])` 展开成逐字符 pathspec，"一键修复后重新暂存"从未生效 | `renderer/services/codeReviewService.ts:286` | **CLOSED**（M2 Task 15：改传 `[issue.filePath]`；原写法被 `as any` 掩盖） |
+| P2-34 | `fixIssue` 重新暂存时把单个路径字符串传给 `git:stage`（契约为 `string[]`），被 `execGit(["add", ...filePaths])` 展开成逐字符 pathspec，"一键修复后重新暂存"从未生效 | `renderer/services/codeReviewService.ts:286` | 传参 **CLOSED**（M2 Task 15：改传 `[issue.filePath]`；原写法被 `as any` 掩盖）。**未闭合子项**：该调用的返回值仍被丢弃——`await ... stage?.(...)` 之后无条件 `return { success: true }`，暂存失败（或 preload 未暴露时表达式为 `undefined`）都会被报成成功。改为检查结果属于行为变更，留后续里程碑。 |
 
 ---
 

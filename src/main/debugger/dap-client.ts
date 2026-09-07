@@ -95,7 +95,7 @@ export class DAPClient extends EventEmitter {
   private pendingRequests = new Map<
     number,
     {
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any -- DAP 协议边界：同一张 pendingRequests 表要按 seq 存放各 command 的 resolve，响应体形状随 command 而异（threads/stackTrace/variables/evaluate 各不相同），值类型只能擦除到 any
       resolve: (value: any) => void;
       reject: (reason: Error) => void;
       timer: ReturnType<typeof setTimeout>;
@@ -310,8 +310,13 @@ export class DAPClient extends EventEmitter {
     this.process.stdin.write(header + json);
   }
 
-  /** 发送 DAP 请求并等待响应 */
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  /**
+   * 发送 DAP 请求并等待响应。
+   * 返回的是适配器给的原始 response.body——形状按 command 异构，精确类型是一整个
+   * DAP 响应联合；真正的收窄发生在下面各个具名包装方法上（initialize/threads/
+   * stackTrace/scopes/variables/evaluate 都声明了精确返回类型）。
+   */
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- DAP 协议边界：response.body 按 command 异构，改 unknown 需要在 7 个消费点逐个加收窄，会改变对畸形响应的既有兜底行为
   sendRequest(command: string, args?: Record<string, unknown>): Promise<any> {
     return new Promise((resolve, reject) => {
       const seq = this.seq++;
