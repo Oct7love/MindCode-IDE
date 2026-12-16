@@ -58,7 +58,8 @@ const App: React.FC = () => {
   // --- Hooks ---
   const workspace = useWorkspace();
   const editor = useEditorFiles(workspace.workspaceRoot);
-  useEditorAutoSave(typeof navigator === "undefined" || navigator.webdriver !== true, 1000);
+  // 自动保存暂时关闭：开启后首次编辑即白屏（setTimeout 调用方式错误）；单独修好它，又会在用户未保存时改坏文件。
+  useEditorAutoSave(false, 1000);
   useExternalFileGuard();
   const layout = usePanelLayout();
   const fileOps = useFileOperations(
