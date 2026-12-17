@@ -37,6 +37,15 @@ export async function launchApp(): Promise<{ app: ElectronApplication; page: Pag
 
 /** 安全关闭应用 */
 export async function closeApp(app: ElectronApplication): Promise<void> {
+  // 用例可能留下未保存的编辑（如 editor-tab-integrity 结束时 B.txt 未保存），应用会弹原生确认框拦住退出；
+  // destroy() 不触发 beforeunload，直接关掉窗口。
+  try {
+    await app.evaluate(({ BrowserWindow }) => {
+      for (const win of BrowserWindow.getAllWindows()) win.destroy();
+    });
+  } catch {
+    // 窗口全部关闭后应用可能已经退出
+  }
   try {
     await app.close();
   } catch {

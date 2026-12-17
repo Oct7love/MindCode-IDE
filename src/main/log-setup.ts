@@ -48,8 +48,8 @@ export function initLogging(isDev: boolean): void {
   typedHandle("log:getBuffer", (_event, level) => logger.getBuffer(level));
   typedHandle("log:export", () => logger.export());
 
-  // 进程退出时刷写
-  app.on("before-quit", () => {
+  // 进程退出时刷写。挂在 will-quit 而非 before-quit：退出可能在未保存确认里被取消，过早关闭会丢掉之后的日志
+  app.on("will-quit", () => {
     logger.info("应用退出", undefined, "main");
     fileTransport?.close();
   });

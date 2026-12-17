@@ -28,6 +28,7 @@ import {
   precompileMonacoLanguages,
 } from "./services/startupOptimizer";
 import { startPeriodicCleanup } from "./services/bugFixes";
+import { blockUnloadIfUnsaved } from "./services/unsavedChanges";
 import { SearchPanel } from "./components/SearchPanel";
 import { SettingsView } from "./components/SettingsView";
 
@@ -61,6 +62,11 @@ const App: React.FC = () => {
   // 自动保存暂时关闭：开启后首次编辑即白屏（setTimeout 调用方式错误）；单独修好它，又会在用户未保存时改坏文件。
   useEditorAutoSave(false, 1000);
   useExternalFileGuard();
+  // 有未保存的更改时拦下关窗、重载、退出，由主进程询问是否放弃
+  useEffect(() => {
+    window.addEventListener("beforeunload", blockUnloadIfUnsaved);
+    return () => window.removeEventListener("beforeunload", blockUnloadIfUnsaved);
+  }, []);
   const layout = usePanelLayout();
   const fileOps = useFileOperations(
     workspace.refreshFileTree,
@@ -146,8 +152,7 @@ const App: React.FC = () => {
           break;
         case "menu:openFolder":
           if (typeof data === "string") {
-            await workspace.openFolderByPath(data);
-            editor.clearFiles();
+            if (await workspace.openFolderByPath(data)) editor.clearFiles();
           }
           break;
         case "menu:save": {
@@ -450,8 +455,7 @@ const App: React.FC = () => {
             const file = item.getAsFile();
             const filePath = (file as File & { path?: string })?.path;
             if (filePath) {
-              await workspace.openFolderByPath(filePath);
-              editor.clearFiles();
+              if (await workspace.openFolderByPath(filePath)) editor.clearFiles();
               return;
             }
           }
@@ -662,8 +666,7 @@ const App: React.FC = () => {
                 }}
                 onOpenFolder={workspace.handleOpenFolder}
                 onOpenRecentFolder={async (path: string) => {
-                  await workspace.openFolderByPath(path);
-                  editor.clearFiles();
+                  if (await workspace.openFolderByPath(path)) editor.clearFiles();
                 }}
               />
             )}

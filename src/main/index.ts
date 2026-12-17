@@ -35,6 +35,7 @@ import {
 } from "./ipc";
 import { typedHandle, typedOn, sendToRenderer } from "./ipc/_typed";
 import { initLogging } from "./log-setup";
+import { confirmDiscardOnUnload } from "./unsaved-changes-dialog";
 
 markStartup("main_start");
 
@@ -107,6 +108,10 @@ function createWindow(): void {
       if (/^https?:\/\//i.test(url)) void shell.openExternal(url);
     }
   });
+
+  // 渲染进程有未保存的更改时会拦下关窗、重载、退出，这里询问用户是否放弃
+  const win = mainWindow;
+  win.webContents.on("will-prevent-unload", (event) => confirmDiscardOnUnload(win, event));
 
   mainWindow.on("closed", () => {
     mainWindow = null;
@@ -543,7 +548,8 @@ app.whenReady().then(() => {
   warmupAIProviders();
 });
 
-app.on("before-quit", () => {
+// 挂在 will-quit 而非 before-quit：退出可能在未保存确认里被取消，此时不应中止正在生成的 AI 回复
+app.on("will-quit", () => {
   abortAllStreamSessions();
 });
 

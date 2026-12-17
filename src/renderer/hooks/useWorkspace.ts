@@ -7,6 +7,7 @@ import { useState, useCallback, useEffect, useRef } from "react";
 import { useFileStore, type TreeNode } from "../stores";
 import { useIndexStore, initIndexServiceListeners } from "../services/indexService";
 import { addRecentWorkspace } from "../services/recentWorkspaces";
+import { confirmFolderSwitch } from "../services/unsavedChanges";
 
 const WORKSPACE_KEY = "mindcode.workspace";
 
@@ -71,6 +72,8 @@ export function useWorkspace() {
     }
     const folderPath = await window.mindcode.fs.openFolder();
     if (folderPath) {
+      // 切换会清空所有标签：有未保存的更改时先问用户，取消则什么都不动
+      if (!confirmFolderSwitch()) return null;
       // 同步工作区路径到主进程（安全边界验证依赖此调用）
       await window.mindcode.fs.setWorkspace?.(folderPath);
       setWorkspaceRoot(folderPath);
@@ -85,9 +88,10 @@ export function useWorkspace() {
     return null;
   }, [loadDirectory, setWorkspaceRoot, setStoreWorkspace, setStoreFileTree]);
 
-  // 通过路径打开文件夹（供菜单/拖拽使用）
+  // 通过路径打开文件夹（供菜单/拖拽使用）；返回是否已切换，未切换时调用方不得清理标签
   const openFolderByPath = useCallback(
-    async (folderPath: string) => {
+    async (folderPath: string): Promise<boolean> => {
+      if (!confirmFolderSwitch()) return false;
       // 同步工作区路径到主进程（安全边界验证依赖此调用）
       await window.mindcode.fs.setWorkspace?.(folderPath);
       setWorkspaceRoot(folderPath);
@@ -97,6 +101,7 @@ export function useWorkspace() {
       setStoreWorkspace(folderPath, folderPath.split(/[/\\]/).pop() || "Workspace");
       setStoreFileTree(tree);
       addRecentWorkspace(folderPath);
+      return true;
     },
     [loadDirectory, setWorkspaceRoot, setStoreWorkspace, setStoreFileTree],
   );

@@ -2,7 +2,7 @@
  * App 编辑主流程：打开已保存的文件并编辑。
  */
 import { act, cleanup, render, screen } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from "vitest";
 
 import App from "../../../renderer/App";
 import { useFileStore } from "../../../renderer/stores";
@@ -83,3 +83,88 @@ describe("App 编辑已保存的文件", () => {
     expect(window.mindcode.fs.writeFile).not.toHaveBeenCalled();
   });
 });
+
+/** App 注册给菜单的回调；实现是 async 函数，返回的 Promise 可以等待。 */
+function menuHandler(): (event: string, data?: unknown) => Promise<void> {
+  const call = vi.mocked(window.mindcode.onMenuEvent).mock.lastCall;
+  if (!call) throw new Error("App 没有注册菜单事件");
+  return call[0] as (event: string, data?: unknown) => Promise<void>;
+}
+
+describe("App 离开前确认未保存的更改", () => {
+  let confirmSpy: MockInstance<typeof window.confirm>;
+
+  beforeEach(() => {
+    useFileStore.setState(useFileStore.getInitialState());
+    vi.mocked(window.mindcode.onMenuEvent).mockClear();
+    Element.prototype.scrollIntoView = vi.fn();
+    confirmSpy = vi.spyOn(window, "confirm");
+  });
+
+  afterEach(() => {
+    cleanup();
+    confirmSpy.mockRestore();
+  });
+
+  it("从菜单打开其他文件夹时取消，已打开的标签仍在", async () => {
+    await openSavedFile();
+    edit("saved\nx");
+    confirmSpy.mockReturnValue(false);
+
+    await act(async () => {
+      await menuHandler()("menu:openFolder", "/ws2");
+    });
+
+    expect(screen.getByTestId("editor-tab-a.ts")).toBeInTheDocument();
+  });
+
+  it("有未保存的更改时拦下窗口卸载", async () => {
+    await openSavedFile();
+    edit("saved\nx");
+
+    expect(unloadIsBlocked()).toBe(true);
+  });
+
+  it("未命名草稿写了内容也会拦下", () => {
+    render(<App />);
+    act(() => {
+      const id = useFileStore.getState().createNewFile();
+      useFileStore.getState().updateFileContent(id, "draft");
+    });
+
+    expect(unloadIsBlocked()).toBe(true);
+  });
+
+  it("没有未保存的更改时不拦卸载", async () => {
+    await openSavedFile();
+
+    expect(unloadIsBlocked()).toBe(false);
+  });
+
+  // 点一下 AI 回复里的代码块就会打开预览标签；它只是对话内容的副本，也无法保存
+  it("只打开了没改过的 AI 预览时不拦卸载", () => {
+    render(<App />);
+    act(() => useFileStore.getState().openPreviewFile("preview-1.ts", "const a = 1;\n", "ai"));
+
+    expect(unloadIsBlocked()).toBe(false);
+  });
+
+  it("改过的 AI 预览仍会拦下", () => {
+    render(<App />);
+    act(() => {
+      useFileStore.getState().openPreviewFile("preview-1.ts", "const a = 1;\n", "ai");
+      const preview = useFileStore.getState().openFiles.find((f) => f.isPreview);
+      if (!preview) throw new Error("预览标签没有打开");
+      useFileStore.getState().updateFileContent(preview.id, "const a = 2;\n");
+    });
+
+    expect(unloadIsBlocked()).toBe(true);
+  });
+});
+
+/** 关窗、重载、退出时页面都会先收到可取消的 beforeunload；返回这次卸载是否被拦下。 */
+function unloadIsBlocked(): boolean {
+  const event = new Event("beforeunload", { cancelable: true });
+  window.dispatchEvent(event);
+  return event.defaultPrevented;
+}
