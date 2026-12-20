@@ -43,13 +43,15 @@ export function typedOn<K extends SendChannel>(channel: K, listener: SendListene
   });
 }
 
-/** 类型化 webContents.send（main → renderer 推送）；target 为空时静默 */
+/** 类型化 webContents.send（main → renderer 推送）；target 为空或页面已销毁时静默 */
 export function sendToRenderer<K extends EventChannel>(
   target: WebContents | null | undefined,
   channel: K,
   ...payload: EventArgs<K>
 ): void {
-  target?.send(channel, ...payload);
+  // 关窗或退出后仍在返回的流（如 AI 行内补全）会推到已销毁的页面，Electron 会抛 "Object has been destroyed"（MC-113）
+  if (!target || target.isDestroyed()) return;
+  target.send(channel, ...payload);
 }
 
 /** 已注册通道快照（契约一致性测试用） */

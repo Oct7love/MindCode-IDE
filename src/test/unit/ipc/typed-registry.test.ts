@@ -61,7 +61,7 @@ describe("_typed.ts", () => {
 
   it("sendToRenderer 调用 target.send(channel, payload)；void 载荷只传通道名", () => {
     const send = vi.fn();
-    const target = { send } as unknown as Electron.WebContents;
+    const target = { send, isDestroyed: () => false } as unknown as Electron.WebContents;
     sendToRenderer(target, "theme:change", "dracula");
     sendToRenderer(target, "menu:save");
     expect(send).toHaveBeenNthCalledWith(1, "theme:change", "dracula");
@@ -71,6 +71,16 @@ describe("_typed.ts", () => {
   it("sendToRenderer 对 null/undefined target 静默返回", () => {
     expect(() => sendToRenderer(null, "menu:save")).not.toThrow();
     expect(() => sendToRenderer(undefined, "theme:change", "nord")).not.toThrow();
+  });
+
+  it("sendToRenderer 对已销毁的页面静默返回，不调用 send（MC-113：关窗时补全仍在推送）", () => {
+    // 真实 Electron 对已销毁的 webContents 调 send 会抛 "Object has been destroyed"
+    const send = vi.fn(() => {
+      throw new TypeError("Object has been destroyed");
+    });
+    const target = { send, isDestroyed: () => true } as unknown as Electron.WebContents;
+    expect(() => sendToRenderer(target, "menu:save")).not.toThrow();
+    expect(send).not.toHaveBeenCalled();
   });
 
   it("注册表记录 invoke 与 send 两类通道名", () => {
