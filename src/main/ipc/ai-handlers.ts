@@ -21,7 +21,12 @@ import { buildCompletionContext } from "../../core/ai/completion-context";
 import { DEFAULT_COMPLETION_REQUEST_CONFIG } from "../../core/ai/completion-config";
 import { completionCache as perfCompletionCache } from "../../core/performance";
 import type { AIProvider } from "../../shared/types/ai";
-import { DEFAULT_FAST_MODEL, familyOf, PROVIDER_NAMES } from "../../shared/models/catalog";
+import {
+  DEFAULT_FAST_MODEL,
+  PROVIDER_NAMES,
+  familyOf,
+  isInlineCompletionAvailable,
+} from "../../shared/models/catalog";
 import type { IPCContext } from "./types";
 import { validateSender } from "./types";
 import {
@@ -53,8 +58,8 @@ const CACHE_KEY_SUFFIX_LENGTH = 200;
 const COMPLETION_MAX_LINES = 20;
 const COMPLETION_MAX_CHARS = 2000;
 
-/** 快速模型超时（ms） */
-const FAST_MODEL_TIMEOUT_MS = 2000;
+/** 行内补全不开放时返回给渲染进程的说明 */
+const COMPLETION_DISABLED_MESSAGE = "行内补全暂未开放";
 
 // 初始化请求管道
 const aiPipeline = getRequestPipeline();
@@ -270,6 +275,9 @@ export function registerAIHandlers(ctx: IPCContext): void {
 
   // 代码补全
   typedHandle("ai:completion", async (_event, request) => {
+    if (!isInlineCompletionAvailable()) {
+      return { success: false, error: COMPLETION_DISABLED_MESSAGE };
+    }
     const { filePath, code, cursorLine, cursorColumn, model = DEFAULT_FAST_MODEL } = request;
     const _start = Date.now();
 
@@ -300,52 +308,6 @@ export function registerAIHandlers(ctx: IPCContext): void {
         includeStyleHints: true,
       });
 
-      // 多模型并行补全
-      const fastModel = DEFAULT_FAST_MODEL;
-      const primaryModel = model;
-      const useDualModel = primaryModel !== fastModel;
-
-      if (useDualModel) {
-        const fastPromise = (async () => {
-          try {
-            const p = getProviderForModel(fastModel);
-            const r = await Promise.race([
-              p.setModel(fastModel).chat(messages),
-              new Promise<null>((_, reject) =>
-                setTimeout(() => reject(new Error("timeout")), FAST_MODEL_TIMEOUT_MS),
-              ),
-            ]);
-            return r ? { model: fastModel, response: r } : null;
-          } catch {
-            return null;
-          }
-        })();
-
-        const primaryPromise = (async () => {
-          try {
-            const p = getProviderForModel(primaryModel);
-            const r = await p.setModel(primaryModel).chat(messages);
-            return { model: primaryModel, response: r };
-          } catch {
-            return null;
-          }
-        })();
-
-        const winner = await Promise.race(
-          [fastPromise.then((r) => (r ? r : primaryPromise)), primaryPromise].filter(Boolean),
-        );
-
-        if (winner && winner.response) {
-          const cleaned = cleanCompletionOutput(winner.response);
-          const result = truncateCompletion(cleaned, COMPLETION_MAX_LINES, COMPLETION_MAX_CHARS);
-          perfCompletionCache.set(cacheKey, result);
-          return { success: true, data: result, cached: false, model: winner.model };
-        }
-
-        return { success: false, error: "All models returned no results" };
-      }
-
-      // 单模型回退
       const provider = getProviderForModel(model);
       const response = await provider.setModel(model).chat(messages);
       const cleaned = cleanCompletionOutput(response);
@@ -360,6 +322,13 @@ export function registerAIHandlers(ctx: IPCContext): void {
   // 流式代码补全
   typedOn("ai:completion-stream", async (event, request) => {
     if (!validateSender(event, ctx)) return;
+    if (!isInlineCompletionAvailable()) {
+      sendToRenderer(event.sender, "ai:completion-stream-error", {
+        requestId: request.requestId,
+        error: COMPLETION_DISABLED_MESSAGE,
+      });
+      return;
+    }
     const {
       filePath,
       code,

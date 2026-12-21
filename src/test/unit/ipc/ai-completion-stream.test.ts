@@ -4,11 +4,15 @@
  * - 补全流须登记为流会话：关窗/退出时 abortAllStreamSessions 能中止底层请求，
  *   否则关窗后补全仍在后台生成、继续消耗 token。
  * - 正常结束后会话被移除，不在会话表里堆积。
+ *
+ * 行内补全在第一期关闭（isInlineCompletionAvailable() 为 false）：
+ * 关闭时两个补全接口都不得调用模型。上面这些行为在“开放”状态下测试，以备以后重新打开。
  */
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
-const { listeners, chatStream, fakeProviderModule } = vi.hoisted(() => {
+const { listeners, chatStream, chat, completionAvailable, fakeProviderModule } = vi.hoisted(() => {
   const chatStream = vi.fn();
+  const chat = vi.fn();
   // 所有 Provider 换成同一个假实现：只记录 chatStream 收到的回调（含 signal），不联网。
   const fakeProviderModule = (): new () => object =>
     class FakeProvider {
@@ -18,13 +22,24 @@ const { listeners, chatStream, fakeProviderModule } = vi.hoisted(() => {
       chatStream(...args: unknown[]): unknown {
         return chatStream(...args);
       }
+      chat(...args: unknown[]): unknown {
+        return chat(...args);
+      }
     };
   return {
     listeners: {} as Record<string, (...args: unknown[]) => unknown>,
     chatStream,
+    chat,
+    completionAvailable: { value: true },
     fakeProviderModule,
   };
 });
+
+// 补全开关可在测试里切换；目录的其余导出保持真实
+vi.mock("../../../shared/models/catalog", async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
+  isInlineCompletionAvailable: (): boolean => completionAvailable.value,
+}));
 
 vi.mock("electron", () => ({
   ipcMain: {
@@ -89,6 +104,8 @@ beforeEach(() => {
   abortAllStreamSessions();
   for (const k of Object.keys(listeners)) delete listeners[k];
   chatStream.mockReset();
+  chat.mockReset();
+  completionAvailable.value = true;
   mainSender.send.mockReset();
   registerAIHandlers(ctx);
 });
@@ -180,5 +197,40 @@ describe("ai:completion-stream", () => {
       expect.objectContaining({ error: "network down" }),
     );
     expect(getActiveStreamCount()).toBe(0);
+  });
+});
+
+describe("行内补全关闭时", () => {
+  it("流式接口不调用模型，回一条“暂未开放”，不留会话", async () => {
+    completionAvailable.value = false;
+    await fire({ sender: mainSender }, request());
+    expect(chatStream).not.toHaveBeenCalled();
+    expect(buildCompletionContext).not.toHaveBeenCalled();
+    expect(mainSender.send).toHaveBeenCalledTimes(1);
+    expect(mainSender.send).toHaveBeenCalledWith(
+      "ai:completion-stream-error",
+      expect.objectContaining({ error: "行内补全暂未开放" }),
+    );
+    expect(getActiveStreamCount()).toBe(0);
+  });
+
+  it("非流式接口不调用模型", async () => {
+    completionAvailable.value = false;
+    const res = await listeners["ai:completion"]({ sender: mainSender }, request());
+    expect(res).toEqual({ success: false, error: "行内补全暂未开放" });
+    expect(chat).not.toHaveBeenCalled();
+    expect(buildCompletionContext).not.toHaveBeenCalled();
+  });
+});
+
+describe("ai:completion（开放状态）", () => {
+  it("只调用一次模型，不再让快模型和主模型同时请求", async () => {
+    chat.mockResolvedValue("const y = 2;");
+    const res = await listeners["ai:completion"](
+      { sender: mainSender },
+      { ...request(), model: "claude-sonnet-5-5" },
+    );
+    expect(chat).toHaveBeenCalledTimes(1);
+    expect(res).toMatchObject({ success: true, cached: false });
   });
 });

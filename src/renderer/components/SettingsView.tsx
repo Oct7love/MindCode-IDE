@@ -1,5 +1,10 @@
 import React, { useState, useEffect, useCallback } from "react";
 import type { SettingValue } from "../../shared/types/ipc";
+import {
+  DEFAULT_FAST_MODEL,
+  MODEL_CATALOG,
+  isInlineCompletionAvailable,
+} from "../../shared/models/catalog";
 
 interface SettingItem {
   id: string;
@@ -18,7 +23,7 @@ const ITEMS: SettingItem[] = [
     desc: "Enable AI inline code completion (Ghost Text)",
     type: "toggle",
     cat: "AI",
-    value: true,
+    value: false,
   },
   {
     id: "completion.model",
@@ -26,12 +31,8 @@ const ITEMS: SettingItem[] = [
     desc: "Model used for code completion",
     type: "select",
     cat: "AI",
-    value: "claude-haiku-4-5-20251001",
-    opts: [
-      { label: "Claude Haiku 4.5 (推荐)", value: "claude-haiku-4-5-20251001" },
-      { label: "Claude Sonnet 4.5", value: "claude-sonnet-4-5-20250929" },
-      { label: "DeepSeek Coder", value: "deepseek-coder" },
-    ],
+    value: DEFAULT_FAST_MODEL,
+    opts: MODEL_CATALOG.map((m) => ({ label: m.label, value: m.id })),
   },
   {
     id: "completion.debounceMs",
@@ -99,13 +100,20 @@ const ITEMS: SettingItem[] = [
   },
 ];
 
+/** 行内补全不开放时，隐藏补全相关的设置项 */
+function visibleItems(): SettingItem[] {
+  return isInlineCompletionAvailable()
+    ? ITEMS
+    : ITEMS.filter((item) => !item.id.startsWith("completion."));
+}
+
 export const SettingsView: React.FC<{ workspacePath?: string | null }> = () => {
-  const [items, setItems] = useState<SettingItem[]>(ITEMS);
+  const [items, setItems] = useState<SettingItem[]>(visibleItems);
   const [filter, setFilter] = useState("");
   const [activeCat, setActiveCat] = useState("");
 
   useEffect(() => {
-    ITEMS.forEach(async (s) => {
+    visibleItems().forEach(async (s) => {
       try {
         const v = await window.mindcode?.settings?.get?.(s.id);
         if (v !== undefined && v !== null) {

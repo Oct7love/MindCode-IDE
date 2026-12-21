@@ -149,8 +149,16 @@ vi.mock("../../../renderer/hooks/useLSP", () => ({
   useLSP: () => ({ connected: false, language: null, diagnostics: new Map() }),
 }));
 
+const { registerGhostText, completionAvailable } = vi.hoisted(() => ({
+  registerGhostText: vi.fn(() => ({ dispose: vi.fn() })),
+  completionAvailable: { value: false },
+}));
+vi.mock("../../../shared/models/catalog", async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
+  isInlineCompletionAvailable: (): boolean => completionAvailable.value,
+}));
 vi.mock("../../../renderer/services/streamingCompletionProvider", () => ({
-  registerStreamingCompletionProvider: () => ({ dispose: vi.fn() }),
+  registerStreamingCompletionProvider: registerGhostText,
 }));
 
 vi.mock("../../../renderer/services/inlineCompletionProvider", () => ({
@@ -280,5 +288,24 @@ describe("CodeEditor M5 回调与抑制", () => {
     });
     expect(harness.current!.editor.getModel()).toBe(modelA);
     expect(harness.current!.editor.getValue()).toBe("AAA");
+  });
+});
+
+describe("CodeEditor 行内补全开关", () => {
+  beforeEach(() => {
+    registerGhostText.mockClear();
+  });
+
+  it("行内补全关闭时不注册 Ghost Text 提供者", () => {
+    completionAvailable.value = false;
+    render(<CodeEditor file={{ path: "/ws/A.ts", content: "A" }} onContentChange={vi.fn()} />);
+    expect(registerGhostText).not.toHaveBeenCalled();
+  });
+
+  it("行内补全开放时才注册", () => {
+    completionAvailable.value = true;
+    render(<CodeEditor file={{ path: "/ws/A.ts", content: "A" }} onContentChange={vi.fn()} />);
+    expect(registerGhostText).toHaveBeenCalledTimes(1);
+    completionAvailable.value = false;
   });
 });

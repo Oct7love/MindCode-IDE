@@ -21,6 +21,7 @@ import {
   acceptCompletionLine,
 } from "../services/inlineCompletionProvider";
 import { registerStreamingCompletionProvider } from "../services/streamingCompletionProvider";
+import { isInlineCompletionAvailable } from "../../shared/models/catalog";
 import { useLSP } from "../hooks/useLSP";
 import { createNamedLogger } from "../utils/logger";
 
@@ -381,7 +382,8 @@ export const CodeEditor = forwardRef<CodeEditorHandle, CodeEditorProps>(function
 
   // 注册 Ghost Text 补全提供者（流式补全 via IPC）
   useEffect(() => {
-    if (!enableGhostText) return;
+    // 行内补全第一期关闭：不注册提供者，就不会向主进程发补全请求
+    if (!enableGhostText || !isInlineCompletionAvailable()) return;
 
     inlineCompletionDisposable?.dispose();
     inlineCompletionDisposable = registerStreamingCompletionProvider(
