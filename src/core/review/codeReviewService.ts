@@ -1,3 +1,4 @@
+import { DEFAULT_CHAT_MODEL } from "../../shared/models/catalog";
 // AI 代码审查服务 - 安全漏洞检测、性能问题识别、代码规范检查
 
 // ==================== 类型定义 ====================
@@ -322,7 +323,7 @@ ${content
 FIX: <修复后的代码>
 REASON: <解释>`;
     try {
-      const res = await window.mindcode.ai.chat("claude-sonnet-4-5-20250929", [
+      const res = await window.mindcode.ai.chat(DEFAULT_CHAT_MODEL, [
         { role: "user", content: prompt },
       ]);
       if (res.success && res.data) {

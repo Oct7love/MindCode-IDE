@@ -6,6 +6,7 @@
 import React, { useState, useRef, useEffect, useCallback } from "react";
 import * as monaco from "monaco-editor";
 import "./InlineChatWidget.css";
+import { DEFAULT_CHAT_MODEL } from "@shared/models/catalog";
 
 interface InlineChatWidgetProps {
   editor: monaco.editor.IStandaloneCodeEditor;
@@ -107,7 +108,7 @@ ${contextCode}
     ];
 
     if (window.mindcode?.ai?.chatStream) {
-      window.mindcode.ai.chatStream("claude-sonnet-4-5-20250929", allMessages, {
+      window.mindcode.ai.chatStream(DEFAULT_CHAT_MODEL, allMessages, {
         onToken: (token) => setStreamingContent((prev) => prev + token),
         onComplete: (result) => {
           setMessages((prev) => [...prev, { role: "assistant", content: result }]);

@@ -1,6 +1,7 @@
 /**
  * Constants - 全局常量配置
  */
+import { DEFAULT_CHAT_MODEL } from "@shared/models/catalog";
 
 // 应用信息
 export const APP_NAME = "MindCode";
@@ -140,7 +141,7 @@ export const EDITOR_DEFAULTS = {
 // AI 默认配置
 export const AI_DEFAULTS = {
   provider: "local",
-  model: "claude-sonnet-4-5-20250929",
+  model: DEFAULT_CHAT_MODEL,
   temperature: 0.7,
   maxTokens: 4096,
   topP: 1,

@@ -5,6 +5,7 @@ import {
   saveConversations,
 } from "@services/conversationPersistence";
 import { createNamedLogger } from "../utils/logger";
+import { DEFAULT_CHAT_MODEL } from "@shared/models/catalog";
 import type { FileChange } from "../components/AIPanel/MultiFileChanges";
 
 const log = createNamedLogger("AIStore");
@@ -156,9 +157,6 @@ interface AIState {
   thinkingUIData: Partial<ThinkingUIData> | null; // 当前流式 Thinking UI 数据
   thinkingUIStartTime: number | null; // Thinking UI 开始时间
   useThinkingUIMode: boolean; // 是否启用 Thinking UI 模式
-  // 智能模型路由
-  useSmartRouting: boolean; // 是否启用智能路由（自动选择 Haiku/Sonnet/Opus）
-  lastRoutingDecision: { model: string; taskType: string; reason: string } | null; // 上次路由决策
 }
 
 interface AIActions {
@@ -206,16 +204,11 @@ interface AIActions {
   setThinkingUIStartTime: (time: number | null) => void;
   setUseThinkingUIMode: (use: boolean) => void;
   updateLastMessageThinkingUI: (data: ThinkingUIData) => void;
-  // 智能模型路由
-  setUseSmartRouting: (use: boolean) => void;
-  setLastRoutingDecision: (
-    decision: { model: string; taskType: string; reason: string } | null,
-  ) => void;
   // T22: 多文件编辑
   updateMessageFileChanges: (messageId: string, changes: FileChange[]) => void;
 }
 
-const DEFAULT_MODEL = "claude-opus-4-6";
+const DEFAULT_MODEL = DEFAULT_CHAT_MODEL;
 
 // 流式文本缓冲区：批量刷入 zustand state（16ms ≈ 60fps），避免逐 token 触发 React 重渲染
 let _streamBuf = "";
@@ -288,9 +281,6 @@ export const useAIStore = create<AIState & AIActions>((set, get) => {
     thinkingUIData: null,
     thinkingUIStartTime: null,
     useThinkingUIMode: false, // 默认关闭，可通过设置开启
-    // 智能模型路由
-    useSmartRouting: false, // 默认关闭，选什么模型就用什么模型
-    lastRoutingDecision: null,
 
     setMode: (mode) => set((state) => ({ mode, model: state.modelByMode[mode] })),
     setModel: (model) =>
@@ -598,11 +588,6 @@ export const useAIStore = create<AIState & AIActions>((set, get) => {
         saveConversations(updatedConversations);
         return { conversations: updatedConversations };
       }),
-
-    // 智能模型路由
-    setUseSmartRouting: (useSmartRouting) => set({ useSmartRouting }),
-
-    setLastRoutingDecision: (lastRoutingDecision) => set({ lastRoutingDecision }),
 
     // T22: 按 messageId 更新消息的 fileChanges
     updateMessageFileChanges: (messageId, changes) =>

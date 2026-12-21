@@ -116,13 +116,8 @@ export interface AIConversation {
   createdAt: number;
   updatedAt: number;
 }
-export type AIModel =
-  | "claude-sonnet-4-5"
-  | "gpt-4o"
-  | "gpt-4o-mini"
-  | "gemini-1.5-pro"
-  | "codesuc-sonnet"
-  | string;
+/** 模型 ID；可选值见 src/shared/models/catalog.ts */
+export type AIModel = string;
 export interface AIConfig {
   provider: string;
   model: AIModel;

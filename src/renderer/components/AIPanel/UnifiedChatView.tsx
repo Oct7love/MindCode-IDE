@@ -20,6 +20,7 @@ import { AssistantMessage } from "./AssistantMessage";
 import "../../styles/chat-tokens.css";
 import "../../styles/markdown.css";
 import "./UnifiedChatView.css";
+import { modelsWith } from "@shared/models/catalog";
 
 const MODE_OPTIONS: { mode: AIMode; icon: string; label: string; shortcut?: string }[] = [
   { mode: "agent", icon: "∞", label: "Agent", shortcut: "Ctrl+I" },
@@ -28,15 +29,8 @@ const MODE_OPTIONS: { mode: AIMode; icon: string; label: string; shortcut?: stri
   { mode: "chat", icon: "◇", label: "Ask" },
 ];
 
-// 支持图片的模型列表
-const VISION_CAPABLE_MODELS = [
-  "claude-opus-4-6",
-  "claude-sonnet-4-5-20250929",
-  "claude-haiku-4-5-20251001",
-  "claude-opus-4-6",
-  "claude-sonnet-4-5-20250929",
-  "claude-haiku-4-5-20251001",
-];
+// 支持图片的模型列表（来自模型目录）
+const VISION_CAPABLE_MODELS = modelsWith("vision");
 
 // 图片预览组件 - 处理加载状态和错误，支持自动回退
 const ImagePreview: React.FC<{

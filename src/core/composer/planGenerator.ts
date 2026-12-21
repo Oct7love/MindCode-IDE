@@ -4,6 +4,7 @@
  */
 
 import type { RefactorRequest, ExecutionPlan, ImpactAnalysis } from "./types";
+import { DEFAULT_CHAT_MODEL } from "../../shared/models/catalog";
 
 /** 计划生成配置 */
 export interface PlanGeneratorConfig {
@@ -18,7 +19,7 @@ export interface PlanGeneratorConfig {
 const DEFAULT_CONFIG: PlanGeneratorConfig = {
   maxSteps: 20,
   detectDependencies: true,
-  model: "claude-sonnet-4-5",
+  model: DEFAULT_CHAT_MODEL,
 };
 
 /**

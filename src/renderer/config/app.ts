@@ -1,6 +1,7 @@
 /**
  * App Config - 应用全局配置
  */
+import { DEFAULT_CHAT_MODEL } from "@shared/models/catalog";
 
 export const APP_CONFIG = {
   name: "MindCode",
@@ -31,7 +32,7 @@ export const APP_CONFIG = {
 
   // AI 默认配置
   ai: {
-    defaultModel: "claude-sonnet-4-5-20250929",
+    defaultModel: DEFAULT_CHAT_MODEL,
     defaultProvider: "claude",
     maxTokens: 4096,
     temperature: 0.3,

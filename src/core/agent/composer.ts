@@ -8,6 +8,7 @@ import type { TaskPlanner } from "./planner";
 import { createPlanner } from "./planner";
 import type { CheckpointManager } from "./checkpointManager";
 import { getCheckpointManager } from "./checkpointManager";
+import { DEFAULT_CHAT_MODEL } from "../../shared/models/catalog";
 
 // ============ 类型定义 ============
 
@@ -34,7 +35,7 @@ export interface ComposerConfig {
 }
 
 const DEFAULT_CONFIG: ComposerConfig = {
-  model: "claude-sonnet-4-5",
+  model: DEFAULT_CHAT_MODEL,
   maxFiles: 20,
   autoCheckpoint: true,
   validateBeforeApply: true,

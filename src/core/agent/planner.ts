@@ -4,6 +4,7 @@
  */
 
 import type { TaskPlan, SubTask, TaskType, TaskPriority, TaskStatus } from "./types";
+import { DEFAULT_CHAT_MODEL } from "../../shared/models/catalog";
 
 /** 规划器配置 */
 export interface PlannerConfig {
@@ -20,7 +21,7 @@ export interface PlannerConfig {
 const DEFAULT_PLANNER_CONFIG: PlannerConfig = {
   maxSubtasks: 20,
   autoDetectDependencies: true,
-  model: "claude-sonnet-4-5",
+  model: DEFAULT_CHAT_MODEL,
   maxTokens: 100000,
 };
 

@@ -21,30 +21,17 @@ import {
   buildThinkingUserPrompt,
   parseThinkingOutput,
 } from "../../../../core/ai/thinking-prompt";
-import { ModelRouter } from "../../../../core/ai/model-router";
 import type { ToolCallInfo } from "@shared/types/ai";
 import { agentToolService } from "../../../services/agentToolService";
 import { collectCodebaseContext, formatCodebaseContext } from "../../../services/indexService";
 import { messageCompressor } from "../../../../core/ai/messageCompressor";
+import { PROVIDER_LABELS, familyOf, getModel, modelsWith } from "@shared/models/catalog";
 
 const log = createNamedLogger("ChatEngine");
 
-// 模型上下文窗口大小（token 数）
-const MODEL_CONTEXT_WINDOWS: Record<string, number> = {
-  claude: 180000,
-  codesuc: 180000, // 已弃用，保留兼容
-  gemini: 900000,
-  deepseek: 120000,
-  glm: 128000,
-  gpt: 120000,
-};
-
-/** 根据模型名获取上下文窗口大小 */
+/** 模型的上下文窗口大小（token 数），来自模型目录 */
 function getContextWindow(model: string): number {
-  for (const [prefix, limit] of Object.entries(MODEL_CONTEXT_WINDOWS)) {
-    if (model.startsWith(prefix)) return limit;
-  }
-  return 100000;
+  return getModel(model)?.contextWindow ?? 200000;
 }
 
 // 模式工具权限映射 - 对标 Cursor 的模式差异化设计
@@ -90,16 +77,8 @@ const MODE_TOOLS: Record<AIMode, string[]> = {
   ], // Debug: 只读+执行
 };
 
-// 支持图片/视觉的模型列表（Claude Vision API 格式）
-const VISION_CAPABLE_MODELS = [
-  "claude-opus-4-6",
-  "claude-sonnet-4-5-20250929",
-  "claude-haiku-4-5-20251001",
-  "claude-opus-4-6",
-  "claude-sonnet-4-5-20250929",
-  "claude-haiku-4-5-20251001",
-  // OpenAI 也支持，但格式不同，暂不处理
-];
+// 支持图片/视觉的模型列表（来自模型目录）
+const VISION_CAPABLE_MODELS = modelsWith("vision");
 
 // 检测是否是询问模型身份的问题
 const isModelIdentityQuestion = (text: string): boolean => {
@@ -134,17 +113,10 @@ const containsModelIdentity = (text: string): boolean => {
 };
 
 // 生成模型身份信息后缀
-const getModelInfoSuffix = (modelId: string, modelName: string, provider: string): string => {
-  // 获取实际调用的底层模型（用于特价渠道等）
-  const actualModelMap: Record<string, string> = {
-    "codesuc-opus": "claude-opus-4-6",
-    "codesuc-sonnet": "claude-sonnet-4-5-20250929",
-    "codesuc-haiku": "claude-haiku-4-5-20251001",
-  };
-  const actualModel = actualModelMap[modelId] || modelId;
-  const isProxy = actualModel !== modelId;
-
-  return `\n\n---\n📊 **模型信息**\n- 显示名称: ${modelName}\n- 实际模型: \`${actualModel}\`\n- 服务商: ${provider}${isProxy ? "\n- 渠道类型: 特价代理" : ""}`;
+const getModelInfoSuffix = (modelId: string, modelName: string): string => {
+  const family = familyOf(modelId);
+  const provider = family ? PROVIDER_LABELS[family] : "未知";
+  return `\n\n---\n📊 **模型信息**\n- 显示名称: ${modelName}\n- 实际模型: \`${modelId}\`\n- 服务商: ${provider}`;
 };
 
 interface ToolResult {
@@ -195,17 +167,8 @@ export function useChatEngine(options: ChatEngineOptions) {
     updateLastMessageThinkingUI,
     // 对话切换相关
     activeConversationId,
-    // 智能模型路由
-    useSmartRouting,
-    setLastRoutingDecision,
   } = useAIStore();
   const { workspaceRoot, getActiveFile } = useFileStore();
-
-  // 模型路由器实例
-  const routerRef = useRef<ModelRouter | null>(null);
-  if (!routerRef.current || routerRef.current["primaryModel"] !== model) {
-    routerRef.current = new ModelRouter(model);
-  }
 
   const stopStreamRef = useRef<(() => void) | null>(null);
   const abortRef = useRef(false);
@@ -511,14 +474,6 @@ export function useChatEngine(options: ChatEngineOptions) {
     const activeFile = getActiveFile();
     const modelInfo = MODELS.find((m) => m.id === model) || MODELS[0];
 
-    // 获取实际模型名称
-    const actualModelMap: Record<string, string> = {
-      "codesuc-opus": "claude-opus-4-6",
-      "codesuc-sonnet": "claude-sonnet-4-5-20250929",
-      "codesuc-haiku": "claude-haiku-4-5-20251001",
-    };
-    const _actualModel = actualModelMap[model] || model;
-
     // 上下文信息
     const context = workspaceRoot
       ? `[工作区: ${workspaceRoot}${activeFile ? `, 当前文件: ${activeFile.path}` : ""}]`
@@ -814,29 +769,8 @@ ${thinkingProtocol}`;
       // 先检查是否会使用工具（基于用户选择的主模型）
       const willUseTools = tools.length > 0 && TOOL_CAPABLE_MODELS.includes(model);
 
-      // 智能模型路由：根据任务类型自动选择最优模型
-      // 关键：如果会使用工具，说明是复杂任务，应该用主模型
-      let effectiveModel = model;
-      if (useSmartRouting && routerRef.current) {
-        routerRef.current.setEnabled(true);
-        routerRef.current.setPrimaryModel(model);
-        const routingResult = routerRef.current.route(userContent, {
-          isFirstRound: true,
-          messageCount: messages.length,
-          useTools: willUseTools, // 传入工具使用信息
-        });
-        effectiveModel = routingResult.model;
-        setLastRoutingDecision({
-          model: routingResult.model,
-          taskType: routingResult.taskType,
-          reason: routingResult.reason,
-        });
-        if (effectiveModel !== model) {
-          log.info(
-            `智能路由: ${model} → ${effectiveModel} (任务: ${routingResult.taskType}, 使用工具: ${willUseTools})`,
-          );
-        }
-      }
+      // 不换模型：用户选了哪个模型就用哪个
+      const effectiveModel = model;
 
       // 调试日志
       log.debug(
@@ -1086,7 +1020,7 @@ ${thinkingProtocol}`;
             let finalSuffix = "";
             // 如果是询问模型身份的问题，追加实际模型信息
             if (askingModelIdentity) {
-              finalSuffix += getModelInfoSuffix(model, modelInfo.name, modelInfo.provider);
+              finalSuffix += getModelInfoSuffix(model, modelInfo.name);
             }
             // 清理 thinking 标签后保存，保留思考内容
             const savedThinking = useAIStore.getState().thinkingText;
@@ -1177,7 +1111,7 @@ ${thinkingProtocol}`;
               // Thinking UI 模式下，final_answer 作为消息内容
               let suffix = "";
               if (askingModelIdentity) {
-                suffix += getModelInfoSuffix(model, modelInfo.name, modelInfo.provider);
+                suffix += getModelInfoSuffix(model, modelInfo.name);
               }
               updateLastMessage(parsed.final_answer + suffix, { thinkingUI: parsed });
             } else {
@@ -1211,7 +1145,7 @@ ${thinkingProtocol}`;
             let suffix = "";
             // 如果是询问模型身份的问题，追加实际模型信息
             if (askingModelIdentity) {
-              suffix += getModelInfoSuffix(model, modelInfo.name, modelInfo.provider);
+              suffix += getModelInfoSuffix(model, modelInfo.name);
             }
             const savedThinking = useAIStore.getState().thinkingText; // 保存思考内容
             updateLastMessage(cleanedText + suffix, {

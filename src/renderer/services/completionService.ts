@@ -4,6 +4,7 @@
  */
 
 import { completionCache } from "./completionCache";
+import { DEFAULT_FAST_MODEL } from "@shared/models/catalog";
 
 export interface CompletionRequest {
   file_path: string;
@@ -72,13 +73,13 @@ class CompletionService {
         code: request.content,
         cursorLine: request.cursor_line,
         cursorColumn: request.cursor_column,
-        model: "claude-haiku-4-5-20251001",
+        model: DEFAULT_FAST_MODEL,
       });
       if (result.success && result.data) {
         return {
           completion: result.data,
           finish_reason: "complete",
-          model: "claude-haiku-4-5-20251001",
+          model: DEFAULT_FAST_MODEL,
           latency_ms: Date.now() - startTime,
           cached: result.cached || false,
         };

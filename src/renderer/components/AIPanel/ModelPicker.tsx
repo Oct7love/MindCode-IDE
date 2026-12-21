@@ -1,6 +1,7 @@
 import React, { useState, useRef, useEffect, useCallback, memo } from "react";
 import ReactDOM from "react-dom";
 import "./ModelPicker.css";
+import { MODEL_CATALOG, PROVIDER_NAMES } from "@shared/models/catalog";
 
 export interface ModelInfo {
   id: string;
@@ -11,125 +12,29 @@ export interface ModelInfo {
   toolCapable?: boolean;
 }
 
-export const MODELS: ModelInfo[] = [
-  // Claude 系列 (智能路由：Opus/Sonnet 简单任务自动调用 Haiku)
-  {
-    id: "claude-opus-4-6",
-    name: "Claude Opus 4.6",
-    icon: "🧠",
-    desc: "最强思维 (含智能路由)",
-    provider: "claude",
-    toolCapable: true,
-  },
-  {
-    id: "claude-sonnet-4-5-20250929",
-    name: "Claude Sonnet 4.5",
-    icon: "💡",
-    desc: "代码推理 (含智能路由)",
-    provider: "claude",
-    toolCapable: true,
-  },
-  {
-    id: "claude-haiku-4-5-20251001",
-    name: "Claude Haiku 4.5",
-    icon: "⚡",
-    desc: "快速响应",
-    provider: "claude",
-    toolCapable: true,
-  },
-  // Gemini 系列 (novai.su 渠道，模型ID需要[次]前缀)
-  {
-    id: "[次]gemini-2.5-pro",
-    name: "Gemini 2.5 Pro",
-    icon: "🎯",
-    desc: "强大推理",
-    provider: "gemini",
-    toolCapable: true,
-  },
-  {
-    id: "[次]gemini-2.5-pro-thinking",
-    name: "Gemini 2.5 Pro Thinking",
-    icon: "🧠",
-    desc: "深度思维",
-    provider: "gemini",
-    toolCapable: true,
-  },
-  {
-    id: "[次]gemini-3-flash-preview",
-    name: "Gemini 3 Flash",
-    icon: "⚡",
-    desc: "极速预览",
-    provider: "gemini",
-    toolCapable: true,
-  },
-  {
-    id: "[次]gemini-3-pro-preview",
-    name: "Gemini 3 Pro",
-    icon: "💎",
-    desc: "最新旗舰",
-    provider: "gemini",
-    toolCapable: true,
-  },
-  {
-    id: "[次]gemini-3-pro-preview-thinking",
-    name: "Gemini 3 Pro Thinking",
-    icon: "🧠",
-    desc: "深度推理",
-    provider: "gemini",
-    toolCapable: true,
-  },
-  // DeepSeek 系列
-  {
-    id: "deepseek-chat",
-    name: "DeepSeek V3",
-    icon: "🐋",
-    desc: "性价比高",
-    provider: "deepseek",
-    toolCapable: true,
-  },
-  {
-    id: "deepseek-coder",
-    name: "DeepSeek Coder",
-    icon: "💻",
-    desc: "代码专家",
-    provider: "deepseek",
-    toolCapable: true,
-  },
-  {
-    id: "deepseek-reasoner",
-    name: "DeepSeek R2",
-    icon: "🧠",
-    desc: "深度推理",
-    provider: "deepseek",
-    toolCapable: true,
-  },
-  // GLM 系列
-  {
-    id: "glm-5",
-    name: "GLM-5",
-    icon: "🏆",
-    desc: "744B 旗舰，Coding & Agent",
-    provider: "glm",
-    toolCapable: true,
-  },
-  {
-    id: "glm-4.7",
-    name: "GLM-4.7",
-    icon: "🔮",
-    desc: "高智能旗舰",
-    provider: "glm",
-    toolCapable: true,
-  },
-  {
-    id: "glm-4.7-flashx",
-    name: "GLM-4.7 FlashX",
-    icon: "⚡",
-    desc: "轻量高速",
-    provider: "glm",
-    toolCapable: true,
-  },
-  // codesuc 已弃用，模型列表中不再显示
-];
+/** 按型号名里的关键词选图标（不写死模型 ID，目录变了这里不用改） */
+function iconFor(label: string): string {
+  const icons: [string, string][] = [
+    ["Fable", "✨"],
+    ["Opus", "🧠"],
+    ["Sonnet", "💡"],
+    ["Haiku", "⚡"],
+    ["Astra", "🌟"],
+    ["Sol", "☀️"],
+    ["Luna", "🌙"],
+  ];
+  return icons.find(([key]) => label.includes(key))?.[1] ?? "🤖";
+}
+
+// 模型清单来自统一的模型目录（src/shared/models/catalog.ts），这里只补上界面用的图标
+export const MODELS: ModelInfo[] = MODEL_CATALOG.map((m) => ({
+  id: m.id,
+  name: m.label,
+  icon: iconFor(m.label),
+  desc: m.desc,
+  provider: PROVIDER_NAMES[m.family],
+  toolCapable: m.capabilities.tools,
+}));
 
 // 支持工具调用的模型列表
 export const TOOL_CAPABLE_MODELS = MODELS.filter((m) => m.toolCapable).map((m) => m.id);
@@ -182,9 +87,6 @@ const Dropdown: React.FC<DropdownProps> = ({ anchorRef, models, current, onSelec
     };
   }, [onClose, anchorRef]);
 
-  const normalModels = models;
-  const specialModels: ModelInfo[] = [];
-
   // 计算位置：放在按钮上方，超出视口时右对齐
   const getStyle = (): React.CSSProperties => {
     if (!anchorRef.current) return {};
@@ -201,7 +103,7 @@ const Dropdown: React.FC<DropdownProps> = ({ anchorRef, models, current, onSelec
 
   return ReactDOM.createPortal(
     <div ref={ref} className="ai-model-dropdown" style={getStyle()} role="listbox">
-      {normalModels.map((m) => (
+      {models.map((m) => (
         <button
           key={m.id}
           className={`ai-model-option ${m.id === current ? "active" : ""}`}
@@ -221,33 +123,6 @@ const Dropdown: React.FC<DropdownProps> = ({ anchorRef, models, current, onSelec
           )}
         </button>
       ))}
-      {specialModels.length > 0 && (
-        <>
-          <div className="ai-model-divider">
-            <span>💎 特价渠道</span>
-          </div>
-          {specialModels.map((m) => (
-            <button
-              key={m.id}
-              className={`ai-model-option special ${m.id === current ? "active" : ""}`}
-              onClick={() => onSelect(m.id)}
-              role="option"
-              aria-selected={m.id === current}
-            >
-              <span className="ai-model-option-icon">{m.icon}</span>
-              <div className="ai-model-option-info">
-                <span className="ai-model-option-name">{m.name}</span>
-                <span className="ai-model-option-desc">{m.desc}</span>
-              </div>
-              {m.id === current && (
-                <svg viewBox="0 0 16 16" width="14" height="14" fill="currentColor">
-                  <path d="M13.78 4.22a.75.75 0 010 1.06l-7.25 7.25a.75.75 0 01-1.06 0L2.22 9.28a.75.75 0 011.06-1.06L6 10.94l6.72-6.72a.75.75 0 011.06 0z" />
-                </svg>
-              )}
-            </button>
-          ))}
-        </>
-      )}
     </div>,
     document.body,
   );

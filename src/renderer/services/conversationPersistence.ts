@@ -5,15 +5,17 @@
  */
 import type { Conversation } from "@stores/useAIStore";
 import { mindcodeDB } from "@services/indexedDB";
+import { resolveModelId } from "@shared/models/catalog";
 
 const STORAGE_KEY = "mindcode-ai-conversations";
 const IDB_STORE = "settings";
 const IDB_KEY = "conversations";
 
-/** 反序列化对话（统一 timestamp → Date） */
+/** 反序列化对话（统一 timestamp → Date；已删除的旧模型换成默认模型） */
 function deserialize(parsed: Record<string, unknown>[]): Conversation[] {
   return parsed.map((c: Record<string, unknown>) => ({
     ...c,
+    model: resolveModelId(typeof c.model === "string" ? c.model : null),
     messages: ((c.messages as Record<string, unknown>[]) || []).map((m) => ({
       ...m,
       timestamp: new Date(m.timestamp as string | number),

@@ -6,6 +6,7 @@ import {
   type ReviewIssue,
 } from "../services/codeReviewService";
 import { getRawErrorMessage } from "../../shared/utils/errors";
+import { DEFAULT_FAST_MODEL } from "@shared/models/catalog";
 
 interface GitFile {
   path: string;
@@ -308,7 +309,7 @@ export const GitPanel: React.FC<GitPanelProps> = ({ workspacePath }) => {
 Diff:
 ${diffSummary.slice(0, 3000)}`;
 
-      const result = await window.mindcode.ai.chat("claude-haiku-4-5-20251001", [
+      const result = await window.mindcode.ai.chat(DEFAULT_FAST_MODEL, [
         { role: "user", content: prompt },
       ]);
       if (result?.success && result.data) {

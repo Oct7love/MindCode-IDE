@@ -21,7 +21,7 @@ import {
   acceptCompletionLine,
 } from "../services/inlineCompletionProvider";
 import { registerStreamingCompletionProvider } from "../services/streamingCompletionProvider";
-import { isInlineCompletionAvailable } from "../../shared/models/catalog";
+import { DEFAULT_CHAT_MODEL, isInlineCompletionAvailable } from "../../shared/models/catalog";
 import { useLSP } from "../hooks/useLSP";
 import { createNamedLogger } from "../utils/logger";
 
@@ -332,7 +332,7 @@ export const CodeEditor = forwardRef<CodeEditorHandle, CodeEditorProps>(function
     wordWrap = "off",
     fontSize = 12, // 紧凑模式
     enableGhostText = true,
-    completionModel: _completionModel = "gemini-2.5-flash-lite", // 使用 Gemini 2.5 Flash Lite 做代码补全
+    completionModel: _completionModel,
     workspacePath,
     onLSPStatusChange,
     onAIEdit,
@@ -735,10 +735,10 @@ export const CodeEditor = forwardRef<CodeEditorHandle, CodeEditorProps>(function
         onAIEdit(prompt, code, callbacks);
       } else if (window.mindcode?.ai?.chatStream) {
         window.mindcode.ai.chatStream(
-          "claude-sonnet-4-5-20250929",
+          DEFAULT_CHAT_MODEL,
           [{ role: "user", content: prompt }],
           callbacks,
-        ); // 内联编辑使用 Claude 4.5 Sonnet
+        ); // 内联编辑使用默认聊天模型
       } else {
         setTimeout(() => callbacks.onComplete(code + "\n// AI 编辑示例"), 500); // 开发模式 fallback
       }
