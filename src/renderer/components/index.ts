@@ -3,7 +3,6 @@
  */
 
 // UI 基础组件
-export { SettingsPanel } from "./SettingsPanel";
 export { ToastProvider, useToast, toast } from "./Toast";
 export { Breadcrumb } from "./Breadcrumb";
 export { ProgressProvider, useProgress, ProgressBar } from "./ProgressBar";

@@ -4,26 +4,15 @@
 
 import type { Tiktoken, TiktokenEncoding } from "tiktoken";
 import { get_encoding, encoding_for_model } from "tiktoken";
+import { familyOf } from "../../shared/models/catalog";
 
 // 缓存编码器实例
 const encoderCache = new Map<string, Tiktoken>();
 
-// 模型到编码器的映射
-const modelEncodingMap: Record<string, TiktokenEncoding> = {
-  // GPT-4 系列
-  "gpt-4": "cl100k_base",
-  "gpt-4-turbo": "cl100k_base",
-  "gpt-4o": "o200k_base",
-  "gpt-4o-mini": "o200k_base",
-  // GPT-3.5 系列
-  "gpt-3.5-turbo": "cl100k_base",
-  // Claude 系列 (使用 cl100k_base 作为近似)
-  claude: "cl100k_base",
-  "claude-opus": "cl100k_base",
-  "claude-sonnet": "cl100k_base",
-  // 其他模型默认使用 cl100k_base
-  default: "cl100k_base",
-};
+/** 按模型系列选编码：GPT 用 o200k_base；Claude 没有公开的分词器，用 cl100k_base 近似 */
+function encodingFor(model?: string): TiktokenEncoding {
+  return model && familyOf(model) === "gpt" ? "o200k_base" : "cl100k_base";
+}
 
 /**
  * 获取指定模型的编码器
@@ -50,9 +39,8 @@ function getEncoder(model?: string): Tiktoken {
       }
     }
 
-    // 使用映射表查找编码
-    const encodingName = modelEncodingMap[model || "default"] || modelEncodingMap["default"];
-    encoder = get_encoding(encodingName);
+    // tiktoken 不认识的模型名：按系列选编码
+    encoder = get_encoding(encodingFor(model));
     encoderCache.set(key, encoder);
     return encoder;
   } catch (error) {

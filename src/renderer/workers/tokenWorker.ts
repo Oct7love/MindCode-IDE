@@ -16,13 +16,10 @@ interface TokenResponse {
 }
 
 // 简单的 token 估算（用于 Worker 环境）
-function estimateTokens(text: string, model?: string): number {
-  // 根据模型调整估算系数
-  const isChineseModel = model?.includes("glm") || model?.includes("deepseek");
+function estimateTokens(text: string, _model?: string): number {
   const chineseChars = (text.match(/[\u4e00-\u9fff]/g) || []).length;
   const otherChars = text.length - chineseChars;
-  if (isChineseModel) return Math.ceil(chineseChars * 0.7 + otherChars / 4); // 中文模型对中文更高效
-  return Math.ceil(chineseChars / 1.5 + otherChars / 4); // 英文模型标准估算
+  return Math.ceil(chineseChars / 1.5 + otherChars / 4);
 }
 
 // Worker 消息处理

@@ -84,7 +84,6 @@ export const LazyComponents = {
   PluginPanel: createLazyComponent(() => import("../components/PluginPanel")),
 
   // 设置相关
-  SettingsPanel: createLazyComponent(() => import("../components/SettingsPanel")),
   ThemeManager: createLazyComponent(() => import("../components/ThemeManager")),
   KeybindingManager: createLazyComponent(() => import("../components/KeybindingManager")),
 
@@ -105,7 +104,6 @@ export function preloadCriticalComponents() {
     // 预加载常用组件
     import("../components/GitPanel");
     import("../components/PluginPanel");
-    import("../components/SettingsPanel");
   };
 
   if ("requestIdleCallback" in window) {

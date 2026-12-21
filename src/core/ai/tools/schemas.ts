@@ -395,7 +395,7 @@ export function getToolsForMode(mode: "chat" | "agent" | "plan" | "debug"): Tool
 
 export function formatToolsForProvider(
   tools: ToolSchema[],
-  provider: "claude" | "openai" | "gemini",
+  provider: "claude" | "openai",
 ): unknown[] {
   // 转换为各 Provider 格式
   if (provider === "claude")
@@ -409,15 +409,5 @@ export function formatToolsForProvider(
       type: "function",
       function: { name: t.name, description: t.description, parameters: t.parameters },
     }));
-  if (provider === "gemini")
-    return [
-      {
-        functionDeclarations: tools.map((t) => ({
-          name: t.name,
-          description: t.description,
-          parameters: t.parameters,
-        })),
-      },
-    ];
   return tools;
 }

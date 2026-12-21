@@ -13,7 +13,6 @@ export function preloadCriticalComponents() {
     // 预加载常用组件
     import("../components/GitPanel").catch(() => {});
     import("../components/PluginPanel").catch(() => {});
-    import("../components/SettingsPanel").catch(() => {});
   };
 
   if ("requestIdleCallback" in window) {

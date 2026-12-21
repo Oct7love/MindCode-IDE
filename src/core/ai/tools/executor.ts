@@ -198,7 +198,7 @@ export class ToolExecutor {
 
 export function parseToolCalls(
   response: Record<string, unknown>,
-  provider: "claude" | "openai" | "gemini",
+  provider: "claude" | "openai",
 ): ToolCall[] {
   // 解析 Provider 返回的工具调用
   const calls: ToolCall[] = [];
@@ -230,30 +230,12 @@ export function parseToolCalls(
           /* 忽略解析失败 */
         }
       });
-    } else if (provider === "gemini") {
-      const candidates = resp.candidates as Array<Record<string, unknown>> | undefined;
-      const parts = (candidates?.[0]?.content as Record<string, unknown>)?.parts as
-        | Array<Record<string, unknown>>
-        | undefined;
-      parts
-        ?.filter((p: Record<string, unknown>) => p.functionCall)
-        .forEach((p: Record<string, unknown>, i: number) => {
-          const fc = p.functionCall as Record<string, unknown>;
-          calls.push({
-            id: `gemini-${i}`,
-            name: fc.name as string,
-            arguments: (fc.args as Record<string, unknown>) || {},
-          });
-        });
     }
   }
   return calls;
 }
 
-export function formatToolResults(
-  results: ToolResult[],
-  provider: "claude" | "openai" | "gemini",
-): unknown {
+export function formatToolResults(results: ToolResult[], provider: "claude" | "openai"): unknown {
   // 格式化工具结果给 Provider
   if (provider === "claude")
     return results.map((r) => ({
@@ -267,11 +249,5 @@ export function formatToolResults(
       tool_call_id: r.id,
       content: JSON.stringify(r.success ? r.data : { error: r.error }),
     }));
-  if (provider === "gemini")
-    return {
-      parts: results.map((r) => ({
-        functionResponse: { name: r.name, response: r.success ? r.data : { error: r.error } },
-      })),
-    };
   return results;
 }
