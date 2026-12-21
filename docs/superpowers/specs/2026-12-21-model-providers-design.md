@@ -68,7 +68,7 @@
 内置的官方型号（计划阶段逐个按官网核对确切 ID，并在目录文件里注明核对日期和来源链接）：
 
 - **Claude**（Anthropic 官方）：`claude-fable-5-2`、`claude-opus-5-5`、`claude-sonnet-5-5`、`claude-haiku-5-5`。
-- **GPT**（OpenAI 官方）：GPT-6.3 Astra（旗舰）、GPT-6.2 Sol（均衡）、GPT-6 Luna（低价大批量）。确切 ID 以 `developers.openai.com/api/docs/models` 为准。
+- **GPT**（OpenAI 官方，ID 已在官网各型号页核实）：`gpt-6.3-astra`（旗舰）、`gpt-6.2-sol`（均衡）、`gpt-6-luna`（低价大批量）。
 - **Bedrock 上的 Claude**：使用推理配置文件 ID，如 `global.anthropic.claude-opus-5-5`、`global.anthropic.claude-haiku-5-5`；Sonnet 5.5 的配置文件 ID 搜索时未找到官方确认，计划阶段必须核实，核实不了就不内置。
 
 **目录外的模型**（中转站常有带日期、`-thinking` 后缀或别名的 ID）（我的决定）：按 ID 前缀判断系列，`claude-` 开头的按 Claude 规则、`gpt-` 开头的按 GPT 规则；能力默认 `tools` 和 `vision` 都开启，用户可以在供应商的模型列表里逐个关掉。请求参数只看系列、不看协议：**任何 Claude 模型都不发 `temperature`、`top_p`、`top_k`**，即使走的是 OpenAI 格式的中转站。
@@ -138,7 +138,7 @@
 ### 5.6 删除的内容（第一期）
 
 - `src/core/ai/providers/` 下的 `gemini.ts`、`deepseek.ts`、`glm.ts`、`codesuc.ts`，以及 `config.ts`、`llm-client.ts`、`ai-handlers.ts`、`model-router.ts`、`base.ts` 中与它们相关的配置、回退链、前缀路由、模型映射。
-- `@google/generative-ai` 依赖（确认没有其他引用后）。
+- `@google/generative-ai` 依赖：代码里已无引用，但**第一期不动 `package.json`**（用户在这个文件里有未提交的改动），留给用户之后自己运行 `npm uninstall @google/generative-ai`。
 - 启动时对 Codesuc 的能力探测（审计记录过这个启动时自动外发的请求）。
 - `.env.example` 中对应的变量说明。
 
@@ -167,8 +167,39 @@
 - `refusal` 停止原因在界面上的提示文案。
 - 设置页的具体样式，沿用现有设置页风格。
 
-## 8. 资料来源（2026-12-21 检索）
+## 8. 计划阶段的核实结果（2026-12-21，均来自官方文档）
+
+这一节的内容优先于前文中与它不一致的说法。
+
+**8.1 型号**
+- Claude：`claude-fable-5-2`、`claude-opus-5-5`、`claude-sonnet-5-5`、`claude-haiku-5-5`，四个都是 100 万上下文、12.8 万最大输出，都支持图片输入和工具调用。
+- GPT：`gpt-6.3-astra`、`gpt-6.2-sol`、`gpt-6-luna`，都是 105 万上下文、12.8 万最大输出，都支持图片输入。
+
+**8.2 GPT 的工具调用必须走 Responses API**
+- OpenAI 的 function calling 指南写明：Astra 和 Sol 的工具调用需要 Responses API；Chat Completions 上只有把推理强度设为 `none` 才能调用工具，而 Sol 拒绝 `none`，Astra 的可选值里没有 `none`。Luna 在 Chat Completions 上设 `none` 可以。
+- Chat Completions 上 `max_tokens` 已弃用、部分推理模型会拒绝，要用 `max_completion_tokens`；开启推理时自定义 `temperature` / `top_p` 可能被拒绝。
+- **决定**：第一期 GPT 只做聊天（Chat Completions，发 `max_completion_tokens`，不发 `temperature` / `top_p`），GPT 的 `tools` 和 `vision` 能力先标为关闭，所以 Agent 模式里选不到 GPT。GPT 的工具调用（Responses API）和图片输入放到第二期，和“中转站是否支持 Responses API”一起设计。
+
+**8.3 Claude 5.x 的思考内容**
+- 这些型号默认开启思考（Fable 5.2、Opus 5.5 关不掉）。响应里会先出现 `thinking` 块，默认内容为空、只带签名。
+- 官方建议在工具调用循环里把 `thinking` 块原样带回；但**把历史里的 `thinking` 块全部去掉是允许的**（迁移指南的“strip every thinking block”恢复路径），只是模型每一轮都要重新规划，Agent 任务的质量和费用会差一些。被接口拒绝（400）的是“改过、调换顺序或只去掉一部分”。
+- 现有 `claude.ts` 从不回传 `thinking` 块，属于“全部去掉”，所以**在 5.x 上能正常工作**。
+- **决定**：第一期保持这个行为；第二期把调用层改到官方 SDK 时，再实现 `thinking` 块原样回传。
+- 思考消耗的 token 也算在 `max_tokens` 里，现有默认值 4096 太小，可能只思考、不出正文。**决定**：默认上限改为 32000。
+- `stop_reason: "refusal"`（HTTP 200、正文为空）四个型号都可能返回，必须当作错误提示用户，不能显示成空回复。
+- 请求头 `anthropic-version: 2023-06-01` 仍被接受（官方迁移指南把它列为可继续停留的版本），第一期不改。
+
+**8.4 自动换模型的另一处：智能路由**
+- 聊天引擎里有一个“智能路由”（`core/ai/model-router.ts`），会按任务类型把 Opus 换成 Haiku 等。它默认关闭，唯一的开关在没有被任何界面使用的 `AISettings.tsx` 里，用户打不开。
+- **决定**：按“不换模型”的要求，连同它的状态字段一起删除。
+
+**8.5 没人使用的旧文件**
+以下文件没有被任何地方导入或渲染，而且里面是过时的模型 / 供应商列表，第一期直接删除：`AIPanel/AISettings.tsx`、`components/ChatPanel.tsx`（及其 CSS）、`components/SettingsPanel.tsx`、`components/Settings/SettingsPanel.tsx`（及其 CSS）、`components/Editor.tsx`（及其 CSS）、`hooks/useCompletion.ts`、`core/ai/completion-enhancer.ts`、`core/ai/router.ts`、`core/ai/model-router.ts`。其余只含一两个模型名的旧文件，只改那一行。
+
+## 9. 资料来源（2026-12-21 检索）
 
 - OpenAI 模型：https://developers.openai.com/api/docs/models ，发布记录：https://help.openai.com/en/articles/9624314-model-release-notes
+- OpenAI 各型号页：https://developers.openai.com/api/docs/models/gpt-6.3-astra 、https://developers.openai.com/api/docs/models/gpt-6.2-sol 、https://developers.openai.com/api/docs/models/gpt-6-luna ；工具调用：https://developers.openai.com/api/docs/guides/function-calling ；Chat Completions 参数：https://developers.openai.com/api/reference/resources/chat/subresources/completions/methods/create
+- Claude 型号与思考：https://platform.claude.com/docs/en/about-claude/models/overview 、https://platform.claude.com/docs/en/build-with-claude/thinking/adaptive 、https://platform.claude.com/docs/en/models/opus-5-5/migration-guide 、https://platform.claude.com/docs/en/build-with-claude/refusals-and-fallback
 - AWS Bedrock 上的 Claude：https://docs.aws.amazon.com/bedrock/latest/userguide/model-card-anthropic-claude-opus-5-5.html 、https://docs.aws.amazon.com/bedrock/latest/userguide/model-card-anthropic-claude-haiku-5-5.html 、https://platform.claude.com/docs/en/build-with-claude/claude-in-amazon-bedrock
 - Azure / Microsoft Foundry 上的 Claude：https://platform.claude.com/docs/en/build-with-claude/claude-in-microsoft-foundry 、https://learn.microsoft.com/en-us/azure/foundry/foundry-models/how-to/use-foundry-models-claude
