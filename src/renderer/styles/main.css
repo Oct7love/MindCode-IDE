@@ -302,40 +302,6 @@ body {
   overflow-x: hidden;
 }
 
-/* 侧边栏拖动分隔条 */
-.sidebar-resizer {
-  width: 4px;
-  cursor: col-resize;
-  background: transparent;
-  transition: background 0.15s ease;
-  flex-shrink: 0;
-  position: relative;
-}
-
-.sidebar-resizer::after {
-  content: "";
-  position: absolute;
-  top: 0;
-  left: 50%;
-  transform: translateX(-50%);
-  width: 1px;
-  height: 100%;
-  background: var(--color-border-subtle);
-  transition:
-    width 0.15s ease,
-    background 0.15s ease;
-}
-
-.sidebar-resizer:hover::after,
-.sidebar-resizer.resizing::after {
-  width: 2px;
-  background: var(--color-accent);
-}
-
-.sidebar-resizer.resizing {
-  background: rgba(139, 92, 246, 0.1);
-}
-
 /* ============================================
  * 文件树 - File Tree (Premium)
  * ============================================ */
@@ -1162,4 +1128,44 @@ body {
 }
 .bracket-pair-enabled .bracket-highlighting-2 {
   color: #87ceeb !important;
+}
+
+/* 面板分割线：不占布局宽度；5px 透明热区，悬停或拖拽时中间出现 1px 强调色细线 */
+.sidebar-resizer,
+.ai-panel-resizer {
+  position: relative;
+  flex: 0 0 0;
+  width: 0;
+  z-index: 20;
+}
+
+.sidebar-resizer::before,
+.ai-panel-resizer::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -2px;
+  width: 5px;
+  cursor: col-resize;
+}
+
+.sidebar-resizer::after,
+.ai-panel-resizer::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 1px;
+  background: transparent;
+  pointer-events: none;
+  transition: background var(--mc-duration-fast) var(--mc-ease);
+}
+
+.sidebar-resizer:hover::after,
+.sidebar-resizer.resizing::after,
+.ai-panel-resizer:hover::after,
+.ai-panel-resizer.resizing::after {
+  background: var(--mc-accent);
 }

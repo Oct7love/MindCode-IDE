@@ -485,7 +485,13 @@ const App: React.FC = () => {
 
       <div className="main-layout">
         {/* Activity Bar */}
-        <ActivityBar tab={tab} onTabChange={setTab} />
+        <ActivityBar
+          tab={tab}
+          onTabChange={(next) => {
+            setTab(next);
+            layout.openSidebar();
+          }}
+        />
 
         {/* Sidebar */}
         {!layout.sidebarCollapsed && (
@@ -718,18 +724,8 @@ const App: React.FC = () => {
         {layout.showAI && (
           <div style={{ position: "relative", height: "100%", display: "flex" }}>
             <div
-              className="ai-panel-resizer"
+              className={`ai-panel-resizer${layout.isResizingAI ? " resizing" : ""}`}
               onMouseDown={layout.handleAIResizeStart}
-              style={{
-                position: "absolute",
-                left: -2,
-                top: 0,
-                bottom: 0,
-                width: 6,
-                cursor: "ew-resize",
-                background: "transparent",
-                zIndex: 1000,
-              }}
             />
             <AIPanelErrorBoundary>
               <AIPanel

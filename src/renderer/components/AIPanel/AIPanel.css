@@ -77,22 +77,6 @@
   color: var(--mc-accent);
 }
 
-/* === Resizer === */
-.ai-panel-resizer {
-  position: absolute;
-  left: -3px;
-  top: 0;
-  bottom: 0;
-  width: 6px;
-  cursor: ew-resize;
-  z-index: 20;
-}
-
-.ai-panel-resizer:hover {
-  background: var(--mc-accent);
-  opacity: 0.3;
-}
-
 .ai-panel.collapsed {
   width: 0;
   min-width: 0;
