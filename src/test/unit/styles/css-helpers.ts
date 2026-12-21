@@ -34,10 +34,12 @@ export function stripComments(css: string): string {
 export interface CssBlock {
   selector: string;
   body: string;
+  /** 位于 @media / @supports / @layer 之内，只在条件成立时生效 */
+  conditional: boolean;
 }
 
 /** 顶层块；@media / @supports 会被展开成其内部的块，@keyframes 等保持原样 */
-export function topLevelBlocks(css: string): CssBlock[] {
+export function topLevelBlocks(css: string, conditional = false): CssBlock[] {
   const text = stripComments(css);
   const blocks: CssBlock[] = [];
   let depth = 0;
@@ -53,8 +55,8 @@ export function topLevelBlocks(css: string): CssBlock[] {
       if (depth === 0) {
         const selector = text.slice(start, open).replace(/\s+/g, " ").trim();
         const body = text.slice(open + 1, i);
-        if (/^@(media|supports|layer)\b/.test(selector)) blocks.push(...topLevelBlocks(body));
-        else blocks.push({ selector, body });
+        if (/^@(media|supports|layer)\b/.test(selector)) blocks.push(...topLevelBlocks(body, true));
+        else blocks.push({ selector, body, conditional });
         start = i + 1;
       }
     } else if (ch === ";" && depth === 0) {
@@ -73,11 +75,12 @@ export function customProps(body: string): Record<string, string> {
   return vars;
 }
 
-/** 所有选择器恰为 :root 的块里的自定义属性；后写的覆盖先写的 */
+/** 无条件的 :root 块里的自定义属性（媒体查询内的覆盖不算）；后写的覆盖先写的 */
 export function rootVars(css: string): Record<string, string> {
   const vars: Record<string, string> = {};
   for (const block of topLevelBlocks(css)) {
-    if (block.selector === ":root") Object.assign(vars, customProps(block.body));
+    if (block.selector === ":root" && !block.conditional)
+      Object.assign(vars, customProps(block.body));
   }
   return vars;
 }

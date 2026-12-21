@@ -96,6 +96,13 @@
   --mc-statusbar-height: 24px;
 }
 
+@media (prefers-contrast: high) {
+  :root {
+    --mc-border-subtle: rgba(255, 255, 255, 0.12);
+    --mc-border-default: rgba(255, 255, 255, 0.2);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

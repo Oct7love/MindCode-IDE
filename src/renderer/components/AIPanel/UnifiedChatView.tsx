@@ -17,7 +17,6 @@ import { MarkdownRenderer } from "../MarkdownRenderer";
 import { TypingIndicator } from "./TypingIndicator";
 import { useCopyFeedback } from "./CopyFeedback";
 import { AssistantMessage } from "./AssistantMessage";
-import "../../styles/chat-tokens.css";
 import "../../styles/markdown.css";
 import "./UnifiedChatView.css";
 import { modelsWith } from "@shared/models/catalog";

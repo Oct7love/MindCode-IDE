@@ -3,97 +3,401 @@
  *
  * 新代码一律使用 tokens.css 里的 --mc-* 变量，不要引用这里的名字。
  * 这个文件只减不增：某个区域重建完成后，把它不再使用的旧名从这里删掉。
+ * 默认主题（Obsidian）下这些名字全部解析到 --mc-*；其他主题由 applyTheme() 写入内联值覆盖其中一部分。
  */
 :root {
-  /* === 基础层级 (Surface) === */
-  --bg-app: #1e1e1e; /* 编辑器深色背景 */
-  --bg-sidebar: #252526; /* 侧边栏/面板背景 */
-  --bg-surface: #2d2d2d; /* 浮层/卡片/输入框背景 */
-  --bg-hover: #2a2d2e; /* 悬停态 */
-  --bg-active: #37373d; /* 激活态 */
-  --bg-selected: #04395e; /* 列表选中项背景 */
+  /* === 一、指向 --mc-* 的名字（颜色、字体族、焦点环；渐变、发光、毛玻璃按规格取消） === */
+  --accent: var(--mc-accent);
+  --accent-color: var(--mc-accent);
+  --accent-hover: var(--mc-accent-hover);
+  --accent-primary: var(--mc-accent);
+  --accent-subtle: var(--mc-accent-subtle);
+  --accent-text: var(--mc-text-on-accent);
+  --backdrop-blur: none;
+  --background-hover: var(--mc-bg-hover);
+  --background-primary: var(--mc-bg-editor);
+  --background-secondary: var(--mc-bg-sidebar);
+  --background-tertiary: var(--mc-bg-elevated);
+  --bg-1: var(--mc-bg-sidebar);
+  --bg-2: var(--mc-bg-elevated);
+  --bg-3: var(--mc-bg-elevated);
+  --bg-active: var(--mc-bg-active);
+  --bg-app: var(--mc-bg-editor);
+  --bg-base: var(--mc-bg-editor);
+  --bg-highlight: var(--mc-bg-hover);
+  --bg-hover: var(--mc-bg-hover);
+  --bg-overlay: var(--mc-bg-elevated);
+  --bg-primary: var(--mc-bg-editor);
+  --bg-secondary: var(--mc-bg-sidebar);
+  --bg-selected: var(--mc-bg-active);
+  --bg-sidebar: var(--mc-bg-sidebar);
+  --bg-surface: var(--mc-bg-elevated);
+  --border: var(--mc-border-default);
+  --border-active: var(--mc-border-focus);
+  --border-color: var(--mc-border-default);
+  --border-default: var(--mc-border-default);
+  --border-subtle: var(--mc-border-subtle);
+  --chat-accent: var(--mc-accent);
+  --chat-accent-hover: var(--mc-accent-hover);
+  --chat-bg: var(--mc-bg-sidebar);
+  --chat-bg-hover: var(--mc-bg-hover);
+  --chat-bg-secondary: var(--mc-bg-elevated);
+  --chat-bg-tertiary: var(--mc-bg-elevated);
+  --chat-border: var(--mc-border-default);
+  --chat-border-focus: var(--mc-border-focus);
+  --chat-border-light: var(--mc-border-subtle);
+  --chat-callout-error-bg: var(--mc-danger-bg);
+  --chat-callout-error-border: var(--mc-danger);
+  --chat-callout-error-text: var(--mc-danger);
+  --chat-callout-info-bg: var(--mc-accent-subtle);
+  --chat-callout-info-border: var(--mc-accent);
+  --chat-callout-info-text: var(--mc-accent);
+  --chat-callout-success-bg: var(--mc-success-bg);
+  --chat-callout-success-border: var(--mc-success);
+  --chat-callout-success-text: var(--mc-success);
+  --chat-callout-warn-bg: var(--mc-warning-bg);
+  --chat-callout-warn-border: var(--mc-warning);
+  --chat-callout-warn-text: var(--mc-warning);
+  --chat-code-bg: var(--mc-bg-app);
+  --chat-code-border: var(--mc-border-subtle);
+  --chat-code-header: var(--mc-bg-elevated);
+  --chat-danger: var(--mc-danger);
+  --chat-danger-hover: var(--mc-danger);
+  --chat-font-family: var(--mc-font-sans);
+  --chat-font-mono: var(--mc-font-mono);
+  --chat-success: var(--mc-success);
+  --chat-text-inverse: var(--mc-text-on-accent);
+  --chat-text-primary: var(--mc-text-primary);
+  --chat-text-secondary: var(--mc-text-secondary);
+  --chat-text-tertiary: var(--mc-text-muted);
+  --chat-user-bg: var(--mc-bg-elevated);
+  --chat-user-border: var(--mc-border-subtle);
+  --chat-warning: var(--mc-warning);
+  --codeblock-bg: var(--mc-bg-app);
+  --codeblock-border: var(--mc-border-subtle);
+  --codeblock-gutter-bg: transparent;
+  --codeblock-header-bg: var(--mc-bg-elevated);
+  --color-accent: var(--mc-accent);
+  --color-accent-ai: var(--mc-accent);
+  --color-accent-ai-glow: var(--mc-accent-subtle);
+  --color-accent-ai-light: var(--mc-accent-subtle);
+  --color-accent-blue: var(--mc-accent);
+  --color-accent-cyan: var(--mc-accent);
+  --color-accent-primary: var(--mc-accent);
+  --color-accent-secondary: var(--mc-accent);
+  --color-accent-subtle: var(--mc-accent-subtle);
+  --color-accent-success: var(--mc-success);
+  --color-bg-active: var(--mc-bg-pressed);
+  --color-bg-base: var(--mc-bg-editor);
+  --color-bg-elevated: var(--mc-bg-elevated);
+  --color-bg-hover: var(--mc-bg-hover);
+  --color-bg-input: var(--mc-bg-input);
+  --color-bg-primary: var(--mc-bg-editor);
+  --color-bg-secondary: var(--mc-bg-sidebar);
+  --color-bg-selected: var(--mc-bg-active);
+  --color-bg-surface: var(--mc-bg-sidebar);
+  --color-bg-tertiary: var(--mc-bg-elevated);
+  --color-border: var(--mc-border-default);
+  --color-border-default: var(--mc-border-default);
+  --color-border-focus: var(--mc-border-focus);
+  --color-border-strong: var(--mc-border-strong);
+  --color-border-subtle: var(--mc-border-subtle);
+  --color-diff-add-bg: var(--mc-success-bg);
+  --color-diff-modify-bg: var(--mc-accent-subtle);
+  --color-diff-remove-bg: var(--mc-danger-bg);
+  --color-error: var(--mc-danger);
+  --color-error-bg: var(--mc-danger-bg);
+  --color-error-border: color-mix(in srgb, var(--mc-danger) 30%, transparent);
+  --color-info: var(--mc-accent);
+  --color-success: var(--mc-success);
+  --color-success-bg: var(--mc-success-bg);
+  --color-success-border: color-mix(in srgb, var(--mc-success) 30%, transparent);
+  --color-success-hover: var(--mc-success);
+  --color-text-disabled: var(--mc-text-muted);
+  --color-text-inverse: var(--mc-text-on-accent);
+  --color-text-muted: var(--mc-text-muted);
+  --color-text-primary: var(--mc-text-primary);
+  --color-text-secondary: var(--mc-text-secondary);
+  --color-text-tertiary: var(--mc-text-muted);
+  --color-warn: var(--mc-warning);
+  --color-warn-bg: var(--mc-warning-bg);
+  --color-warning: var(--mc-warning);
+  --color-warning-bg: var(--mc-warning-bg);
+  --color-warning-border: color-mix(in srgb, var(--mc-warning) 30%, transparent);
+  --composer-bg: var(--mc-bg-composer);
+  --composer-border: var(--mc-border-default);
+  --composer-border-focus: var(--mc-border-focus);
+  --composer-glow: var(--mc-focus-ring);
+  --cursor-accent: var(--mc-accent);
+  --cursor-accent-hover: var(--mc-accent-hover);
+  --cursor-ai-gradient: linear-gradient(var(--mc-accent), var(--mc-accent));
+  --cursor-bg-active: var(--mc-bg-pressed);
+  --cursor-bg-base: var(--mc-bg-editor);
+  --cursor-bg-floating: var(--mc-bg-overlay);
+  --cursor-bg-hover: var(--mc-bg-hover);
+  --cursor-bg-muted: var(--mc-bg-hover);
+  --cursor-bg-selected: var(--mc-bg-active);
+  --cursor-bg-surface: var(--mc-bg-sidebar);
+  --cursor-border-default: var(--mc-border-default);
+  --cursor-border-strong: var(--mc-border-strong);
+  --cursor-border-subtle: var(--mc-border-subtle);
+  --cursor-error: var(--mc-danger);
+  --cursor-focus-ring: var(--mc-focus-ring);
+  --cursor-glow-ai: none;
+  --cursor-success: var(--mc-success);
+  --cursor-success-muted: var(--mc-success-bg);
+  --cursor-text-muted: var(--mc-text-muted);
+  --cursor-text-primary: var(--mc-text-primary);
+  --cursor-text-secondary: var(--mc-text-secondary);
+  --cursor-text-tertiary: var(--mc-text-muted);
+  --cursor-warning: var(--mc-warning);
+  --diff-added-bg: var(--mc-success-bg);
+  --diff-added-gutter-bg: color-mix(in srgb, var(--mc-success) 18%, transparent);
+  --diff-added-text: var(--mc-success);
+  --diff-removed-bg: var(--mc-danger-bg);
+  --diff-removed-gutter-bg: color-mix(in srgb, var(--mc-danger) 18%, transparent);
+  --diff-removed-text: var(--mc-danger);
+  --easing-bounce: var(--mc-ease);
+  --easing-default: var(--mc-ease);
+  --easing-out: var(--mc-ease);
+  --error: var(--mc-danger);
+  --font-family-code: var(--mc-font-mono);
+  --font-family-mono: var(--mc-font-mono);
+  --font-family-ui: var(--mc-font-sans);
+  --font-mono: var(--mc-font-mono);
+  --font-sans: var(--mc-font-sans);
+  --gradient-ai: linear-gradient(var(--mc-accent), var(--mc-accent));
+  --gradient-ai-subtle: linear-gradient(var(--mc-accent-subtle), var(--mc-accent-subtle));
+  --gradient-border: linear-gradient(var(--mc-accent), var(--mc-accent));
+  --msg-user-bg: var(--mc-bg-elevated);
+  --msg-user-border: var(--mc-border-subtle);
+  --premium-accent: var(--mc-accent);
+  --premium-accent-glow: var(--mc-accent);
+  --premium-bg-base: var(--mc-bg-sidebar);
+  --premium-bg-deep: var(--mc-bg-editor);
+  --premium-bg-deepest: var(--mc-bg-editor);
+  --premium-bg-elevated: var(--mc-bg-elevated);
+  --premium-bg-hover: var(--mc-bg-hover);
+  --premium-bg-surface: var(--mc-bg-elevated);
+  --premium-border: var(--mc-border-default);
+  --premium-border-hover: var(--mc-border-strong);
+  --premium-gradient-accent: linear-gradient(var(--mc-accent), var(--mc-accent));
+  --premium-text-muted: var(--mc-text-muted);
+  --premium-text-primary: var(--mc-text-primary);
+  --premium-text-secondary: var(--mc-text-secondary);
+  --premium-text-tertiary: var(--mc-text-muted);
+  --shadow-focus: var(--mc-focus-ring);
+  --shadow-focus-ring: var(--mc-focus-ring);
+  --shadow-glow-ai: none;
+  --shadow-glow-ai-intense: none;
+  --space-3-5: 14px;
+  --success: var(--mc-success);
+  --text-disabled: var(--mc-text-muted);
+  --text-faint: var(--mc-text-muted);
+  --text-inverse: var(--mc-text-primary);
+  --text-muted: var(--mc-text-secondary);
+  --text-normal: var(--mc-text-primary);
+  --text-primary: var(--mc-text-primary);
+  --text-secondary: var(--mc-text-secondary);
+  --vscode-activityBar-background: var(--mc-bg-app);
+  --vscode-activityBar-foreground: var(--mc-text-primary);
+  --vscode-activityBar-inactiveForeground: var(--mc-text-muted);
+  --vscode-badge-background: var(--mc-bg-elevated);
+  --vscode-badge-foreground: var(--mc-text-secondary);
+  --vscode-button-background: var(--mc-accent);
+  --vscode-button-border: transparent;
+  --vscode-button-foreground: var(--mc-text-on-accent);
+  --vscode-button-hoverBackground: var(--mc-accent-hover);
+  --vscode-button-secondaryBackground: var(--mc-bg-elevated);
+  --vscode-charts-green: var(--mc-success);
+  --vscode-debugConsole-sourceForeground: var(--mc-text-muted);
+  --vscode-debugTokenExpression-name: var(--mc-accent);
+  --vscode-debugTokenExpression-type: var(--mc-text-secondary);
+  --vscode-debugTokenExpression-value: var(--mc-text-primary);
+  --vscode-descriptionForeground: var(--mc-text-muted);
+  --vscode-editor-background: var(--mc-bg-editor);
+  --vscode-editor-foreground: var(--mc-text-primary);
+  --vscode-editor-selectionBackground: var(--mc-bg-selection);
+  --vscode-editorError-foreground: var(--mc-danger);
+  --vscode-editorGroupHeader-tabsBackground: var(--mc-bg-app);
+  --vscode-editorHoverWidget-background: var(--mc-bg-overlay);
+  --vscode-editorHoverWidget-border: var(--mc-border-default);
+  --vscode-editorWarning-background: var(--mc-warning-bg);
+  --vscode-editorWarning-foreground: var(--mc-warning);
+  --vscode-editorWidget-border: var(--mc-border-default);
+  --vscode-errorForeground: var(--mc-danger);
+  --vscode-focusBorder: var(--mc-border-focus);
+  --vscode-foreground: var(--mc-text-primary);
+  --vscode-icon-foreground: var(--mc-text-secondary);
+  --vscode-infoForeground: var(--mc-accent);
+  --vscode-input-background: var(--mc-bg-input);
+  --vscode-input-border: var(--mc-border-default);
+  --vscode-input-foreground: var(--mc-text-primary);
+  --vscode-input-placeholderForeground: var(--mc-text-muted);
+  --vscode-list-activeSelectionBackground: var(--mc-bg-active);
+  --vscode-list-activeSelectionForeground: var(--mc-text-primary);
+  --vscode-list-hoverBackground: var(--mc-bg-hover);
+  --vscode-list-inactiveSelectionBackground: var(--mc-bg-pressed);
+  --vscode-panel-background: var(--mc-bg-app);
+  --vscode-panel-border: var(--mc-border-subtle);
+  --vscode-progressBar-background: var(--mc-accent);
+  --vscode-progressBar-foreground: var(--mc-accent);
+  --vscode-scrollbarSlider-activeBackground: var(--color-scrollbar-hover);
+  --vscode-scrollbarSlider-background: var(--color-scrollbar);
+  --vscode-scrollbarSlider-hoverBackground: var(--color-scrollbar-hover);
+  --vscode-sideBar-background: var(--mc-bg-sidebar);
+  --vscode-sideBar-foreground: var(--mc-text-secondary);
+  --vscode-sideBarSectionHeader-background: transparent;
+  --vscode-statusBar-background: var(--mc-bg-app);
+  --vscode-statusBar-foreground: var(--mc-text-muted);
+  --vscode-statusBarItem-hoverBackground: var(--mc-bg-hover);
+  --vscode-tab-activeBackground: var(--mc-bg-editor);
+  --vscode-tab-activeBorderTop: var(--mc-accent);
+  --vscode-tab-activeForeground: var(--mc-text-primary);
+  --vscode-tab-border: var(--mc-border-subtle);
+  --vscode-tab-hoverBackground: var(--mc-bg-hover);
+  --vscode-tab-inactiveBackground: transparent;
+  --vscode-tab-inactiveForeground: var(--mc-text-muted);
+  --vscode-testing-iconFailed: var(--mc-danger);
+  --vscode-testing-iconPassed: var(--mc-success);
+  --vscode-testing-iconQueued: var(--mc-warning);
+  --vscode-textLink-foreground: var(--mc-accent);
+  --vscode-titleBar-activeBackground: var(--mc-bg-app);
+  --vscode-titleBar-activeForeground: var(--mc-text-secondary);
+  --vscode-toolbar-hoverBackground: var(--mc-bg-hover);
+  --vscode-warningForeground: var(--mc-warning);
+  --vscode-widget-border: var(--mc-border-default);
+  --warning: var(--mc-warning);
+  --z-contextmenu: 500;
 
-  /* === 文本 (Text) === */
-  --text-primary: #cccccc; /* 主要文字 */
-  --text-secondary: #969696; /* 次要文字/注释 */
-  --text-disabled: #5a5a5a; /* 禁用态 */
-  --text-inverse: #ffffff; /* 反色/高亮 */
-
-  /* === 品牌色 (Brand/Accent) - 类似 Cursor/VS Code 的现代蓝 === */
-  --accent-primary: #3794ff;
-  --accent-hover: #1f80eb;
-  --accent-subtle: rgba(55, 148, 255, 0.1);
-  --accent-text: #ffffff;
-
-  /* === 语义色 (Semantic) === */
-  --color-error: #f48771;
-  --color-error-bg: rgba(244, 135, 113, 0.1);
-  --color-warn: #cca700;
-  --color-warn-bg: rgba(204, 167, 0, 0.1);
-  --color-success: #89d185;
-  --color-success-bg: rgba(137, 209, 133, 0.1);
-  --color-info: #75beff;
-
-  /* === 边框 (Border) === */
-  --border-subtle: #2b2b2b;
-  --border-default: #3e3e3e; /* 标准边框色 */
-  --border-active: #007fd4; /* 聚焦/激活边框 */
-
-  /* === 间距系统 (Spacing) - 4px 网格 === */
+  /* === 二、非颜色：保留改造前实际生效的值（间距、圆角、字号、字重、行高、时长、缓动、层级、尺寸、阴影） === */
+  --chat-block-gap: 10px;
+  --chat-font-size-base: 12px;
+  --chat-font-size-code: 11px;
+  --chat-font-size-lg: 13px;
+  --chat-font-size-sm: 11px;
+  --chat-font-size-xs: 10px;
+  --chat-line-height: 1.45;
+  --chat-line-height-code: 1.4;
+  --chat-message-gap: 12px;
+  --chat-radius-lg: 8px;
+  --chat-radius-md: 6px;
+  --chat-radius-sm: 4px;
+  --chat-radius-xl: 12px;
+  --chat-shadow-dropdown: 0 12px 48px rgba(0, 0, 0, 0.5);
+  --chat-shadow-lg: 0 4px 16px rgba(0, 0, 0, 0.2);
+  --chat-shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.1);
+  --chat-spacing-lg: 14px;
+  --chat-spacing-md: 10px;
+  --chat-spacing-sm: 6px;
+  --chat-spacing-xl: 20px;
+  --chat-spacing-xs: 3px;
+  --chat-transition-fast: 0.1s ease;
+  --codeblock-radius: 12px;
+  --composer-radius: 14px;
+  --cursor-duration-fast: 0.1s;
+  --cursor-duration-normal: 0.15s;
+  --cursor-ease-in: cubic-bezier(0.4, 0, 1, 1);
+  --cursor-ease-out: cubic-bezier(0, 0, 0.2, 1);
+  --cursor-ease-spring: cubic-bezier(0.175, 0.885, 0.32, 1.275);
+  --cursor-radius-lg: 8px;
+  --cursor-radius-md: 6px;
+  --cursor-radius-sm: 4px;
+  --cursor-shadow-lg: 0 8px 24px #0009, 0 4px 8px #0006;
+  --cursor-size-statusbar: 24px;
+  --duration-fast: 0.1s;
+  --duration-micro: 75ms;
+  --duration-normal: 0.2s;
+  --duration-slow: 0.25s;
+  --ease-default: cubic-bezier(0.4, 0, 0.2, 1);
+  --ease-in: cubic-bezier(0.64, 0, 0.78, 0);
+  --ease-in-out: cubic-bezier(0.45, 0, 0.55, 1);
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --font-size-4xl: 28px;
+  --font-size-base: 12px;
+  --font-size-lg: 14px;
+  --font-size-md: 13px;
+  --font-size-sm: 11px;
+  --font-size-xl: 16px;
+  --font-size-xs: 10px;
+  --font-weight-bold: 700;
+  --font-weight-medium: 500;
+  --font-weight-normal: 400;
+  --font-weight-semibold: 600;
+  --letter-spacing-normal: 0;
+  --letter-spacing-tight: -0.015em;
+  --letter-spacing-tighter: -0.03em;
+  --letter-spacing-wide: 0.025em;
+  --line-height-code: 1.5;
+  --line-height-normal: 1.4;
+  --line-height-relaxed: 1.5;
+  --msg-user-radius: 14px 14px 4px 14px;
+  --radius-2xl: 14px;
+  --radius-full: 999px;
+  --radius-lg: 8px;
+  --radius-md: 4px;
+  --radius-sm: 2px;
+  --radius-xl: 10px;
+  --radius-xs: 2px;
+  --shadow-2xl: 0 25px 50px -12px #000c;
+  --shadow-lg: 0 10px 15px -3px #00000080, 0 4px 6px -2px #0006;
+  --shadow-md: 0 4px 8px rgba(0, 0, 0, 0.3);
+  --shadow-sm: 0 2px 4px rgba(0, 0, 0, 0.2);
+  --shadow-xl: 0 20px 25px -5px #0009, 0 10px 10px -5px #0006;
+  --size-activitybar: 48px;
+  --size-avatar-md: 26px;
+  --size-button-height-lg: 38px;
+  --size-button-height-md: 30px;
+  --size-button-height-sm: 24px;
+  --size-input-height: 32px;
+  --size-statusbar: 22px;
+  --size-tab-height: 35px;
+  --size-tree-row: 24px;
+  --space-0-5: 2px;
   --space-0_5: 2px;
   --space-1: 4px;
+  --space-1-5: 6px;
+  --space-10: 40px;
+  --space-12: 48px;
   --space-2: 8px;
+  --space-2-5: 10px;
   --space-3: 12px;
   --space-4: 16px;
   --space-5: 20px;
   --space-6: 24px;
   --space-8: 32px;
-
-  /* === 圆角 (Radius) === */
-  --radius-sm: 2px; /* 按钮、输入框、标签 */
-  --radius-md: 4px; /* 卡片、对话框 */
-  --radius-lg: 8px; /* 大弹窗 */
-  --radius-full: 999px;
-
-  /* === 字体 (Typography) === */
-  --font-sans:
-    -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei", Roboto, Helvetica, Arial,
-    sans-serif;
-  --font-mono: "JetBrains Mono", "Fira Code", Consolas, "Courier New", monospace;
-
-  --text-xs: 11px;
-  --text-sm: 12px;
   --text-base: 13px;
-  --text-md: 14px;
   --text-lg: 16px;
+  --text-md: 14px;
+  --text-sm: 12px;
+  --text-xs: 11px;
+  --z-dropdown: 100;
+  --z-fixed: 250;
+  --z-max: 9999;
+  --z-modal: 400;
+  --z-popover: 500;
+  --z-sticky: 200;
+  --z-toast: 700;
+  --z-tooltip: 600;
 
-  /* === 阴影 (Shadow) === */
-  --shadow-sm: 0 2px 4px rgba(0, 0, 0, 0.2);
-  --shadow-md: 0 4px 8px rgba(0, 0, 0, 0.3);
-
-  /* === 动效 (Motion) === */
-  --duration-fast: 100ms;
-  --duration-normal: 200ms;
-  --ease-default: cubic-bezier(0.4, 0, 0.2, 1);
-
-  /* === 更早一批别名（原在 global.css） === */
-  --bg-base: var(--bg-app);
-  --bg-surface: var(--bg-sidebar);
-  --bg-overlay: var(--bg-surface);
-  --bg-highlight: var(--bg-hover);
-  --bg-active: var(--bg-selected);
-  --bg-primary: var(--bg-app);
-  --bg-secondary: var(--bg-sidebar);
-
-  --text-normal: var(--text-primary);
-  --text-muted: var(--text-secondary);
-  --text-faint: var(--text-disabled);
-
-  --accent: var(--accent-primary);
-
-  --border: var(--border-default);
-
-  --success: var(--color-success);
-  --warning: var(--color-warn);
-  --error: var(--color-error);
+  /* === 三、暂留的颜色字面量：语法高亮、Logo、滚动条。所在区域重建时再处理 === */
+  --color-scrollbar: rgba(255, 255, 255, 0.1);
+  --color-scrollbar-hover: rgba(255, 255, 255, 0.18);
+  --color-syntax-comment: #5c6370;
+  --color-syntax-function: #61afef;
+  --color-syntax-keyword: #c678dd;
+  --color-syntax-number: #d19a66;
+  --color-syntax-operator: #56b6c2;
+  --color-syntax-string: #98c379;
+  --color-syntax-type: #e5c07b;
+  --color-syntax-variable: #e5c07b;
+  --logo-accent-1: #8b5cf6;
+  --logo-accent-2: #3b82f6;
+  --logo-accent-3: #06b6d4;
+  --logo-base-dark: #505060;
+  --logo-base-light: #e0e0e8;
+  --logo-base-mid: #9090a0;
+  --logo-base-shadow: #303040;
+  --logo-glow: #8b5cf640;
 }

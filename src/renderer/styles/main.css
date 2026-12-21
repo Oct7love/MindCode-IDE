@@ -6,9 +6,6 @@
 @import "tailwindcss";
 
 /* 核心设计系统 */
-@import "./cursor-theme.css"; /* 新版 Cursor 主题变量 */
-@import "./design-tokens.css";
-@import "./chat-tokens.css";
 @import "./cursor-premium.css";
 @import "./theme-sync.css";
 @import "./micro-interactions.css"; /* 微交互动画 */
@@ -1162,37 +1159,6 @@ body {
   background: var(--color-accent-primary);
   color: white;
   border-color: var(--color-accent-primary);
-}
-
-/* ========== Theme Extensions ========== */
-/* Dracula Theme */
-[data-theme="dracula"] {
-  --color-bg-base: #282a36;
-  --color-bg-surface: #21222c;
-  --color-bg-elevated: #343746;
-  --color-bg-hover: #44475a;
-  --color-text-primary: #f8f8f2;
-  --color-text-secondary: #6272a4;
-  --color-accent-primary: #bd93f9;
-  --color-accent-ai: #ff79c6;
-  --color-success: #50fa7b;
-  --color-warning: #ffb86c;
-  --color-error: #ff5555;
-}
-
-/* Nord Theme */
-[data-theme="nord"] {
-  --color-bg-base: #2e3440;
-  --color-bg-surface: #3b4252;
-  --color-bg-elevated: #434c5e;
-  --color-bg-hover: #4c566a;
-  --color-text-primary: #eceff4;
-  --color-text-secondary: #d8dee9;
-  --color-accent-primary: #88c0d0;
-  --color-accent-ai: #b48ead;
-  --color-success: #a3be8c;
-  --color-warning: #ebcb8b;
-  --color-error: #bf616a;
 }
 
 /* Bracket Pair Colorizer */

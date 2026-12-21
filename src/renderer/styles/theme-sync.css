@@ -1,48 +1,3 @@
-/**
- * MindCode Theme Sync - 确保所有组件响应主题变化
- * 使用 CSS 变量代替硬编码颜色，让主题切换时所有区域同步更新
- */
-
-/* ============================================
- * MindCode Logo 主题自适应
- * ============================================ */
-
-:root {
-  /* 暗色主题 Logo 颜色 - 科技紫到淡蓝渐变 */
-  --logo-color-start: #a78bfa;
-  --logo-color-mid: #818cf8;
-  --logo-color-end: #22d3ee;
-  --logo-bg: rgba(139, 92, 246, 0.08);
-  --logo-highlight: rgba(255, 255, 255, 0.25);
-  --logo-highlight-end: rgba(255, 255, 255, 0);
-  --logo-shadow-start: rgba(0, 0, 0, 0);
-  --logo-shadow-end: rgba(0, 0, 0, 0.5);
-  --logo-glow-color: rgba(139, 92, 246, 0.5);
-}
-
-/* 浅色主题 Logo 颜色 - 深紫到深蓝 */
-[data-theme-type="light"] {
-  --logo-color-start: #7c3aed;
-  --logo-color-mid: #4f46e5;
-  --logo-color-end: #0891b2;
-  --logo-bg: rgba(124, 58, 237, 0.1);
-  --logo-highlight: rgba(255, 255, 255, 0.4);
-  --logo-highlight-end: rgba(255, 255, 255, 0.1);
-  --logo-shadow-start: rgba(0, 0, 0, 0);
-  --logo-shadow-end: rgba(0, 0, 0, 0.2);
-  --logo-glow-color: rgba(124, 58, 237, 0.3);
-}
-
-/* 高对比度主题 */
-[data-theme-type="hc"] {
-  --logo-color-start: #c4b5fd;
-  --logo-color-mid: #a5b4fc;
-  --logo-color-end: #67e8f9;
-  --logo-bg: rgba(196, 181, 253, 0.15);
-  --logo-highlight: rgba(255, 255, 255, 0.35);
-  --logo-glow-color: rgba(196, 181, 253, 0.6);
-}
-
 /* Logo 动画与交互 */
 .mindcode-logo {
   animation: logoFloat 6s ease-in-out infinite;
@@ -112,34 +67,6 @@
   transform: scale(1.03);
   color: var(--color-text-secondary);
   letter-spacing: 0.15em;
-}
-
-/* ============================================
- * 主题变量桥接 - Premium 变量映射到设计系统变量
- * ============================================ */
-
-:root {
-  /* 将 Premium 变量映射到 design tokens，这样切换主题时会同步 */
-  --premium-bg-deepest: var(--color-bg-base);
-  --premium-bg-deep: var(--color-bg-base);
-  --premium-bg-base: var(--color-bg-surface);
-  --premium-bg-surface: var(--color-bg-elevated);
-  --premium-bg-elevated: var(--color-bg-elevated);
-  --premium-bg-hover: var(--color-bg-hover);
-  --premium-bg-active: var(--color-bg-active);
-
-  --premium-border: var(--color-border);
-  --premium-border-hover: var(--color-border-strong);
-  --premium-border-focus: var(--color-accent-primary);
-
-  --premium-text-primary: var(--color-text-primary);
-  --premium-text-secondary: var(--color-text-secondary);
-  --premium-text-tertiary: var(--color-text-tertiary);
-  --premium-text-muted: var(--color-text-muted);
-
-  --premium-accent: var(--color-accent-primary);
-  --premium-accent-secondary: var(--color-accent-primary);
-  --premium-accent-glow: var(--color-accent-primary);
 }
 
 /* ============================================

@@ -44,3 +44,9 @@ body {
 ::-webkit-scrollbar-corner {
   background: transparent;
 }
+
+/* Chromium 121+ 下标准属性优先于 ::-webkit-scrollbar（原在 cursor-theme.css） */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-scrollbar) transparent;
+}

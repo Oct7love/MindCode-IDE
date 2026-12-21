@@ -1,7 +1,6 @@
 import React, { useState, useRef, useEffect, useCallback, useMemo } from "react";
 import "./styles/main.css";
 import "./styles/animations.css";
-import "./styles/chat-tokens.css";
 import "./styles/ai-panel.css";
 import "./styles/components.css";
 import "./styles/markdown.css";
