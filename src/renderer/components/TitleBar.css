@@ -1,196 +1,191 @@
-/* TitleBar — 沉浸式深色标题栏 */
-
+/* 标题栏：36px，整条可拖动，按钮不可拖动。三列布局让搜索入口始终居中。 */
 .titlebar {
-  display: flex;
+  flex-shrink: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
   align-items: center;
+  gap: var(--mc-space-3);
   height: var(--mc-titlebar-height);
-  min-height: var(--mc-titlebar-height);
   background: var(--mc-bg-app);
   border-bottom: 1px solid var(--mc-border-subtle);
   color: var(--mc-text-secondary);
   font-family: var(--mc-font-sans);
   font-size: var(--mc-fs-sm);
   user-select: none;
-  position: relative;
-  z-index: 9999;
-  flex-shrink: 0;
-}
-
-/* 可拖拽区域 — 覆盖整个标题栏 */
-.titlebar-drag-region {
-  position: absolute;
-  inset: 0;
   -webkit-app-region: drag;
-  z-index: 0;
 }
 
-/* 所有子元素不可拖拽 */
-.titlebar > * {
-  position: relative;
-  z-index: 1;
-  -webkit-app-region: no-drag;
-}
-
-/* 左侧: 菜单 + Logo + 标题 */
+/* ---- 左侧：Logo、（Windows / Linux）应用菜单、工作区名 ---- */
 .titlebar-left {
   display: flex;
   align-items: center;
-  gap: var(--mc-space-1-5);
-  padding-left: var(--mc-space-1-5);
+  gap: var(--mc-space-2);
   min-width: 0;
+  padding-left: var(--mc-space-3);
 }
 
-/* 菜单按钮(汉堡) */
-.titlebar-menu-btn {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 28px;
-  height: 28px;
-  background: transparent;
-  border: none;
-  border-radius: var(--mc-radius-sm);
-  color: var(--mc-text-secondary);
-  cursor: pointer;
-  transition: background var(--mc-duration-fast);
-  flex-shrink: 0;
-}
-
-.titlebar-menu-btn:hover {
-  background: var(--mc-bg-hover);
-  color: var(--mc-text-primary);
-}
-
-.titlebar-menu-btn:active {
-  background: var(--mc-bg-elevated);
+/* macOS：给系统红绿灯留出位置 */
+.titlebar--mac .titlebar-left {
+  padding-left: 72px;
 }
 
 .titlebar-logo {
-  display: flex;
-  align-items: center;
   flex-shrink: 0;
-  opacity: 0.8;
 }
 
-.titlebar-title-group {
-  display: flex;
-  align-items: center;
-  gap: var(--mc-space-1-5);
+.titlebar-workspace {
   min-width: 0;
-}
-
-.titlebar-title {
-  font-weight: 500;
-  color: var(--mc-text-primary);
-  white-space: nowrap;
-  font-size: var(--mc-fs-sm);
-}
-
-.titlebar-sep {
-  color: var(--mc-text-muted);
-  font-size: 10px;
-}
-
-.titlebar-subtitle {
-  color: var(--mc-text-muted);
-  white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  font-size: var(--mc-fs-xs);
+  white-space: nowrap;
+  font-weight: 500;
+  color: var(--mc-text-secondary);
 }
 
-/* 中间: 快速搜索框 */
-.titlebar-center {
-  flex: 1;
-  display: flex;
-  justify-content: center;
-  padding: 0 var(--mc-space-4);
-}
-
+/* ---- 中间：搜索 / 命令面板入口 ---- */
 .titlebar-search {
   display: flex;
   align-items: center;
   gap: var(--mc-space-2);
-  width: 100%;
-  max-width: 420px;
+  width: clamp(200px, 28vw, 380px);
   height: 24px;
-  padding: 0 var(--mc-space-3);
-  background: var(--mc-bg-app);
-  border: 1px solid var(--mc-border-default);
-  border-radius: var(--mc-radius-sm);
+  padding: 0 var(--mc-space-1-5) 0 var(--mc-space-2);
+  background: var(--mc-bg-input);
+  border: 1px solid var(--mc-border-subtle);
+  border-radius: var(--mc-radius-md);
   color: var(--mc-text-muted);
-  font-family: inherit;
-  font-size: var(--mc-fs-xs);
+  font: inherit;
   cursor: pointer;
-  transition: border-color var(--mc-duration-fast) var(--mc-ease);
+  transition:
+    border-color var(--mc-duration-fast) var(--mc-ease),
+    color var(--mc-duration-fast) var(--mc-ease);
+  -webkit-app-region: no-drag;
 }
 
 .titlebar-search:hover {
-  border-color: var(--mc-border-strong);
+  border-color: var(--mc-border-default);
   color: var(--mc-text-secondary);
 }
 
-.titlebar-search svg {
-  flex-shrink: 0;
-  opacity: 0.6;
+.titlebar-search:focus-visible {
+  outline: none;
+  border-color: var(--mc-border-focus);
+  box-shadow: var(--mc-focus-ring);
 }
 
-.titlebar-search span {
+.titlebar-search > svg {
+  flex-shrink: 0;
+}
+
+.titlebar-search-label {
   flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   text-align: left;
 }
 
-.titlebar-search kbd {
-  padding: 1px 4px;
-  background: var(--mc-bg-elevated);
-  border: 1px solid var(--mc-border-default);
-  border-radius: 3px;
-  font-size: 10px;
-  font-family: var(--mc-font-sans);
-  color: var(--mc-text-muted);
-  line-height: 1;
-}
-
-/* 右侧: 窗口控制按钮 — Windows 风格 */
-.titlebar-controls {
-  display: flex;
-  align-items: stretch;
-  height: 100%;
+.titlebar-kbd {
   flex-shrink: 0;
+  height: 16px;
+  padding: 0 5px;
+  border: 1px solid var(--mc-border-subtle);
+  border-radius: var(--mc-radius-sm);
+  color: var(--mc-text-muted);
+  font-family: var(--mc-font-sans);
+  font-size: var(--mc-fs-xs);
+  line-height: 14px;
 }
 
-.titlebar-btn {
+/* ---- 右侧：面板开关与（Windows / Linux）窗口按钮 ---- */
+.titlebar-right {
   display: flex;
   align-items: center;
-  justify-content: center;
-  width: 46px;
+  justify-content: flex-end;
+  gap: var(--mc-space-0-5);
+  min-width: 0;
   height: 100%;
-  background: transparent;
-  border: none;
-  color: var(--mc-text-secondary);
-  cursor: pointer;
-  transition: background var(--mc-duration-fast);
+  padding-right: var(--mc-space-2);
 }
 
-.titlebar-btn:hover {
-  background: var(--mc-bg-hover);
+.titlebar:not(.titlebar--mac) .titlebar-right {
+  padding-right: 0;
 }
 
-.titlebar-btn:active {
-  background: var(--mc-bg-elevated);
-}
-
-/* 关闭按钮 — 红色 */
-.titlebar-btn-close:hover {
-  background: #c42b1c;
-  color: #ffffff;
-}
-
-.titlebar-btn-close:active {
-  background: #b22a1a;
-  color: #ffffff;
-}
-
-.titlebar-btn svg {
+.titlebar-button {
   flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  border-radius: var(--mc-radius-md);
+  color: var(--mc-text-muted);
+  cursor: pointer;
+  transition:
+    background var(--mc-duration-fast) var(--mc-ease),
+    color var(--mc-duration-fast) var(--mc-ease);
+  -webkit-app-region: no-drag;
+}
+
+.titlebar-button:hover {
+  background: var(--mc-bg-hover);
+  color: var(--mc-text-secondary);
+}
+
+.titlebar-button:focus-visible {
+  outline: 1px solid var(--mc-border-focus);
+  outline-offset: -1px;
+}
+
+.titlebar-button[aria-pressed="true"] {
+  background: var(--mc-bg-pressed);
+  color: var(--mc-text-primary);
+}
+
+.titlebar-button--ai[aria-pressed="true"] {
+  background: var(--mc-accent-subtle);
+  color: var(--mc-accent);
+}
+
+.window-controls {
+  display: flex;
+  height: 100%;
+  margin-left: var(--mc-space-2);
+  -webkit-app-region: no-drag;
+}
+
+.window-control {
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 100%;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  color: var(--mc-text-secondary);
+  transition:
+    background var(--mc-duration-fast) var(--mc-ease),
+    color var(--mc-duration-fast) var(--mc-ease);
+}
+
+.window-control:hover {
+  background: var(--mc-bg-hover);
+  color: var(--mc-text-primary);
+}
+
+/* 系统约定的关闭按钮悬停色（规格 A.1），不随主题变化 */
+.window-control--close:hover {
+  background: #e81123;
+  color: #fff;
+}
+
+/* 窗口变窄：先隐藏工作区名，搜索入口随后按 clamp 缩短 */
+@media (max-width: 900px) {
+  .titlebar-workspace {
+    display: none;
+  }
 }

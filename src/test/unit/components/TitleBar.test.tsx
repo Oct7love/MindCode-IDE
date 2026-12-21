@@ -1,0 +1,122 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { TitleBar } from "../../../renderer/components/TitleBar";
+import type { Platform } from "../../../renderer/utils/platform";
+
+const electronAPI = {
+  minimizeWindow: vi.fn(),
+  maximizeWindow: vi.fn(),
+  closeWindow: vi.fn(),
+  isMaximized: vi.fn().mockResolvedValue(false),
+  showAppMenu: vi.fn(),
+};
+
+function setup(platform: Platform, overrides: Record<string, unknown> = {}) {
+  const handlers = {
+    onToggleSidebar: vi.fn(),
+    onToggleBottomPanel: vi.fn(),
+    onToggleAI: vi.fn(),
+    onSearchClick: vi.fn(),
+  };
+  render(
+    <TitleBar
+      platform={platform}
+      sidebarVisible={true}
+      bottomPanelVisible={false}
+      aiVisible={true}
+      {...handlers}
+      {...overrides}
+    />,
+  );
+  return handlers;
+}
+
+describe("TitleBar", () => {
+  beforeEach(() => {
+    vi.stubGlobal("electronAPI", electronAPI);
+    Object.values(electronAPI).forEach((fn) => fn.mockClear());
+  });
+  afterEach(() => {
+    cleanup();
+    vi.unstubAllGlobals();
+  });
+
+  it("macOS：不渲染自绘窗口按钮和菜单按钮，给系统红绿灯留位置", () => {
+    setup("mac");
+    expect(screen.queryByTestId("window-controls")).toBeNull();
+    expect(screen.queryByTestId("titlebar-menu")).toBeNull();
+    expect(screen.getByTestId("titlebar").classList.contains("titlebar--mac")).toBe(true);
+    expect(screen.getByTestId("titlebar-search").textContent).toContain("⌘P");
+  });
+
+  it.each(["win", "linux"] as const)("%s：渲染窗口按钮和菜单按钮，不留红绿灯位置", (platform) => {
+    setup(platform);
+    expect(screen.getByTestId("window-controls")).toBeTruthy();
+    expect(screen.getByTestId("window-minimize")).toBeTruthy();
+    expect(screen.getByTestId("window-maximize")).toBeTruthy();
+    expect(screen.getByTestId("window-close")).toBeTruthy();
+    expect(screen.getByTestId("titlebar-menu")).toBeTruthy();
+    expect(screen.getByTestId("titlebar").classList.contains("titlebar--mac")).toBe(false);
+    expect(screen.getByTestId("titlebar-search").textContent).toContain("Ctrl+P");
+  });
+
+  it("搜索入口显示工作区名，没有工作区时显示“搜索文件”", () => {
+    setup("mac", { workspaceName: "demo-app" });
+    expect(screen.getByTestId("titlebar-search").textContent).toContain("搜索 demo-app");
+    cleanup();
+    setup("mac");
+    expect(screen.getByTestId("titlebar-search").textContent).toContain("搜索文件");
+  });
+
+  it("点击搜索入口触发回调", () => {
+    const handlers = setup("mac");
+    fireEvent.click(screen.getByTestId("titlebar-search"));
+    expect(handlers.onSearchClick).toHaveBeenCalledTimes(1);
+  });
+
+  it("三个面板开关各自触发回调，并用 aria-pressed 反映状态", () => {
+    const handlers = setup("mac", {
+      sidebarVisible: true,
+      bottomPanelVisible: false,
+      aiVisible: true,
+    });
+    const sidebar = screen.getByTestId("titlebar-toggle-sidebar");
+    const panel = screen.getByTestId("titlebar-toggle-panel");
+    const ai = screen.getByTestId("titlebar-toggle-ai");
+    expect(sidebar.getAttribute("aria-pressed")).toBe("true");
+    expect(panel.getAttribute("aria-pressed")).toBe("false");
+    expect(ai.getAttribute("aria-pressed")).toBe("true");
+    fireEvent.click(sidebar);
+    fireEvent.click(panel);
+    fireEvent.click(ai);
+    expect(handlers.onToggleSidebar).toHaveBeenCalledTimes(1);
+    expect(handlers.onToggleBottomPanel).toHaveBeenCalledTimes(1);
+    expect(handlers.onToggleAI).toHaveBeenCalledTimes(1);
+  });
+
+  it("AI 面板关着时开关的 aria-pressed 为 false", () => {
+    setup("mac", { aiVisible: false });
+    expect(screen.getByTestId("titlebar-toggle-ai").getAttribute("aria-pressed")).toBe("false");
+  });
+
+  it("开关的提示文字带当前平台的快捷键", () => {
+    setup("mac");
+    expect(screen.getByTestId("titlebar-toggle-sidebar").getAttribute("title")).toContain("⌘B");
+    expect(screen.getByTestId("titlebar-toggle-ai").getAttribute("title")).toContain("⌘L");
+    cleanup();
+    setup("win");
+    expect(screen.getByTestId("titlebar-toggle-sidebar").getAttribute("title")).toContain("Ctrl+B");
+  });
+
+  it("Windows：窗口按钮调用对应的窗口接口，菜单按钮弹出应用菜单", () => {
+    setup("win");
+    fireEvent.click(screen.getByTestId("window-minimize"));
+    fireEvent.click(screen.getByTestId("window-maximize"));
+    fireEvent.click(screen.getByTestId("window-close"));
+    fireEvent.click(screen.getByTestId("titlebar-menu"));
+    expect(electronAPI.minimizeWindow).toHaveBeenCalledTimes(1);
+    expect(electronAPI.maximizeWindow).toHaveBeenCalledTimes(1);
+    expect(electronAPI.closeWindow).toHaveBeenCalledTimes(1);
+    expect(electronAPI.showAppMenu).toHaveBeenCalledTimes(1);
+  });
+});

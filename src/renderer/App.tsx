@@ -476,11 +476,19 @@ const App: React.FC = () => {
   return (
     <div className="workbench">
       <TitleBar
-        title="MindCode"
-        subtitle={
+        workspaceName={
           workspace.workspaceRoot ? workspace.workspaceRoot.split(/[/\\]/).pop() : undefined
         }
-        onSearchClick={() => setShowCommandPalette(true)}
+        sidebarVisible={layout.explorerVisible}
+        bottomPanelVisible={layout.showBottomPanel}
+        aiVisible={layout.aiVisible}
+        onToggleSidebar={layout.toggleSidebar}
+        onToggleBottomPanel={() => layout.setShowBottomPanel((prev) => !prev)}
+        onToggleAI={layout.toggleAI}
+        onSearchClick={() => {
+          setCommandPaletteMode("files");
+          setShowCommandPalette(true);
+        }}
       />
 
       <div className="main-layout">
@@ -746,12 +754,6 @@ const App: React.FC = () => {
         cursorPosition={cursorPosition}
         onLanguageChange={(id, lang) => editor.setFileLanguage(id, lang)}
       />
-
-      {!layout.showAI && (
-        <button className="chat-fab" onClick={() => layout.setShowAI(true)}>
-          <AppIcons.Chat16 />
-        </button>
-      )}
 
       {/* Command Palette */}
       <CommandPalette

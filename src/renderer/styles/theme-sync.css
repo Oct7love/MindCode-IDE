@@ -164,19 +164,6 @@ body {
 }
 
 /* ============================================
- * Title Bar 主题同步
- * ============================================ */
-
-.titlebar {
-  background: var(--vscode-titleBar-activeBackground, var(--color-bg-surface));
-  border-bottom-color: var(--color-border-subtle);
-}
-
-.titlebar-title {
-  color: var(--vscode-titleBar-activeForeground, var(--color-text-muted));
-}
-
-/* ============================================
  * Welcome Page 主题同步
  * ============================================ */
 

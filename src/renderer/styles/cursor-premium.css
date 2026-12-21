@@ -1285,16 +1285,6 @@ body {
   line-height: 1.4 !important;
 }
 
-/* 标题栏紧凑 */
-.titlebar {
-  height: 28px !important;
-  min-height: 28px !important;
-}
-
-.titlebar-title {
-  font-size: 11px !important;
-}
-
 /* Monaco 编辑器字体优化 */
 .monaco-editor .view-line,
 .monaco-editor .lines-content {

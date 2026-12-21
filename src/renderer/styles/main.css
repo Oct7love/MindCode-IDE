@@ -891,43 +891,6 @@ body {
 }
 
 /* ============================================
- * 浮动 AI 按钮 - Chat FAB (Cursor Style)
- * ============================================ */
-
-.chat-fab {
-  position: fixed;
-  right: var(--space-5);
-  bottom: calc(var(--size-statusbar) + var(--space-5));
-  width: 44px;
-  height: 44px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: var(--color-accent-blue);
-  border: none;
-  border-radius: var(--radius-xl);
-  cursor: pointer;
-  box-shadow: 0 4px 12px rgba(59, 130, 246, 0.4);
-  transition: all var(--duration-normal) var(--ease-out);
-  z-index: var(--z-fixed);
-}
-
-.chat-fab:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 6px 20px rgba(59, 130, 246, 0.5);
-}
-
-.chat-fab:active {
-  transform: translateY(0) scale(0.95);
-}
-
-.chat-fab svg {
-  width: 20px;
-  height: 20px;
-  color: white;
-}
-
-/* ============================================
  * 动画关键帧
  * ============================================ */
 
