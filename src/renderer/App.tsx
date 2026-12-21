@@ -50,6 +50,7 @@ import { useEditorAutoSave } from "./hooks/useEditorAutoSave";
 import { useExternalFileGuard } from "./hooks/useExternalFileGuard";
 import { useFileStore } from "./stores";
 import { usePanelLayout } from "./hooks/usePanelLayout";
+import { useGitStatus } from "./hooks/useGitStatus";
 import { useFileOperations } from "./hooks/useFileOperations";
 
 // ==================== App ====================
@@ -66,6 +67,7 @@ const App: React.FC = () => {
     return () => window.removeEventListener("beforeunload", blockUnloadIfUnsaved);
   }, []);
   const layout = usePanelLayout();
+  const git = useGitStatus(workspace.workspaceRoot);
   const fileOps = useFileOperations(
     workspace.refreshFileTree,
     editor.openFile,
@@ -494,6 +496,7 @@ const App: React.FC = () => {
       <div className="main-layout">
         {/* Activity Bar */}
         <ActivityBar
+          gitChangeCount={git.changed}
           tab={tab}
           onTabChange={(next) => {
             setTab(next);

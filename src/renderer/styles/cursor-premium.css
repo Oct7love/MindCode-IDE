@@ -11,52 +11,6 @@ body {
 }
 
 /* ============================================
- * Activity Bar - 左侧图标栏
- * ============================================ */
-
-.activitybar {
-  border-right: 1px solid var(--premium-border) !important;
-}
-
-.activity-action {
-  position: relative;
-  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1) !important;
-}
-
-.activity-action::after {
-  content: "";
-  position: absolute;
-  inset: 8px;
-  border-radius: 8px;
-  background: transparent;
-  transition: all 0.2s;
-}
-
-.activity-action:hover::after {
-  background: var(--premium-bg-hover);
-}
-
-.activity-action.active::after {
-  background: rgba(139, 92, 246, 0.12);
-}
-
-.activity-action.active::before {
-  background: var(--premium-gradient-accent) !important;
-  width: 3px !important;
-  border-radius: 0 2px 2px 0;
-}
-
-.activity-action svg {
-  position: relative;
-  z-index: 1;
-  transition: transform 0.2s !important;
-}
-
-.activity-action:hover svg {
-  transform: scale(1.05);
-}
-
-/* ============================================
  * Sidebar - 侧边栏
  * ============================================ */
 
@@ -1011,22 +965,6 @@ body {
 .tree-toggle svg {
   width: 10px !important;
   height: 10px !important;
-}
-
-/* Activity Bar 紧凑 */
-.activitybar {
-  width: 44px !important;
-  min-width: 44px !important;
-}
-
-.activity-action {
-  width: 44px !important;
-  height: 38px !important;
-}
-
-.activity-action svg {
-  width: 18px !important;
-  height: 18px !important;
 }
 
 /* 标签栏紧凑 */

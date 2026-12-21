@@ -40,30 +40,6 @@ body {
 }
 
 /* ============================================
- * Activity Bar 主题同步
- * ============================================ */
-
-.activitybar {
-  border-right-color: var(--color-border-subtle);
-}
-
-.activity-action {
-  color: var(--vscode-activityBar-inactiveForeground, var(--color-text-muted));
-}
-
-.activity-action:hover {
-  color: var(--vscode-activityBar-foreground, var(--color-text-secondary));
-}
-
-.activity-action.active {
-  color: var(--vscode-activityBar-foreground, var(--color-text-primary));
-}
-
-.activity-action.active::before {
-  background: var(--color-accent-primary);
-}
-
-/* ============================================
  * Sidebar 主题同步
  * ============================================ */
 
