@@ -33,6 +33,7 @@ import jsonWorker from "monaco-editor/esm/vs/language/json/json.worker?worker";
 import cssWorker from "monaco-editor/esm/vs/language/css/css.worker?worker";
 import htmlWorker from "monaco-editor/esm/vs/language/html/html.worker?worker";
 import tsWorker from "monaco-editor/esm/vs/language/typescript/ts.worker?worker";
+import { OBSIDIAN_MONACO_THEME } from "../services/monacoObsidianTheme";
 
 self.MonacoEnvironment = {
   getWorker: function (_moduleId: string, label: string) {
@@ -56,89 +57,8 @@ self.MonacoEnvironment = {
   },
 };
 
-// 定义 MindCode 主题
-monaco.editor.defineTheme("mindcode-dark", {
-  base: "vs-dark",
-  inherit: true,
-  rules: [
-    { token: "comment", foreground: "6A9955", fontStyle: "italic" },
-    { token: "keyword", foreground: "C586C0" },
-    { token: "string", foreground: "CE9178" },
-    { token: "number", foreground: "B5CEA8" },
-    { token: "regexp", foreground: "D16969" },
-    { token: "type", foreground: "4EC9B0" },
-    { token: "class", foreground: "4EC9B0" },
-    { token: "function", foreground: "DCDCAA" },
-    { token: "variable", foreground: "9CDCFE" },
-    { token: "variable.predefined", foreground: "4FC1FF" },
-    { token: "constant", foreground: "4FC1FF" },
-    { token: "parameter", foreground: "9CDCFE" },
-    { token: "property", foreground: "9CDCFE" },
-    { token: "punctuation", foreground: "D4D4D4" },
-    { token: "operator", foreground: "D4D4D4" },
-    { token: "tag", foreground: "569CD6" },
-    { token: "attribute.name", foreground: "9CDCFE" },
-    { token: "attribute.value", foreground: "CE9178" },
-  ],
-  colors: {
-    // 背景 - 更深邃
-    "editor.background": "#07070a",
-    "editor.foreground": "#E5E5E5",
-    "editor.lineHighlightBackground": "#12121580",
-    "editor.lineHighlightBorder": "#00000000",
-    // 选择 - 紫蓝色调
-    "editor.selectionBackground": "#3b82f640",
-    "editor.selectionHighlightBackground": "#3b82f625",
-    "editor.inactiveSelectionBackground": "#3b82f620",
-    // 光标
-    "editorCursor.foreground": "#8b5cf6",
-    "editorCursor.background": "#07070a",
-    // 空白和缩进
-    "editorWhitespace.foreground": "#2a2a2d",
-    "editorIndentGuide.background": "#1f1f23",
-    "editorIndentGuide.activeBackground": "#3f3f46",
-    // 行号
-    "editorLineNumber.foreground": "#3f3f46",
-    "editorLineNumber.activeForeground": "#a1a1aa",
-    "editorGutter.background": "#07070a",
-    // 查找
-    "editor.findMatchBackground": "#8b5cf640",
-    "editor.findMatchHighlightBackground": "#6366f130",
-    // 括号匹配
-    "editorBracketMatch.background": "#8b5cf620",
-    "editorBracketMatch.border": "#8b5cf6",
-    // 滚动条
-    "editorOverviewRuler.border": "#0f0f12",
-    // Widget
-    "editorWidget.background": "#111114",
-    "editorWidget.border": "#1f1f23",
-    "editorSuggestWidget.background": "#111114",
-    "editorSuggestWidget.border": "#1f1f23",
-    "editorSuggestWidget.selectedBackground": "#3b82f630",
-    "editorSuggestWidget.highlightForeground": "#8b5cf6",
-    "editorHoverWidget.background": "#111114",
-    "editorHoverWidget.border": "#1f1f23",
-    // Peek View
-    "peekView.border": "#8b5cf6",
-    "peekViewEditor.background": "#0d0d10",
-    "peekViewResult.background": "#111114",
-    "peekViewTitle.background": "#111114",
-    // 滚动条
-    "scrollbar.shadow": "#00000000",
-    "scrollbarSlider.background": "#ffffff12",
-    "scrollbarSlider.hoverBackground": "#ffffff20",
-    "scrollbarSlider.activeBackground": "#ffffff30",
-    // Ghost Text / Inline Completion
-    "editorGhostText.foreground": "#6366f180",
-    "editorGhostText.background": "#00000000",
-    "editorGhostText.border": "#00000000",
-    // Minimap
-    "minimap.background": "#07070a",
-    "minimapSlider.background": "#ffffff10",
-    "minimapSlider.hoverBackground": "#ffffff18",
-    "minimapSlider.activeBackground": "#ffffff25",
-  },
-});
+// 默认主题（Obsidian）的编辑器配色
+monaco.editor.defineTheme("mindcode-dark", OBSIDIAN_MONACO_THEME);
 
 // 获取语言 ID
 const getLanguageFromPath = (path: string): string => {
@@ -478,12 +398,16 @@ export const CodeEditor = forwardRef<CodeEditorHandle, CodeEditorProps>(function
     const handleThemeChange = (
       event: CustomEvent<{ themeId: string; editorTheme: string; type: string }>,
     ) => {
+      if (editorRef.current && event.detail.themeId === "mindcode-dark") {
+        monaco.editor.setTheme("mindcode-dark");
+        return;
+      }
       if (editorRef.current) {
         // 获取当前主题的 CSS 变量值来更新编辑器
         const root = document.documentElement;
         const getColor = (name: string) => getComputedStyle(root).getPropertyValue(name).trim();
 
-        const editorBg = getColor("--vscode-editor-background") || getColor("--color-bg-base");
+        const editorBg = getColor("--mc-bg-editor");
         const editorFg = getColor("--vscode-editor-foreground") || getColor("--color-text-primary");
         const isDark = event.detail.type !== "light";
 

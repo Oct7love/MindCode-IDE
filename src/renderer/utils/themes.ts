@@ -55,51 +55,107 @@ const createDesignTokens = (base: {
     base.type === "light" ? "rgba(0, 0, 0, 0.25)" : "rgba(255, 255, 255, 0.18)",
 });
 
+/** 主题会覆盖的 --mc-* 颜色变量；语义色、间距、字号等不随主题变 */
+export const MC_THEME_KEYS: readonly string[] = [
+  "--mc-bg-app",
+  "--mc-bg-sidebar",
+  "--mc-bg-editor",
+  "--mc-bg-composer",
+  "--mc-bg-elevated",
+  "--mc-bg-overlay",
+  "--mc-bg-input",
+  "--mc-bg-hover",
+  "--mc-bg-pressed",
+  "--mc-bg-active",
+  "--mc-bg-selection",
+  "--mc-text-primary",
+  "--mc-text-secondary",
+  "--mc-text-muted",
+  "--mc-text-prose",
+  "--mc-editor-line-number",
+  "--mc-border-faint",
+  "--mc-border-subtle",
+  "--mc-border-default",
+  "--mc-border-strong",
+  "--mc-border-focus",
+  "--mc-accent",
+  "--mc-accent-hover",
+  "--mc-accent-subtle",
+  "--mc-text-on-accent",
+];
+
+const TEXT_ON_ACCENT_DARK = "#0B0C0E";
+const TEXT_ON_ACCENT_LIGHT = "#FFFFFF";
+
+function relativeLuminance(hex: string): number {
+  const channel = (i: number): number => {
+    const v = parseInt(hex.slice(i, i + 2), 16) / 255;
+    return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+  };
+  return 0.2126 * channel(1) + 0.7152 * channel(3) + 0.0722 * channel(5);
+}
+
+/** 强调色上的文字：深色与白色里对比度更高的那个；强调色不是 #rrggbb 时用白色 */
+function textOnAccent(accent: string): string {
+  if (!/^#[0-9a-f]{6}$/i.test(accent)) return TEXT_ON_ACCENT_LIGHT;
+  const l = relativeLuminance(accent);
+  const withDark = (l + 0.05) / (relativeLuminance(TEXT_ON_ACCENT_DARK) + 0.05);
+  const withLight = 1.05 / (l + 0.05);
+  return withDark >= withLight ? TEXT_ON_ACCENT_DARK : TEXT_ON_ACCENT_LIGHT;
+}
+
+/** 由一套主题的 design tokens 推导出它的 --mc-* 颜色（键恰为 MC_THEME_KEYS） */
+export function createMcTokens(
+  designTokens: Record<string, string>,
+  type: ThemeType,
+): Record<string, string> {
+  const editor = designTokens["--color-bg-base"];
+  const chrome = designTokens["--color-bg-surface"];
+  const raised = designTokens["--color-bg-elevated"];
+  const accent = designTokens["--color-accent-primary"];
+  const ink = type === "light" ? "0, 0, 0" : "255, 255, 255";
+  const tint = (percent: number): string =>
+    `color-mix(in srgb, ${accent} ${percent}%, transparent)`;
+  return {
+    "--mc-bg-app": chrome,
+    "--mc-bg-sidebar": chrome,
+    "--mc-bg-editor": editor,
+    "--mc-bg-composer": raised,
+    "--mc-bg-elevated": raised,
+    "--mc-bg-overlay": raised,
+    "--mc-bg-input": raised,
+    "--mc-bg-hover": `rgba(${ink}, 0.045)`,
+    "--mc-bg-pressed": `rgba(${ink}, 0.06)`,
+    "--mc-bg-active": tint(13),
+    "--mc-bg-selection": tint(22),
+    "--mc-text-primary": designTokens["--color-text-primary"],
+    "--mc-text-secondary": designTokens["--color-text-secondary"],
+    "--mc-text-muted": designTokens["--color-text-tertiary"],
+    "--mc-text-prose": designTokens["--color-text-primary"],
+    "--mc-editor-line-number": designTokens["--color-text-tertiary"],
+    "--mc-border-faint": `rgba(${ink}, 0.045)`,
+    "--mc-border-subtle": `rgba(${ink}, 0.06)`,
+    "--mc-border-default": `rgba(${ink}, 0.09)`,
+    "--mc-border-strong": `rgba(${ink}, 0.14)`,
+    "--mc-border-focus": tint(48),
+    "--mc-accent": accent,
+    "--mc-accent-hover": `color-mix(in srgb, ${accent} 85%, ${type === "light" ? "black" : "white"})`,
+    "--mc-accent-subtle": tint(14),
+    "--mc-text-on-accent": textOnAccent(accent),
+  };
+}
+
 // 主题定义
 export const themes: Theme[] = [
   // ==================== Dark Themes ====================
 
-  // MindCode Premium (默认)
+  // MindCode Obsidian（默认）。它的颜色只存在于 styles/tokens.css，这里不带任何变量。
   {
     id: "mindcode-dark",
-    name: "MindCode Dark",
+    name: "MindCode Obsidian",
     type: "dark",
-    uiTokens: {
-      "--bg-0": "#07070a",
-      "--bg-1": "#0d0d10",
-      "--bg-2": "#111114",
-      "--text-primary": "#f5f5f7",
-      "--text-secondary": "#a1a1a6",
-      "--border-default": "rgba(255, 255, 255, 0.06)",
-      ...getVSCodeTokens({
-        editorBg: "#07070a",
-        editorFg: "#f5f5f7",
-        sidebarBg: "#0d0d10",
-        sidebarFg: "#a1a1a6",
-        activityBarBg: "#0a0a0d",
-        activityBarFg: "#a1a1a6",
-        tabActiveBg: "#07070a",
-        tabInactiveBg: "#0d0d10",
-        statusBarBg: "#111114",
-        statusBarFg: "#6e6e73",
-        inputBg: "#0d0d10",
-        inputFg: "#f5f5f7",
-        focusBorder: "#8b5cf6",
-        selectionBg: "rgba(139, 92, 246, 0.25)",
-        hoverBg: "rgba(255, 255, 255, 0.03)",
-      }),
-    },
-    designTokens: createDesignTokens({
-      bg0: "#07070a",
-      bg1: "#0d0d10",
-      bg2: "#111114",
-      textPrimary: "#f5f5f7",
-      textSecondary: "#a1a1a6",
-      textTertiary: "#6e6e73",
-      border: "rgba(255, 255, 255, 0.06)",
-      accent: "#8b5cf6",
-      type: "dark",
-    }),
+    uiTokens: {},
+    designTokens: {},
     editorThemeRef: "vs-dark",
   },
 
@@ -2883,7 +2939,10 @@ export function getTheme(themeId: string): Theme | undefined {
   return themes.find((t) => t.id === themeId);
 }
 
-// 应用主题 - 统一更新所有 CSS 变量
+/** 上一次 applyTheme 写到 <html> 上的内联变量名，下一次切换前先清掉 */
+const appliedKeys = new Set<string>();
+
+// 应用主题：默认主题不写内联变量（由 tokens.css 生效），其他主题写入自己的变量和推导出的 --mc-*
 export function applyTheme(themeId: string): void {
   const theme = getTheme(themeId);
   if (!theme) {
@@ -2896,11 +2955,20 @@ export function applyTheme(themeId: string): void {
   // 添加过渡类（200ms 过渡）
   root.classList.add("theme-transitioning");
 
-  // 应用 UI CSS variables (--vscode-*, --bg-*)
-  Object.entries(theme.uiTokens).forEach(([key, value]) => root.style.setProperty(key, value));
+  for (const key of appliedKeys) root.style.removeProperty(key);
+  appliedKeys.clear();
 
-  // 应用 Design Tokens (--color-*) - 关键：这让所有组件同步更新
-  Object.entries(theme.designTokens).forEach(([key, value]) => root.style.setProperty(key, value));
+  if (theme.id !== defaultThemeId) {
+    const tokens = {
+      ...theme.uiTokens,
+      ...theme.designTokens,
+      ...createMcTokens(theme.designTokens, theme.type),
+    };
+    for (const [key, value] of Object.entries(tokens)) {
+      root.style.setProperty(key, value);
+      appliedKeys.add(key);
+    }
+  }
 
   // 设置主题类型属性（用于 CSS 选择器）
   root.setAttribute("data-theme", theme.id);
