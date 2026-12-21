@@ -6,6 +6,7 @@ import {
   PROVIDER_LABELS,
   PROVIDER_NAMES,
   familyOf,
+  getModel,
 } from "../../shared/models/catalog";
 
 // === 配置 ===
@@ -289,6 +290,14 @@ export class LLMClient extends EventEmitter {
       callbacks.onError(provider);
       return;
     }
+    // 空数组按不带工具处理；带工具时模型必须在目录里标明支持工具
+    const tools = request.tools?.length ? request.tools : undefined;
+    if (tools && getModel(model)?.capabilities.tools !== true) {
+      callbacks.onError(
+        classifyError(namedError(LLM_ERROR_NAMES.unsupported, "该模型暂不支持工具调用")),
+      );
+      return;
+    }
     return this.queue.enqueue(
       model,
       () =>
@@ -316,8 +325,8 @@ export class LLMClient extends EventEmitter {
           };
           provider.setModel(model);
           const p =
-            request.tools && provider.chatWithTools
-              ? provider.chatWithTools(request.messages, request.tools, wrappedCallbacks)
+            tools && provider.chatWithTools
+              ? provider.chatWithTools(request.messages, tools, wrappedCallbacks)
               : provider.chatStream(request.messages, wrappedCallbacks);
           p.catch((e: Error) => wrappedCallbacks.onError(e));
         }),

@@ -165,6 +165,43 @@ describe("出错不换模型", () => {
   });
 });
 
+describe("工具调用的能力检查", () => {
+  const tool = {
+    name: "read_file",
+    description: "读文件",
+    parameters: { type: "object" as const, properties: {}, required: [] },
+  };
+
+  it("带工具的请求落到不支持工具的模型：不调用供应商，报 unsupported", async () => {
+    const onError = vi.fn();
+    await client.chatStream(
+      { model: "gpt-6.3-astra", messages, tools: [tool] },
+      makeCallbacks({ onError }),
+    );
+    expect(openaiStream).not.toHaveBeenCalled();
+    expect(onError).toHaveBeenCalledWith(expect.objectContaining({ type: "unsupported" }));
+  });
+
+  it("tools 是空数组时按普通聊天处理", async () => {
+    await client.chatStream({ model: "gpt-6.3-astra", messages, tools: [] }, makeCallbacks());
+    expect(openaiStream).toHaveBeenCalledTimes(1);
+  });
+
+  it("Claude 型号带工具时走 chatWithTools", async () => {
+    const withTools = vi.fn<NonNullable<AIProvider["chatWithTools"]>>(async (_m, _t, cb) =>
+      cb.onComplete("ok"),
+    );
+    const c = new LLMClient(
+      new Map<string, AIProvider>([
+        ["claude", { ...fakeProvider("claude", claudeStream), chatWithTools: withTools }],
+      ]),
+    );
+    await c.chatStream({ model: "claude-sonnet-5-5", messages, tools: [tool] }, makeCallbacks());
+    expect(withTools).toHaveBeenCalledTimes(1);
+    expect(claudeStream).not.toHaveBeenCalled();
+  });
+});
+
 describe("classifyError", () => {
   it.each<[string | Error, string, boolean]>([
     ["API Error 401: invalid x-api-key", "auth", false],

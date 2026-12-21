@@ -32,8 +32,7 @@ export class OpenAIProvider extends BaseAIProvider {
   async chat(messages: ChatMessage[]): Promise<string> {
     const response = await this.client.chat.completions.create({
       model: this.getModel(),
-      max_tokens: this.getMaxTokens(),
-      temperature: this.getTemperature(),
+      max_completion_tokens: this.getMaxTokens(),
       messages: messages
         .filter((m) => m.role !== "tool")
         .map((m) => ({
@@ -50,8 +49,7 @@ export class OpenAIProvider extends BaseAIProvider {
       const stream = await this.client.chat.completions.create(
         {
           model: this.getModel(),
-          max_tokens: this.getMaxTokens(),
-          temperature: this.getTemperature(),
+          max_completion_tokens: this.getMaxTokens(),
           stream: true,
           messages: messages
             .filter((m) => m.role !== "tool")
@@ -119,8 +117,7 @@ export class OpenAIProvider extends BaseAIProvider {
       const stream = await this.client.chat.completions.create(
         {
           model: this.getModel(),
-          max_tokens: this.getMaxTokens(),
-          temperature: this.getTemperature(),
+          max_completion_tokens: this.getMaxTokens(),
           stream: true,
           messages: openaiMsgs as ChatCompletionMessageParam[],
           tools: openaiTools,

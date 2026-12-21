@@ -6,6 +6,7 @@ import type {
   AIProviderConfig,
 } from "@shared/types/ai";
 import { countTokens as tiktokenCount } from "../tokenizer";
+import { DEFAULT_MAX_OUTPUT_TOKENS } from "../../../shared/models/catalog";
 
 export abstract class BaseAIProvider implements AIProvider {
   abstract name: "claude" | "openai";
@@ -44,10 +45,6 @@ export abstract class BaseAIProvider implements AIProvider {
   }
 
   protected getMaxTokens(): number {
-    return this.config.maxTokens || 4096;
-  }
-
-  protected getTemperature(): number {
-    return this.config.temperature ?? 0.7;
+    return this.config.maxTokens || DEFAULT_MAX_OUTPUT_TOKENS;
   }
 }

@@ -10,6 +10,7 @@ import type {
 } from "@shared/types/ai";
 import { DEFAULT_BASE_URLS } from "../config";
 import { MODEL_CATALOG } from "../../../shared/models/catalog";
+import { LLM_ERROR_NAMES, namedError } from "../llm-client";
 import * as http from "http";
 import * as https from "https";
 
@@ -18,6 +19,27 @@ const MAX_RESPONSE_BYTES = 10 * 1024 * 1024;
 
 /** 流式无数据超时 (30s) */
 const STREAM_IDLE_TIMEOUT_MS = 30000;
+
+/**
+ * 按结束原因判断这次响应是否应当作错误（正常返回 null）。
+ * - refusal：HTTP 200、正文为空，不能显示成空回复。
+ * - max_tokens 且没有任何输出：5.x 的思考 token 计入上限，可能只思考、不出正文。
+ */
+function stopReasonError(stopReason: string | undefined, hasOutput: boolean): Error | null {
+  if (stopReason === "refusal") return namedError(LLM_ERROR_NAMES.refusal, "模型拒绝回答这个请求");
+  if (stopReason === "max_tokens" && !hasOutput)
+    return new Error("模型在思考阶段就用完了输出长度上限，没有产生回答");
+  return null;
+}
+
+/** 流里的 error 事件（如 overloaded_error）：HTTP 已经是 200，只能从事件里得知 */
+function streamEventError(parsed: {
+  type?: string;
+  error?: { type?: string; message?: string };
+}): Error | null {
+  if (parsed.type !== "error") return null;
+  return new Error(`${parsed.error?.type || "error"}: ${parsed.error?.message || "stream error"}`);
+}
 
 export class ClaudeProvider extends BaseAIProvider {
   name = "claude" as const;
@@ -45,7 +67,7 @@ export class ClaudeProvider extends BaseAIProvider {
     stream: boolean,
     signal?: AbortSignal,
   ): Promise<{
-    data?: { content?: Array<{ type: string; text?: string }> };
+    data?: { content?: Array<{ type: string; text?: string }>; stop_reason?: string };
     stream?: http.IncomingMessage;
     error?: string;
   }> {
@@ -134,8 +156,10 @@ export class ClaudeProvider extends BaseAIProvider {
     const result = await this.request(body, false);
     if (result.error) throw new Error(result.error);
 
-    const textBlock = result.data?.content?.find((block) => block.type === "text");
-    return textBlock?.text || "";
+    const text = result.data?.content?.find((block) => block.type === "text")?.text || "";
+    const stopError = stopReasonError(result.data?.stop_reason, text !== "");
+    if (stopError) throw stopError;
+    return text;
   }
 
   async chatStream(messages: ChatMessage[], callbacks: StreamCallbacks): Promise<void> {
@@ -151,6 +175,7 @@ export class ClaudeProvider extends BaseAIProvider {
     });
 
     let fullText = "";
+    let stopReason: string | undefined;
 
     try {
       const result = await this.request(body, true, callbacks.signal);
@@ -194,7 +219,14 @@ export class ClaudeProvider extends BaseAIProvider {
 
             try {
               const parsed = JSON.parse(data);
-              // Anthropic 流式格式
+              const eventError = streamEventError(parsed);
+              if (eventError) {
+                res.destroy(eventError);
+                return;
+              }
+              if (parsed.type === "message_delta" && parsed.delta?.stop_reason)
+                stopReason = parsed.delta.stop_reason;
+              // Anthropic 流式格式；thinking 等其他内容块和增量一律忽略
               if (parsed.type === "content_block_delta" && parsed.delta?.type === "text_delta") {
                 const token = parsed.delta.text;
                 fullText += token;
@@ -209,6 +241,11 @@ export class ClaudeProvider extends BaseAIProvider {
 
       res.on("end", () => {
         clearTimeout(idleTimer);
+        const stopError = stopReasonError(stopReason, fullText !== "");
+        if (stopError) {
+          callbacks.onError(stopError);
+          return;
+        }
         callbacks.onComplete(fullText);
       });
 
@@ -274,6 +311,7 @@ export class ClaudeProvider extends BaseAIProvider {
       tools: claudeTools,
     });
     let fullText = "";
+    let stopReason: string | undefined;
     const toolCalls: ToolCallInfo[] = [];
     let currentToolUse: { id: string; name: string; input: string } | null = null;
     try {
@@ -310,6 +348,13 @@ export class ClaudeProvider extends BaseAIProvider {
           if (!data || data === "[DONE]") continue;
           try {
             const parsed = JSON.parse(data);
+            const eventError = streamEventError(parsed);
+            if (eventError) {
+              res.destroy(eventError);
+              return;
+            }
+            if (parsed.type === "message_delta" && parsed.delta?.stop_reason)
+              stopReason = parsed.delta.stop_reason;
             if (
               parsed.type === "content_block_start" &&
               parsed.content_block?.type === "tool_use"
@@ -345,6 +390,11 @@ export class ClaudeProvider extends BaseAIProvider {
       });
       res.on("end", () => {
         clearTimeout(idleTimer);
+        const stopError = stopReasonError(stopReason, fullText !== "" || toolCalls.length > 0);
+        if (stopError) {
+          callbacks.onError(stopError);
+          return;
+        }
         if (toolCalls.length > 0 && callbacks.onToolCall) callbacks.onToolCall(toolCalls);
         callbacks.onComplete(fullText);
       });
