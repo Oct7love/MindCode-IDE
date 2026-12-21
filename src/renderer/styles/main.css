@@ -182,7 +182,7 @@ body {
 .activitybar {
   width: var(--size-activitybar);
   min-width: var(--size-activitybar);
-  background: var(--color-bg-surface);
+  background: var(--mc-bg-app);
   border-right: 1px solid var(--color-border-subtle);
   display: flex;
   flex-direction: column;
@@ -512,7 +512,7 @@ body {
 .tabs-wrapper {
   height: var(--size-tab-height);
   min-height: var(--size-tab-height);
-  background: var(--color-bg-surface);
+  background: var(--mc-bg-app);
   display: flex;
   border-bottom: 1px solid var(--color-border-subtle);
 }
@@ -567,7 +567,7 @@ body {
 }
 
 .tab.active {
-  background: var(--color-bg-base);
+  background: var(--mc-bg-editor);
 }
 
 /* 激活标签底部高亮线 */
@@ -895,7 +895,7 @@ body {
 .statusbar {
   height: var(--size-statusbar);
   min-height: var(--size-statusbar);
-  background: var(--color-bg-surface);
+  background: var(--mc-bg-app);
   border-top: 1px solid var(--color-border-subtle);
   display: flex;
   align-items: center;

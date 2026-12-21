@@ -13,15 +13,6 @@ export function deferNonCriticalResources() {
       console.log("[Startup] 字体加载完成");
     });
   }
-
-  // 延迟加载图标字体
-  setTimeout(() => {
-    const link = document.createElement("link");
-    link.rel = "stylesheet";
-    link.href =
-      "https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap";
-    document.head.appendChild(link);
-  }, 1000);
 }
 
 /**

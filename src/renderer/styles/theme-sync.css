@@ -87,7 +87,6 @@ body {
  * ============================================ */
 
 .activitybar {
-  background: var(--vscode-activityBar-background, var(--color-bg-surface));
   border-right-color: var(--color-border-subtle);
 }
 
@@ -163,7 +162,6 @@ body {
  * ============================================ */
 
 .tabs-wrapper {
-  background: var(--vscode-tab-inactiveBackground, var(--color-bg-surface));
   border-bottom-color: var(--color-border-subtle);
 }
 
@@ -177,7 +175,6 @@ body {
 }
 
 .tab.active {
-  background: var(--vscode-tab-activeBackground, var(--color-bg-base));
 }
 
 .tab-label {
@@ -197,7 +194,6 @@ body {
  * ============================================ */
 
 .statusbar {
-  background: var(--vscode-statusBar-background, var(--color-bg-surface));
   border-top-color: var(--color-border-subtle);
   color: var(--vscode-statusBar-foreground, var(--color-text-muted));
 }
@@ -268,7 +264,6 @@ body {
  * ============================================ */
 
 .ai-panel {
-  background: var(--color-bg-surface);
   border-left-color: var(--color-border-subtle);
 }
 

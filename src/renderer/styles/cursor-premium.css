@@ -15,7 +15,6 @@ body {
  * ============================================ */
 
 .activitybar {
-  background: var(--premium-bg-deep) !important;
   border-right: 1px solid var(--premium-border) !important;
 }
 
@@ -133,23 +132,16 @@ body {
  * ============================================ */
 
 .tabs-wrapper {
-  background: var(--premium-bg-base) !important;
   border-bottom: 1px solid var(--premium-border) !important;
 }
 
 .tab {
-  background: transparent !important;
   border: none !important;
   border-right: 1px solid var(--premium-border) !important;
   transition: all 0.15s !important;
 }
 
-.tab:hover {
-  background: var(--premium-bg-hover) !important;
-}
-
 .tab.active {
-  background: var(--premium-bg-surface) !important;
   position: relative;
 }
 
@@ -399,11 +391,6 @@ body {
  * ============================================ */
 
 .ai-panel {
-  background: linear-gradient(
-    180deg,
-    var(--premium-bg-surface) 0%,
-    var(--premium-bg-base) 100%
-  ) !important;
   border-left: 1px solid var(--premium-border) !important;
 }
 
@@ -795,7 +782,6 @@ body {
  * ============================================ */
 
 .statusbar {
-  background: var(--premium-bg-surface) !important;
   border-top: 1px solid var(--premium-border) !important;
   height: 24px !important;
 }
