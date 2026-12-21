@@ -203,3 +203,86 @@
 - Claude 型号与思考：https://platform.claude.com/docs/en/about-claude/models/overview 、https://platform.claude.com/docs/en/build-with-claude/thinking/adaptive 、https://platform.claude.com/docs/en/models/opus-5-5/migration-guide 、https://platform.claude.com/docs/en/build-with-claude/refusals-and-fallback
 - AWS Bedrock 上的 Claude：https://docs.aws.amazon.com/bedrock/latest/userguide/model-card-anthropic-claude-opus-5-5.html 、https://docs.aws.amazon.com/bedrock/latest/userguide/model-card-anthropic-claude-haiku-5-5.html 、https://platform.claude.com/docs/en/build-with-claude/claude-in-amazon-bedrock
 - Azure / Microsoft Foundry 上的 Claude：https://platform.claude.com/docs/en/build-with-claude/claude-in-microsoft-foundry 、https://learn.microsoft.com/en-us/azure/foundry/foundry-models/how-to/use-foundry-models-claude
+
+## 10. 第二期的拆分与补充决定（2026-12-22，待用户审阅）
+
+这一节在第一期完成后补写，优先于前文中与它不一致的说法。凡是标“我的决定”的，用户都可以推翻。
+
+### 10.1 第二期拆成三份计划
+
+| 计划 | 内容 | 做完后用户能做什么 |
+|---|---|---|
+| **A 供应商管理** | 供应商存储、Key 加密、按“供应商 + 模型”路由、`.env` 一次性导入、设置页（列表 + 添加 / 编辑对话框）、模型下拉框按供应商分组。类型：Anthropic 官方、OpenAI 官方、中转站（两种格式） | 在界面里加官方 Key 或中转站，选它的模型聊天；Claude 可以用 Agent |
+| **B Azure 与 Bedrock** | 在 A 的基础上加两种类型：Azure（Claude 或 GPT，按部署名）、AWS Bedrock（Claude，Bedrock API Key） | 用 Azure / Bedrock 的 Key |
+| **C Agent 能力** | GPT 走 Responses API 的工具调用和图片输入；Claude 在工具循环里原样回传思考块；界面上的“思考过程”改读官方的思考摘要 | GPT 也能用 Agent 和看图；Claude 的 Agent 更省、更稳 |
+
+顺序 A → B → C（用户说过“agent 后面再做”）。每份计划单独审阅、单独合并。A 的计划：`docs/superpowers/plans/2026-12-22-provider-management-phase2a.md`。B、C 的计划等 A 获批后再写。
+
+### 10.2 对前文的修改和补充（都是我的决定）
+
+1. **Claude 的调用层不改用官方 SDK**（改 8.3 的说法）。已安装的 `@anthropic-ai/sdk` 是 0.52.0，类型早于 5.x（思考配置只有 enabled / disabled，没有 adaptive、display、`stop_details`），而 `package.json` 里有用户未提交的改动、不能升级依赖。手写的 https 客户端（`claude.ts`）已经适配并测试过 5.x，第二期把它的地址和认证头参数化即可。OpenAI 一侧继续用已安装的 `openai` 4.104.0，它已经带 Responses API。
+2. **每次请求新建一个客户端实例**。现在两个供应商实例是全局单例，模型靠 `setModel` 写在实例上，两个并发请求会互相改模型。排队和熔断的键也从“模型 ID”改成“供应商 id + 模型 ID”。
+3. **用“模型键”表示选择**（细化 5.2 的“供应商 id + 模型 id”）：渲染进程里是一个不透明的字符串 `供应商id::模型ID`；发给主进程时拆成 `providerId` 和 `model` 两个字段。
+4. **只带模型 ID 的内部调用**（提交信息、行内编辑、Composer）不指定供应商，由主进程挑第一个有该模型的启用供应商，都没有时用默认模型所在的供应商。
+5. **当前选中的模型按模式保存**，重启后保留（现在不保存，每次启动回到默认）。
+6. **明文 `http://` 的地址只提醒、不阻止**（5.2 没有写）：自建在局域网里的中转站常常只有 http。非 `http` / `https` 的协议一律拒绝。
+7. **`.env` 导入在钥匙串不可用时的行为**（补 5.4）：不导入、不写任何文件，本次运行里 `.env` 的两个供应商照常可用但只读。
+8. **删除启动时的预热请求**：它总是去连 Anthropic / OpenAI 的官方地址，而用户可能只用中转站；这也符合“用户没点就不发请求”。
+9. **向量索引保持关闭**（改 5.7 的说法）：它现在默认关闭、没有任何界面能打开，接入供应商没有意义，等以后真的要用再做。
+10. **目录外模型的能力开关先不做**（改 5.1 的说法）：Claude 系列默认支持工具和图片，GPT 系列在计划 C 之前都不支持；等有实际需要再加逐个开关。
+11. **没配 Key 的报错文案**随 A 改为指向“设置 → 供应商”，不再提 `.env` 变量名。
+
+### 10.3 和界面改造的关系
+
+另一个会话正在分支 `feat/ui-obsidian`（独立工作目录）上做界面改造，它的设计文档约定：只给设置面板换肤、不改布局；模型下拉框换图标、数据仍来自模型目录；合并顺序是先 `feat/model-providers`、后界面分支。
+
+计划 A 会改到的共同文件：`ModelPicker.tsx`、`UnifiedChatView.tsx`、`hooks/useChatEngine.ts`、`SettingsView.tsx`、`stores/useAIStore.ts`。为了少冲突：
+- 新界面全部放进新文件（`Settings/ProviderSettings.tsx`、`Settings/ProviderDialog.tsx`、`AIPanel/chatModelInfo.ts`、`stores/useProviderStore.ts`、`stores/modelSelection.ts`）。
+- `ModelPicker.tsx` 只加一个可选属性和一行分组标题；`SettingsView.tsx` 只加一处渲染。
+- 新界面的颜色只用设置页现在就在用的 `--vscode-*` 变量，不用 Emoji，之后由界面分支统一换肤。
+
+谁先合并需要用户决定：计划 A 可以等界面改造合并后再开工（冲突最少，但要等），也可以并行做、后合并的一方变基。
+
+### 10.4 计划 B、C 用到的官方事实（2026-12-22 核实，均读自官方文档）
+
+**AWS Bedrock（用 Bedrock API Key）**
+- **bedrock-mantle 路线**（推荐）：`POST https://bedrock-mantle.{区域}.api.aws/anthropic/v1/messages`，Key 放 `x-api-key` 或 `Authorization: Bearer`，带 `anthropic-version` 头，请求体就是标准的 Messages 请求体（`model` 在请求体里），流是普通的 SSE。模型 ID 不带前缀：`anthropic.claude-opus-5-5`、`anthropic.claude-sonnet-5-5`、`anthropic.claude-haiku-5-5`。**这条路线上没有 Fable 5.2。**
+- **bedrock-runtime 路线**：`POST https://bedrock-runtime.{区域}.amazonaws.com/model/{模型ID}/invoke-with-response-stream`，`Authorization: Bearer`；请求体不带 `model` 和 `stream`，必须带 `"anthropic_version": "bedrock-2023-05-31"`；响应是 AWS 的二进制事件流（每帧里是 base64 的事件 JSON），不是 SSE。模型 ID 要带前缀，如 `global.anthropic.claude-sonnet-5-5`、`global.anthropic.claude-fable-5-2`（另有 `us.` 等地域前缀）。Fable 5.2 在 Bedrock 上只有这条路线。
+- 免费验证 Key：`GET https://bedrock-mantle.{区域}.api.aws/v1/models`（`Authorization: Bearer`，返回 OpenAI 形状的列表）。短期 Key 只能在生成它的区域使用。
+- 拒答（`stop_reason: "refusal"`、`stop_details`）和思考块的行为与 Anthropic 官方接口一致。
+- **我的决定（计划 B）**：先只做 bedrock-mantle 路线——现有的 `claude.ts` 换个地址就能用，不需要 AWS 的包；Bedrock 上暂不提供 Fable 5.2。要支持它得手写二进制事件流的解码，等用户确实需要再做。
+
+**Azure**
+- **Foundry 上的 Claude**：地址 `https://{资源名}.services.ai.azure.com/anthropic`，接口 `/v1/messages`；Key 放 `api-key` 或 `x-api-key`；`Authorization: Bearer` 是给 Entra ID 令牌用的，**不能把 Key 也放进去**（现有 `claude.ts` 两个头都发，计划 B 要按供应商类型区分）；带 `anthropic-version`；请求体的 `model` 是部署名；流是标准 SSE。Foundry 上没有模型列表接口，所以“测试连接”只能发一个最小的计费请求。Fable 5.2 不在 Foundry 上。
+- **Azure OpenAI v1**：地址 `https://{资源名}.openai.azure.com/openai/v1/`（`services.ai.azure.com` 的形式也接受）；Key 放 `api-key` 头或 `authorization` 头（OpenAI SDK 默认的方式可用）；`api-version` 不再必需；`model` 是部署名；支持 Responses API；`GET {地址}/models` 可以用来免费验证 Key。
+
+**模型列表（计划 A 的 Task 5）**
+- Anthropic：`GET /v1/models?limit=1000`（`limit` 最大 1000），头 `x-api-key` 和 `anthropic-version`；返回 `{ data: [{ id, display_name, … }], has_more, first_id, last_id }`。
+- OpenAI：`GET /v1/models`，返回 `{ object: "list", data: [{ id, object, created, owned_by }] }`，没有显示名、没有分页。
+
+**OpenAI Responses API（计划 C）**
+- `POST /v1/responses`，字段 `model`、`input`、`instructions`、`tools`、`stream`、`max_output_tokens`（含推理 token）、`reasoning`、`store`、`include`。函数工具是扁平结构：`{ type: "function", name, description, parameters, strict }`；不写 `strict` 时接口会尝试把 schema 规范成严格模式，要关掉就显式写 `strict: false`。
+- GPT-6.2 及以后，顶层的 `instructions` 被排在 `input` **之后**；为了缓存，稳定的系统提示词应该作为 `input` 的第一条 `developer` 消息。
+- 流事件：文字 `response.output_text.delta`；函数调用 `response.output_item.added`（带 `call_id`、`name`）→ `response.function_call_arguments.delta` / `.done` → `response.output_item.done`；结束 `response.completed` / `response.incomplete`（`incomplete_details.reason` 有 `max_output_tokens`、`content_filter` 等）/ `response.failed`；拒答 `response.refusal.delta` / `.done`；流中出错是 `{ type: "error", code, message }`。
+- 不用服务端状态（`store: false`）时：下一轮把上一轮的**全部输出项原样、按顺序**带回，再追加 `{ type: "function_call_output", call_id, output }`。推理项必须和工具结果一起带回；`store: false` 时推理项默认就带 `encrypted_content`，不需要再写 `include`。流式时要从 `response.output_item.done` 里取完整的项。
+- 图片输入：`{ type: "input_image", image_url: "data:image/png;base64,…" }`，和 `input_text` 一起放在用户消息的 `content` 数组里。
+- 推理强度不是 `none` 时不能发 `temperature`、`top_p`；长度上限参数是 `max_output_tokens`。`gpt-6.3-astra` 和 `gpt-6.2-sol` 不接受 `none`。
+- OpenAI 的文档没有提第三方中转站是否实现了 `/v1/responses`——这一点**没法从官方核实**，计划 C 要让 OpenAI 格式的中转站在不支持时给出明确的报错，而不是假设支持。
+
+**Claude 的思考内容（计划 C；同时确认第一期的做法没有问题）**
+- 拒答的类别在流里位于 `message_delta.delta.stop_details`（官方文档给了事件原文）。第一期的修复就是这么读的。
+- 工具循环里回传思考块的规则（官方“Thinking with tool use”页的表）：原样回传 → 模型接着之前的推理继续；改动、调换顺序或只去掉一部分 → 400；**全部去掉 → 不报错，只是模型丢掉那段推理**；保留 `thinking` 却去掉 `redacted_thinking` → 可能 400。第一期的 `claude.ts` 属于“全部去掉”，所以能用，只是 Agent 任务会慢一些、贵一些。这一条仍然建议用户用真实 Key 跑一次 Agent 确认。
+- 回传时：把响应的 `content` 作为一条助手消息原样追加（思考块在最前）。在 5.x 上，思考块还和它之前的系统提示词、工具列表、全部消息绑定：这些内容只要改过，Fable 5.2 一定返回 400，Opus / Sonnet / Haiku 5.5 可能返回 400。所以计划 C 要先把聊天引擎改成“只追加、不改历史”（现在系统提示词里带着“当前文件”，会话中途会变；还有历史压缩），再开回传。
+- 界面要显示思考摘要：请求里写 `thinking: { type: "adaptive", display: "summarized" }`，摘要文字在 `thinking_delta` 里；四个 5.x 型号都接受，Bedrock 和 Foundry 上也可用。
+
+**对前文的更正**
+- 强制 `tool_choice` 和关闭思考会被拒绝，只对 Fable 5.2、Opus 5.5、Sonnet 5.5 成立；Haiku 5.5 接受强制 `tool_choice`。应用里两样都不用，不受影响。
+- 采样参数：Sonnet 5.5 和 Haiku 5.5 只拒绝非默认值；一律不发仍然是对的。
+
+### 10.5 资料来源（2026-12-22 检索）
+
+- Bedrock：https://platform.claude.com/docs/en/build-with-claude/claude-in-amazon-bedrock 、https://docs.aws.amazon.com/bedrock/latest/userguide/api-keys-use.html 、https://docs.aws.amazon.com/bedrock/latest/userguide/inference-messages-api.html 、https://docs.aws.amazon.com/bedrock/latest/userguide/model-card-anthropic-claude-sonnet-5-5.html 、https://docs.aws.amazon.com/bedrock/latest/userguide/model-card-anthropic-claude-fable-5-2.html 、https://docs.aws.amazon.com/bedrock/latest/userguide/models-get-info.html
+- Azure：https://platform.claude.com/docs/en/build-with-claude/claude-in-microsoft-foundry 、https://learn.microsoft.com/en-us/azure/foundry/foundry-models/how-to/use-foundry-models-claude 、https://learn.microsoft.com/en-us/azure/foundry/openai/api-version-lifecycle
+- OpenAI Responses：https://developers.openai.com/api/reference/resources/responses/methods/create 、https://developers.openai.com/api/reference/resources/responses/streaming-events 、https://developers.openai.com/api/docs/guides/function-calling 、https://developers.openai.com/api/docs/guides/reasoning 、https://developers.openai.com/api/docs/guides/images-vision 、https://developers.openai.com/api/docs/guides/migrate-to-responses
+- 模型列表：https://platform.claude.com/docs/en/api/models/list 、https://developers.openai.com/api/reference/resources/models/methods/list
+- Claude 思考与拒答：https://platform.claude.com/docs/en/build-with-claude/thinking/reference/tool-use 、https://platform.claude.com/docs/en/build-with-claude/thinking/reference/blocks 、https://platform.claude.com/docs/en/build-with-claude/thinking/reference/configuration 、https://platform.claude.com/docs/en/build-with-claude/preserved-thinking/prefix-checks 、https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/handle-streaming-refusals
