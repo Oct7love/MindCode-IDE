@@ -85,7 +85,6 @@
   --color-accent-cyan: var(--mc-accent);
   --color-accent-primary: var(--mc-accent);
   --color-accent-secondary: var(--mc-accent);
-  --color-accent-subtle: var(--mc-accent-subtle);
   --color-accent-success: var(--mc-success);
   --color-bg-active: var(--mc-bg-pressed);
   --color-bg-base: var(--mc-bg-editor);
@@ -129,11 +128,9 @@
   --composer-border-focus: var(--mc-border-focus);
   --composer-glow: var(--mc-focus-ring);
   --cursor-accent: var(--mc-accent);
-  --cursor-accent-hover: var(--mc-accent-hover);
   --cursor-ai-gradient: linear-gradient(var(--mc-accent), var(--mc-accent));
   --cursor-bg-active: var(--mc-bg-pressed);
   --cursor-bg-base: var(--mc-bg-editor);
-  --cursor-bg-floating: var(--mc-bg-overlay);
   --cursor-bg-hover: var(--mc-bg-hover);
   --cursor-bg-muted: var(--mc-bg-hover);
   --cursor-bg-selected: var(--mc-bg-active);
@@ -144,7 +141,6 @@
   --cursor-error: var(--mc-danger);
   --cursor-focus-ring: var(--mc-focus-ring);
   --cursor-glow-ai: none;
-  --cursor-success: var(--mc-success);
   --cursor-success-muted: var(--mc-success-bg);
   --cursor-text-muted: var(--mc-text-muted);
   --cursor-text-primary: var(--mc-text-primary);
@@ -220,11 +216,8 @@
   --vscode-editor-selectionBackground: var(--mc-bg-selection);
   --vscode-editorError-foreground: var(--mc-danger);
   --vscode-editorGroupHeader-tabsBackground: var(--mc-bg-app);
-  --vscode-editorHoverWidget-background: var(--mc-bg-overlay);
-  --vscode-editorHoverWidget-border: var(--mc-border-default);
   --vscode-editorWarning-background: var(--mc-warning-bg);
   --vscode-editorWarning-foreground: var(--mc-warning);
-  --vscode-editorWidget-border: var(--mc-border-default);
   --vscode-errorForeground: var(--mc-danger);
   --vscode-focusBorder: var(--mc-border-focus);
   --vscode-foreground: var(--mc-text-primary);
@@ -250,7 +243,6 @@
   --vscode-sideBarSectionHeader-background: transparent;
   --vscode-statusBar-background: var(--mc-bg-app);
   --vscode-statusBar-foreground: var(--mc-text-muted);
-  --vscode-statusBarItem-hoverBackground: var(--mc-bg-hover);
   --vscode-tab-activeBackground: var(--mc-bg-editor);
   --vscode-tab-activeBorderTop: var(--mc-accent);
   --vscode-tab-activeForeground: var(--mc-text-primary);
@@ -258,7 +250,6 @@
   --vscode-tab-hoverBackground: var(--mc-bg-hover);
   --vscode-tab-inactiveBackground: transparent;
   --vscode-tab-inactiveForeground: var(--mc-text-muted);
-  --vscode-testing-iconFailed: var(--mc-danger);
   --vscode-testing-iconPassed: var(--mc-success);
   --vscode-testing-iconQueued: var(--mc-warning);
   --vscode-textLink-foreground: var(--mc-accent);
@@ -304,7 +295,6 @@
   --cursor-radius-md: 6px;
   --cursor-radius-sm: 4px;
   --cursor-shadow-lg: 0 8px 24px #0009, 0 4px 8px #0006;
-  --cursor-size-statusbar: 24px;
   --duration-fast: 0.1s;
   --duration-micro: 75ms;
   --duration-normal: 0.2s;
@@ -345,7 +335,6 @@
   --shadow-md: 0 4px 8px rgba(0, 0, 0, 0.3);
   --shadow-sm: 0 2px 4px rgba(0, 0, 0, 0.2);
   --shadow-xl: 0 20px 25px -5px #0009, 0 10px 10px -5px #0006;
-  --size-activitybar: 48px;
   --size-avatar-md: 26px;
   --size-button-height-lg: 38px;
   --size-button-height-md: 30px;
@@ -373,10 +362,8 @@
   --text-sm: 12px;
   --text-xs: 11px;
   --z-dropdown: 100;
-  --z-fixed: 250;
   --z-max: 9999;
   --z-modal: 400;
-  --z-popover: 500;
   --z-sticky: 200;
   --z-toast: 700;
   --z-tooltip: 600;
