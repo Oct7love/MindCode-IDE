@@ -34,6 +34,7 @@ import {
   type IPCContext,
 } from "./ipc";
 import { typedHandle, typedOn, sendToRenderer } from "./ipc/_typed";
+import { titleBarOptions } from "./window-options";
 import { initLogging } from "./log-setup";
 import { confirmDiscardOnUnload } from "./unsaved-changes-dialog";
 
@@ -80,9 +81,7 @@ function createWindow(): void {
       contextIsolation: true,
       preload: path.join(__dirname, "preload.js"),
     },
-    frame: false,
-    titleBarStyle: "hidden",
-    backgroundColor: "#1e1e1e",
+    ...titleBarOptions(process.platform),
   });
 
   if (isDev) {
