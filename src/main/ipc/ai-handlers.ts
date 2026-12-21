@@ -7,7 +7,8 @@
 import { ClaudeProvider } from "../../core/ai/providers/claude";
 import { OpenAIProvider } from "../../core/ai/providers/openai";
 import { defaultAIConfig } from "../../core/ai/config";
-import { LLMClient, getUserFriendlyError } from "../../core/ai/llm-client";
+import { LLMClient, classifyError, getUserFriendlyError } from "../../core/ai/llm-client";
+import type { LLMError } from "../../core/ai/llm-client";
 import { markStartup } from "../../core/performance";
 import { warmupConnections, StreamBuffer } from "../../core/ai/request-optimizer";
 import { getRequestPipeline } from "../../core/ai/request-pipeline";
@@ -91,6 +92,18 @@ function getLLMClient(): LLMClient {
   return _llmClient;
 }
 
+/** 发给渲染进程的报错文本：写明供应商和模型，Key 打码 */
+function friendlyError(error: unknown, model: string): string {
+  const classified =
+    typeof error === "object" && error !== null && "type" in error && "retryable" in error
+      ? (error as LLMError)
+      : classifyError(error);
+  return getUserFriendlyError(classified, {
+    model,
+    secrets: [defaultAIConfig.claude.apiKey, defaultAIConfig.openai.apiKey],
+  });
+}
+
 /** 按模型目录选择 Provider；目录里没有的模型直接报错 */
 function getProviderForModel(model: string): AIProvider {
   const family = familyOf(model);
@@ -116,12 +129,11 @@ export function registerAIHandlers(ctx: IPCContext): void {
         success: true,
         data: result.data,
         model: result.model,
-        usedFallback: result.usedFallback,
       };
     }
     return {
       success: false,
-      error: getUserFriendlyError(result.error!),
+      error: friendlyError(result.error, model),
       errorType: result.error?.type,
     };
   });
@@ -155,7 +167,6 @@ export function registerAIHandlers(ctx: IPCContext): void {
                     requestId,
                     fullText,
                     model: meta.model,
-                    usedFallback: meta.usedFallback,
                   });
                 }
               },
@@ -165,14 +176,9 @@ export function registerAIHandlers(ctx: IPCContext): void {
                 if (!session.cancelled) {
                   sendToRenderer(event.sender, "ai-stream-error", {
                     requestId,
-                    error: getUserFriendlyError(error),
+                    error: friendlyError(error, model),
                     errorType: error.type,
                   });
-                }
-              },
-              onFallback: (from, to) => {
-                if (!session.cancelled) {
-                  sendToRenderer(event.sender, "ai-stream-fallback", { requestId, from, to });
                 }
               },
             },
@@ -185,8 +191,8 @@ export function registerAIHandlers(ctx: IPCContext): void {
         if (!session.cancelled) {
           sendToRenderer(event.sender, "ai-stream-error", {
             requestId,
-            error: (e as Error)?.message || "Request failed",
-            errorType: "unknown",
+            error: friendlyError(e, model),
+            errorType: classifyError(e).type,
           });
         }
       });
@@ -224,7 +230,6 @@ export function registerAIHandlers(ctx: IPCContext): void {
                 requestId,
                 fullText,
                 model: meta.model,
-                usedFallback: meta.usedFallback,
               });
             }
           },
@@ -234,14 +239,9 @@ export function registerAIHandlers(ctx: IPCContext): void {
             if (!session.cancelled) {
               sendToRenderer(event.sender, "ai-stream-error", {
                 requestId,
-                error: getUserFriendlyError(error),
+                error: friendlyError(error, model),
                 errorType: error.type,
               });
-            }
-          },
-          onFallback: (from, to) => {
-            if (!session.cancelled) {
-              sendToRenderer(event.sender, "ai-stream-fallback", { requestId, from, to });
             }
           },
         },
@@ -252,8 +252,8 @@ export function registerAIHandlers(ctx: IPCContext): void {
       if (!session.cancelled) {
         sendToRenderer(event.sender, "ai-stream-error", {
           requestId,
-          error: (e as Error)?.message || "Request failed",
-          errorType: "unknown",
+          error: friendlyError(e, model),
+          errorType: classifyError(e).type,
         });
       }
     }

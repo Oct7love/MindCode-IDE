@@ -1,10 +1,12 @@
-// LLM 客户端中间件 - 限流/重试/熔断/降级
+// LLM 客户端中间件 - 限流/重试/熔断（出错不换模型）
 import { EventEmitter } from "events";
 import type { ChatMessage, ToolSchema, ToolCallInfo, AIProvider } from "@shared/types/ai";
-import { logger } from "../logger";
-import { familyOf, PROVIDER_NAMES } from "../../shared/models/catalog";
-
-const log = logger.child("LLM");
+import {
+  MODEL_CATALOG,
+  PROVIDER_LABELS,
+  PROVIDER_NAMES,
+  familyOf,
+} from "../../shared/models/catalog";
 
 // === 配置 ===
 export const LLM_CONFIG = {
@@ -15,35 +17,22 @@ export const LLM_CONFIG = {
   RETRY_MAX_MS: 10000, // 最大重试延迟
   TIMEOUT_CONNECT_MS: 15000, // 连接超时
   TIMEOUT_READ_MS: 60000, // 读取超时 (60s，流式由 Provider 侧空闲超时兜底)
-  CIRCUIT_BREAKER_THRESHOLD: 3, // 熔断阈值 (降低以更快切换)
+  CIRCUIT_BREAKER_THRESHOLD: 3, // 熔断阈值
   CIRCUIT_BREAKER_RESET_MS: 30000, // 熔断恢复时间 (30秒后重试)
-  FALLBACK_MODELS: {
-    // 降级链
-    "claude-opus-4-6-thinking": [
-      "claude-sonnet-4-5-thinking",
-      "claude-sonnet-4-5",
-      "deepseek-chat",
-      "glm-4.7-flashx",
-    ],
-    "claude-sonnet-4-5-thinking": ["claude-sonnet-4-5", "deepseek-chat", "glm-4.7-flashx"],
-    "gemini-3-pro-high": ["gemini-3-flash", "gemini-2.5-flash", "deepseek-chat"],
-    "deepseek-reasoner": ["deepseek-chat", "glm-4.7-flashx"],
-    "glm-4.7": ["glm-4.7-flashx", "deepseek-chat"],
-    // 特价渠道降级链（内部降级，不跨渠道）
-    "codesuc-opus": ["codesuc-sonnet", "codesuc-haiku"],
-    "codesuc-sonnet": ["codesuc-haiku"],
-    "special-claude-opus-4-6": ["codesuc-sonnet", "codesuc-haiku"], // 兼容旧 ID
-    "special-claude-sonnet-4-5": ["codesuc-haiku"],
-  } as Record<string, string[]>,
 };
 
 // === 错误分类 ===
 export type LLMErrorType =
+  | "no_key"
+  | "auth"
+  | "billing"
   | "rate_limit"
   | "capacity"
+  | "server"
   | "timeout"
   | "network"
-  | "auth"
+  | "refusal"
+  | "unsupported"
   | "cancelled"
   | "unknown";
 export interface LLMError {
@@ -51,49 +40,62 @@ export interface LLMError {
   message: string;
   retryable: boolean;
   statusCode?: number;
-  suggestFallback?: boolean;
+}
+
+/** 供应商和客户端用 Error.name 标记的特殊错误 */
+export const LLM_ERROR_NAMES = {
+  refusal: "RefusalError",
+  unsupported: "UnsupportedError",
+  noKey: "NoKeyError",
+} as const;
+
+export function namedError(name: string, message: string): Error {
+  return Object.assign(new Error(message), { name });
+}
+
+/** 状态码：SDK 错误对象上的 status，或 claude.ts 的 "API Error 401: ..." 文本 */
+function statusOf(err: Record<string, unknown> | undefined, msg: string): number | undefined {
+  const direct = err?.status ?? err?.statusCode;
+  if (typeof direct === "number") return direct;
+  const m = msg.match(/api error (\d{3})/);
+  return m ? Number(m[1]) : undefined;
 }
 
 export function classifyError(error: unknown): LLMError {
   const err = error as Record<string, unknown> | undefined;
   const name = String(err?.name || "");
-  const msg = String(err?.message || error || "").toLowerCase();
-  const code = err?.status || err?.statusCode || (msg.match(/(\d{3})/) || [])[1];
+  const raw = String(err?.message || error || "");
+  const msg = raw.toLowerCase();
+  const code = statusOf(err, msg);
+  const make = (type: LLMErrorType, retryable: boolean): LLMError => ({
+    type,
+    message: raw || "未知错误",
+    retryable,
+    ...(code !== undefined ? { statusCode: code } : {}),
+  });
+
   if (
     name === "AbortError" ||
     msg.includes("aborted") ||
     msg.includes("aborterror") ||
-    (typeof err?.code === "string" && err.code === "ABORT_ERR")
+    err?.code === "ABORT_ERR"
   ) {
     return { type: "cancelled", message: "请求已取消", retryable: false };
   }
-  if (code === 429 || msg.includes("rate") || msg.includes("limit") || msg.includes("too many"))
-    return {
-      type: "rate_limit",
-      message: "请求过于频繁，系统将自动重试",
-      retryable: true,
-      statusCode: 429,
-    };
-  if (
-    code === 503 ||
-    msg.includes("capacity") ||
-    msg.includes("unavailable") ||
-    msg.includes("overloaded")
-  )
-    return {
-      type: "capacity",
-      message: "模型容量不足，建议切换稳定模型",
-      retryable: true,
-      statusCode: 503,
-      suggestFallback: true,
-    };
-  if (msg.includes("timeout") || msg.includes("timed out") || msg.includes("etimedout"))
-    return { type: "timeout", message: "请求超时，可能上游排队较长", retryable: true };
-  if (msg.includes("econnrefused") || msg.includes("enotfound") || msg.includes("network"))
-    return { type: "network", message: "网络连接失败", retryable: true };
-  if (code === 401 || code === 403 || msg.includes("auth") || msg.includes("key"))
-    return { type: "auth", message: "API 密钥无效", retryable: false };
-  return { type: "unknown", message: (err?.message as string) || "未知错误", retryable: false };
+  if (name === LLM_ERROR_NAMES.refusal) return make("refusal", false);
+  if (name === LLM_ERROR_NAMES.unsupported) return make("unsupported", false);
+  if (name === LLM_ERROR_NAMES.noKey) return make("no_key", false);
+  // 余额不足要先于 429 判断：OpenAI 的 insufficient_quota 也是 429，重试没有意义
+  if (code === 402 || /insufficient_quota|credit balance|billing/.test(msg))
+    return make("billing", false);
+  if (code === 401 || code === 403) return make("auth", false);
+  if (code === 429 || /rate.?limit|too many requests/.test(msg)) return make("rate_limit", true);
+  if (code === 503 || code === 529 || msg.includes("overloaded")) return make("capacity", true);
+  if (code !== undefined && code >= 500) return make("server", true);
+  if (/timeout|timed out|etimedout/.test(msg)) return make("timeout", true);
+  if (/econnrefused|enotfound|econnreset|fetch failed|network/.test(msg))
+    return make("network", true);
+  return make("unknown", false);
 }
 
 // === 熔断器 ===
@@ -186,7 +188,8 @@ async function withRetry<T>(
       lastError = error;
       const classified = classifyError(error);
       if (!classified.retryable || attempt === LLM_CONFIG.RETRY_MAX) {
-        breaker.recordFailure(model);
+        // Key 无效、余额不足、拒答等不是服务故障，不计入熔断，否则真实原因会被“已暂停”盖住
+        if (classified.retryable) breaker.recordFailure(model);
         throw error;
       }
       const delay = Math.min(
@@ -197,13 +200,6 @@ async function withRetry<T>(
     }
   }
   throw lastError;
-}
-
-// === 降级逻辑 ===
-export function getFallbackModel(model: string, triedModels: Set<string>): string | null {
-  const fallbacks = LLM_CONFIG.FALLBACK_MODELS[model] || [];
-  for (const fb of fallbacks) if (!triedModels.has(fb)) return fb;
-  return null;
 }
 
 // === LLM 客户端 ===
@@ -220,18 +216,24 @@ export interface LLMResponse {
   success: boolean;
   data?: string;
   model: string;
-  usedFallback?: boolean;
   error?: LLMError;
   retryCount?: number;
 }
 export interface LLMStreamCallbacks {
   onToken: (token: string) => void;
   onToolCall?: (calls: ToolCallInfo[]) => void;
-  onComplete: (text: string, meta: { model: string; usedFallback: boolean }) => void;
+  onComplete: (text: string, meta: { model: string }) => void;
   onError: (error: LLMError) => void;
-  onFallback?: (from: string, to: string) => void;
 }
 
+function isLLMError(x: AIProvider | LLMError): x is LLMError {
+  return "retryable" in x;
+}
+
+/**
+ * 出错不换模型：用户选了哪个模型就只请求哪个模型，失败就把分类后的错误交给调用方。
+ * 非流式请求对同一个模型做有限次重试（withRetry），流式不重试。
+ */
 export class LLMClient extends EventEmitter {
   private breaker = new CircuitBreaker();
   private queue = new RequestQueue();
@@ -247,135 +249,79 @@ export class LLMClient extends EventEmitter {
     return family ? this.providers.get(PROVIDER_NAMES[family]) : undefined;
   }
 
+  /** 发请求前的检查，返回可用的供应商，或要直接报告的错误（此时不发任何请求） */
+  private resolveProvider(model: string): AIProvider | LLMError {
+    const provider = this.getProviderForModel(model);
+    if (!provider) return { type: "unknown", message: `未知模型: ${model}`, retryable: false };
+    if (provider.isConfigured?.() === false)
+      return classifyError(namedError(LLM_ERROR_NAMES.noKey, "未配置 API Key"));
+    if (this.breaker.isOpen(model))
+      return {
+        type: "unknown",
+        message: "这个模型连续出错，已暂停 30 秒，请稍后再试",
+        retryable: false,
+      };
+    return provider;
+  }
+
   async chat(request: LLMRequest): Promise<LLMResponse> {
-    const triedModels = new Set<string>();
-    let currentModel = request.model;
-    while (true) {
-      triedModels.add(currentModel);
-      if (this.breaker.isOpen(currentModel)) {
-        // 熔断中，尝试降级
-        const fallback = getFallbackModel(currentModel, triedModels);
-        if (fallback) {
-          this.emit("fallback", currentModel, fallback);
-          currentModel = fallback;
-          continue;
-        }
-        return {
-          success: false,
-          model: currentModel,
-          error: { type: "capacity", message: "所有模型暂不可用，请稍后重试", retryable: false },
-        };
-      }
-      try {
-        const provider = this.getProviderForModel(currentModel);
-        if (!provider) throw new Error(`未知模型: ${currentModel}`);
-        const data = await this.queue.enqueue<string>(currentModel, () =>
-          withRetry(
-            () => provider.setModel(currentModel).chat(request.messages),
-            currentModel,
-            this.breaker,
-          ),
-        );
-        return {
-          success: true,
-          data,
-          model: currentModel,
-          usedFallback: currentModel !== request.model,
-        };
-      } catch (error) {
-        const classified = classifyError(error);
-        if (classified.suggestFallback) {
-          const fallback = getFallbackModel(currentModel, triedModels);
-          if (fallback) {
-            this.emit("fallback", currentModel, fallback);
-            currentModel = fallback;
-            continue;
-          }
-        }
-        return { success: false, model: currentModel, error: classified };
-      }
+    const model = request.model;
+    const provider = this.resolveProvider(model);
+    if (isLLMError(provider)) return { success: false, model, error: provider };
+    try {
+      const data = await this.queue.enqueue<string>(model, () =>
+        withRetry(() => provider.setModel(model).chat(request.messages), model, this.breaker),
+      );
+      return { success: true, data, model };
+    } catch (error) {
+      return { success: false, model, error: classifyError(error) };
     }
   }
 
   async chatStream(request: LLMRequest, callbacks: LLMStreamCallbacks): Promise<void> {
-    const triedModels = new Set<string>();
-    let currentModel = request.model;
-    const tryStream = async (): Promise<void> => {
-      if (request.signal?.aborted) {
-        callbacks.onError({ type: "cancelled", message: "请求已取消", retryable: false });
-        return;
-      }
-      triedModels.add(currentModel);
-      if (this.breaker.isOpen(currentModel)) {
-        const fallback = getFallbackModel(currentModel, triedModels);
-        if (fallback) {
-          callbacks.onFallback?.(currentModel, fallback);
-          currentModel = fallback;
-          return tryStream();
-        }
-        callbacks.onError({
-          type: "capacity",
-          message: "所有模型暂不可用，请稍后重试",
-          retryable: false,
-        });
-        return;
-      }
-      const provider = this.getProviderForModel(currentModel);
-      if (!provider) {
-        callbacks.onError({
-          type: "unknown",
-          message: `未知模型: ${currentModel}`,
-          retryable: false,
-        });
-        return;
-      }
-      return this.queue.enqueue(
-        currentModel,
-        () =>
-          new Promise<void>((resolve, reject) => {
-            const wrappedCallbacks = {
-              onToken: callbacks.onToken,
-              onToolCall: callbacks.onToolCall || (() => {}),
-              signal: request.signal,
-              onComplete: (text: string) => {
-                this.breaker.recordSuccess(currentModel);
-                callbacks.onComplete(text, {
-                  model: currentModel,
-                  usedFallback: currentModel !== request.model,
-                });
-                resolve();
-              },
-              onError: async (error: Error) => {
-                const classified = classifyError(error);
-                if (classified.type === "cancelled") {
-                  callbacks.onError(classified);
-                  resolve();
-                  return;
-                }
-                this.breaker.recordFailure(currentModel);
-                if (classified.suggestFallback) {
-                  const fallback = getFallbackModel(currentModel, triedModels);
-                  if (fallback) {
-                    callbacks.onFallback?.(currentModel, fallback);
-                    currentModel = fallback;
-                    tryStream().then(resolve).catch(reject);
-                    return;
-                  }
-                }
+    const model = request.model;
+    if (request.signal?.aborted) {
+      callbacks.onError({ type: "cancelled", message: "请求已取消", retryable: false });
+      return;
+    }
+    const provider = this.resolveProvider(model);
+    if (isLLMError(provider)) {
+      callbacks.onError(provider);
+      return;
+    }
+    return this.queue.enqueue(
+      model,
+      () =>
+        new Promise<void>((resolve, reject) => {
+          const wrappedCallbacks = {
+            onToken: callbacks.onToken,
+            onToolCall: callbacks.onToolCall || ((): void => {}),
+            signal: request.signal,
+            onComplete: (text: string): void => {
+              this.breaker.recordSuccess(model);
+              callbacks.onComplete(text, { model });
+              resolve();
+            },
+            onError: (error: Error): void => {
+              const classified = classifyError(error);
+              if (classified.type === "cancelled") {
                 callbacks.onError(classified);
-                reject(error);
-              },
-            };
-            provider.setModel(currentModel);
-            const p =
-              request.tools && provider.chatWithTools
-                ? provider.chatWithTools(request.messages, request.tools, wrappedCallbacks)
-                : provider.chatStream(request.messages, wrappedCallbacks);
-            p.catch((e: Error) => wrappedCallbacks.onError(e));
-          }),
-      );
-    };
-    await tryStream();
+                resolve();
+                return;
+              }
+              if (classified.retryable) this.breaker.recordFailure(model);
+              callbacks.onError(classified);
+              reject(error);
+            },
+          };
+          provider.setModel(model);
+          const p =
+            request.tools && provider.chatWithTools
+              ? provider.chatWithTools(request.messages, request.tools, wrappedCallbacks)
+              : provider.chatStream(request.messages, wrappedCallbacks);
+          p.catch((e: Error) => wrappedCallbacks.onError(e));
+        }),
+    );
   }
 
   getStats(): {
@@ -383,33 +329,44 @@ export class LLMClient extends EventEmitter {
     breakers: Record<string, { open: boolean; failCount: number }>;
   } {
     const breakers: Record<string, { open: boolean; failCount: number }> = {};
-    for (const model of [
-      "claude-opus-4-6-thinking",
-      "claude-sonnet-4-5",
-      "deepseek-chat",
-      "gemini-3-flash",
-    ])
-      breakers[model] = this.breaker.getState(model);
+    for (const { id } of MODEL_CATALOG) breakers[id] = this.breaker.getState(id);
     return { queue: this.queue.getStats(), breakers };
   }
 }
 
-// === 用户友好错误消息 ===
-export function getUserFriendlyError(error: LLMError): string {
-  switch (error.type) {
-    case "rate_limit":
-      return "⏳ 请求限流中，系统正在重试...（可切换 DeepSeek V3 获得更快响应）";
-    case "capacity":
-      return "⚠️ 当前模型繁忙！建议：1) 切换到 DeepSeek V3 2) 稍后重试 3) 检查 API 配额";
-    case "timeout":
-      return "⏱️ 请求超时（Thinking 模型响应较慢）。建议：1) 等待 30 秒后重试 2) 切换到更快的模型";
-    case "network":
-      return "🌐 网络连接失败，请检查：1) 网络连接 2) 代理设置 3) API 地址";
-    case "auth":
-      return "🔑 API 密钥无效，请在设置中检查 API Key 配置";
-    case "cancelled":
-      return "已停止";
-    default:
-      return error.message || "❌ 请求失败，请稍后重试";
-  }
+// === 给用户看的报错 ===
+const ERROR_REASONS: Record<Exclude<LLMErrorType, "cancelled" | "unknown">, string> = {
+  no_key:
+    "还没有配置 API Key。请在项目根目录的 .env 里设置 MINDCODE_CLAUDE_API_KEY 或 MINDCODE_OPENAI_API_KEY，然后重启应用",
+  auth: "API Key 无效或没有权限",
+  billing: "余额或额度不足",
+  rate_limit: "请求太频繁，被限流了，请稍后再试",
+  capacity: "服务繁忙，请稍后再试",
+  server: "供应商服务出错，请稍后再试",
+  timeout: "请求超时",
+  network: "网络连接失败，请检查网络、代理和接口地址",
+  refusal: "模型拒绝回答这个请求",
+  unsupported: "这个模型暂不支持 Agent 工具调用，请换用 Claude 型号",
+};
+
+/** 把已知的 Key 和形如 sk-... 的片段打码，供应商的报错原文里可能带着它们 */
+export function redactSecrets(text: string, secrets: string[] = []): string {
+  let out = text;
+  for (const secret of secrets) if (secret) out = out.split(secret).join("***");
+  return out.replace(/sk-[A-Za-z0-9_\-*.]{6,}/g, "sk-***");
+}
+
+/** 报错格式：【供应商 · 模型】原因。不换模型，所以这里的模型就是用户选的那个 */
+export function getUserFriendlyError(
+  error: LLMError,
+  ctx: { model: string; secrets?: string[] },
+): string {
+  if (error.type === "cancelled") return "已停止";
+  const family = familyOf(ctx.model);
+  const provider = family ? PROVIDER_LABELS[family] : "未知供应商";
+  const reason =
+    error.type === "unknown"
+      ? redactSecrets(error.message, ctx.secrets) || "请求失败"
+      : ERROR_REASONS[error.type];
+  return `【${provider} · ${ctx.model}】${reason}`;
 }

@@ -25,7 +25,6 @@ export type SettingValue = string | number | boolean | null | Record<string, unk
 export interface AIChatResult extends IPCResult<string> {
   errorType?: string;
   model?: string;
-  usedFallback?: boolean;
 }
 
 export interface AIStatsResult {
@@ -55,9 +54,8 @@ export interface CompletionSettings {
 /** 流式聊天回调（渲染进程侧） */
 export interface ChatStreamCallbacks {
   onToken: (token: string) => void;
-  onComplete: (fullText: string, meta?: { model: string; usedFallback: boolean }) => void;
+  onComplete: (fullText: string, meta?: { model: string }) => void;
   onError: (error: string, errorType?: string) => void;
-  onFallback?: (from: string, to: string) => void;
 }
 
 /** 流式聊天 + 工具调用回调 */
@@ -83,19 +81,12 @@ export interface StreamCompleteData {
   requestId: string;
   fullText: string;
   model?: string;
-  usedFallback?: boolean;
 }
 
 export interface StreamErrorData {
   requestId: string;
   error: string;
   errorType?: string;
-}
-
-export interface StreamFallbackData {
-  requestId: string;
-  from: string;
-  to: string;
 }
 
 export interface StreamToolCallData {
@@ -679,7 +670,6 @@ export const EVENT_CHANNELS = [
   "ai-stream-token",
   "ai-stream-complete",
   "ai-stream-error",
-  "ai-stream-fallback",
   "ai-stream-tool-call",
   "ai:completion-stream-token",
   "ai:completion-stream-done",
@@ -896,7 +886,6 @@ export interface IPCEventChannelMap {
   "ai-stream-token": StreamTokenData;
   "ai-stream-complete": StreamCompleteData;
   "ai-stream-error": StreamErrorData;
-  "ai-stream-fallback": StreamFallbackData;
   "ai-stream-tool-call": StreamToolCallData;
   "ai:completion-stream-token": CompletionStreamTokenData;
   "ai:completion-stream-done": CompletionStreamDoneData;

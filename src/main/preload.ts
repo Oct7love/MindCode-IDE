@@ -122,10 +122,7 @@ const mindcodeApi = {
       });
       const offComplete = typedOn("ai-stream-complete", (data) => {
         if (data.requestId === requestId) {
-          callbacks.onComplete(data.fullText, {
-            model: data.model || model,
-            usedFallback: data.usedFallback || false,
-          });
+          callbacks.onComplete(data.fullText, { model: data.model || model });
           cleanup();
         }
       });
@@ -135,16 +132,10 @@ const mindcodeApi = {
           cleanup();
         }
       });
-      const offFallback = typedOn("ai-stream-fallback", (data) => {
-        if (data.requestId === requestId && callbacks.onFallback) {
-          callbacks.onFallback(data.from, data.to);
-        }
-      });
       const cleanup = (): void => {
         offToken();
         offComplete();
         offError();
-        offFallback();
         typedSend("ai-stream-cancel", { requestId });
       };
       typedSend("ai-chat-stream", { model, messages, requestId });
@@ -165,10 +156,7 @@ const mindcodeApi = {
       });
       const offComplete = typedOn("ai-stream-complete", (data) => {
         if (data.requestId === requestId) {
-          callbacks.onComplete(data.fullText, {
-            model: data.model || model,
-            usedFallback: data.usedFallback || false,
-          });
+          callbacks.onComplete(data.fullText, { model: data.model || model });
           cleanup();
         }
       });
@@ -178,17 +166,11 @@ const mindcodeApi = {
           cleanup();
         }
       });
-      const offFallback = typedOn("ai-stream-fallback", (data) => {
-        if (data.requestId === requestId && callbacks.onFallback) {
-          callbacks.onFallback(data.from, data.to);
-        }
-      });
       const cleanup = (): void => {
         offToken();
         offToolCall();
         offComplete();
         offError();
-        offFallback();
         typedSend("ai-stream-cancel", { requestId });
       };
       typedSend("ai-chat-stream-with-tools", { model, messages, tools, requestId });

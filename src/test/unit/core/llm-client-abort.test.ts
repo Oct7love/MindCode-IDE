@@ -1,5 +1,5 @@
 /**
- * 用户取消不得重试/降级；mock provider 必须真正收到 abort。
+ * 用户取消不得重试；mock provider 必须真正收到 abort。
  */
 import { describe, expect, it } from "vitest";
 import { LLMClient, classifyError } from "../../../core/ai/llm-client";
@@ -32,7 +32,7 @@ describe("classifyError cancelled", () => {
 });
 
 describe("LLMClient.chatStream abort", () => {
-  it("signal abort 传到 provider，且不走 fallback/retry", async () => {
+  it("signal abort 传到 provider，且不重试", async () => {
     const controller = new AbortController();
     let sawAbort = false;
     let streamStarts = 0;
@@ -54,7 +54,6 @@ describe("LLMClient.chatStream abort", () => {
     });
     const client = new LLMClient(new Map([["openai", provider]]));
     const errors: string[] = [];
-    const fallbacks: string[] = [];
     const done = client.chatStream(
       {
         model: "gpt-6.2-sol",
@@ -65,7 +64,6 @@ describe("LLMClient.chatStream abort", () => {
         onToken: () => undefined,
         onComplete: () => undefined,
         onError: (e) => errors.push(e.type),
-        onFallback: (from, to) => fallbacks.push(`${from}->${to}`),
       },
     );
     controller.abort();
@@ -73,6 +71,5 @@ describe("LLMClient.chatStream abort", () => {
     expect(sawAbort).toBe(true);
     expect(streamStarts).toBe(1);
     expect(errors).toEqual(["cancelled"]);
-    expect(fallbacks).toEqual([]);
   });
 });

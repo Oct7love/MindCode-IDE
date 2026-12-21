@@ -114,10 +114,11 @@ describe("IPC 类型安全", () => {
   });
 
   describe("Channel 常量表", () => {
-    it("三张常量表数量与设计文档一致（96 / 10 / 35）", () => {
+    // M2 设计文档记的是 96 / 10 / 35；2026-12 “出错不换模型”移除了 ai-stream-fallback，推送通道变为 34
+    it("三张常量表数量（96 / 10 / 34）", () => {
       expect(INVOKE_CHANNELS).toHaveLength(96);
       expect(SEND_CHANNELS).toHaveLength(10);
-      expect(EVENT_CHANNELS).toHaveLength(35);
+      expect(EVENT_CHANNELS).toHaveLength(34);
     });
 
     it("常量表内无重复", () => {
@@ -170,12 +171,11 @@ describe("IPC 类型安全", () => {
       const data: StreamCompleteData = { requestId: "req-1", fullText: "完整内容" };
       expect(data.fullText).toBe("完整内容");
     });
-    it("StreamCompleteData 支持可选的 model 和 usedFallback", () => {
+    it("StreamCompleteData 支持可选的 model", () => {
       const data: StreamCompleteData = {
         requestId: "req-1",
         fullText: "内容",
         model: "gpt-4",
-        usedFallback: false,
       };
       expect(data.model).toBe("gpt-4");
     });
@@ -193,13 +193,12 @@ describe("IPC 类型安全", () => {
     it("ChatStreamCallbacks 结构正确", () => {
       const callbacks: ChatStreamCallbacks = {
         onToken: (_token: string) => {},
-        onComplete: (_fullText: string, _meta?: { model: string; usedFallback: boolean }) => {},
+        onComplete: (_fullText: string, _meta?: { model: string }) => {},
         onError: (_error: string, _errorType?: string) => {},
       };
       expect(callbacks.onToken).toBeDefined();
       expect(callbacks.onComplete).toBeDefined();
       expect(callbacks.onError).toBeDefined();
-      expect(callbacks.onFallback).toBeUndefined();
     });
 
     it("ChatStreamWithToolsCallbacks 继承 ChatStreamCallbacks 并添加 onToolCall", () => {

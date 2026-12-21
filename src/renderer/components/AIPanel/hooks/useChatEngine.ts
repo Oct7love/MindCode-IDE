@@ -952,8 +952,6 @@ ${thinkingProtocol}`;
         mode === "agent" || mode === "debug" ? ["workspace_writeFile", "terminal_execute"] : [];
       log.debug("模式:", mode, ", 可用工具数:", tools.length, ", 使用工具:", useTools);
 
-      let usedFallbackModel: string | null = null;
-
       // 完成后处理队列的函数
       const processQueue = () => {
         const nextMsg = dequeueMessage();
@@ -1064,18 +1062,13 @@ ${thinkingProtocol}`;
                   log.debug("收到工具调用:", calls);
                   toolCalls = calls;
                 },
-                onComplete: (_fullText, meta) => {
+                onComplete: () => {
                   log.debug("chatStreamWithTools 完成");
-                  if (meta?.usedFallback) usedFallbackModel = meta.model;
                   resolve();
                 },
                 onError: (err) => {
                   log.error("chatStreamWithTools 错误:", err);
                   reject(new Error(err));
-                },
-                onFallback: (from, to) => {
-                  appendStreamingText(`\n\n> ⚠️ ${from} 服务繁忙，已自动切换到 ${to}\n\n`);
-                  usedFallbackModel = to;
                 },
               });
             });
@@ -1090,7 +1083,7 @@ ${thinkingProtocol}`;
           );
           if (abortRef.current) break;
           if (toolCalls.length === 0) {
-            let finalSuffix = usedFallbackModel ? `\n\n*已自动切换到 ${usedFallbackModel}*` : "";
+            let finalSuffix = "";
             // 如果是询问模型身份的问题，追加实际模型信息
             if (askingModelIdentity) {
               finalSuffix += getModelInfoSuffix(model, modelInfo.name, modelInfo.provider);
@@ -1178,11 +1171,11 @@ ${thinkingProtocol}`;
 
         const cleanup = window.mindcode?.ai?.chatStream?.(effectiveModel, thinkingUIMessages, {
           onToken: (token: string) => handleThinkingUIToken(token),
-          onComplete: (_fullText: string, meta?: { model: string; usedFallback: boolean }) => {
+          onComplete: () => {
             const parsed = finishThinkingUI();
             if (parsed) {
               // Thinking UI 模式下，final_answer 作为消息内容
-              let suffix = meta?.usedFallback ? `\n\n*已自动切换到 ${meta.model}*` : "";
+              let suffix = "";
               if (askingModelIdentity) {
                 suffix += getModelInfoSuffix(model, modelInfo.name, modelInfo.provider);
               }
@@ -1203,9 +1196,6 @@ ${thinkingProtocol}`;
             stopStreamRef.current = null;
             processQueue();
           },
-          onFallback: (from: string, to: string) => {
-            log.info(`Thinking UI fallback: ${from} -> ${to}`);
-          },
         });
         stopStreamRef.current = cleanup || null;
       } else {
@@ -1214,11 +1204,11 @@ ${thinkingProtocol}`;
         resetThinkingState();
         const cleanup = window.mindcode?.ai?.chatStream?.(effectiveModel, apiMessages, {
           onToken: (token: string) => handleStreamToken(token),
-          onComplete: (fullText: string, meta?: { model: string; usedFallback: boolean }) => {
+          onComplete: (fullText: string) => {
             // 清理 thinking 标签后的文本
             const cleanedText = stripThinkingTags(fullText);
             const plan = mode === "plan" ? parsePlan(cleanedText) : null;
-            let suffix = meta?.usedFallback ? `\n\n*已自动切换到 ${meta.model}*` : "";
+            let suffix = "";
             // 如果是询问模型身份的问题，追加实际模型信息
             if (askingModelIdentity) {
               suffix += getModelInfoSuffix(model, modelInfo.name, modelInfo.provider);
@@ -1242,9 +1232,6 @@ ${thinkingProtocol}`;
             setLoading(false);
             stopStreamRef.current = null;
             processQueue();
-          },
-          onFallback: (from: string, to: string) => {
-            appendStreamingText(`\n\n> ⚠️ ${from} 服务繁忙，已自动切换到 ${to}\n\n`);
           },
         });
         stopStreamRef.current = cleanup || null;
