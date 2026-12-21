@@ -123,23 +123,6 @@ body {
 }
 
 /* ============================================
- * Status Bar 主题同步
- * ============================================ */
-
-.statusbar {
-  border-top-color: var(--color-border-subtle);
-  color: var(--vscode-statusBar-foreground, var(--color-text-muted));
-}
-
-.status-item {
-  color: inherit;
-}
-
-.status-item:hover {
-  background: var(--color-bg-hover);
-}
-
-/* ============================================
  * Welcome Page 主题同步
  * ============================================ */
 

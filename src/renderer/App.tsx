@@ -751,7 +751,7 @@ const App: React.FC = () => {
 
       {/* Status Bar */}
       <StatusBar
-        workspaceRoot={workspace.workspaceRoot}
+        git={git}
         activeFile={activeFile}
         zoomPercent={zoomPercent}
         cursorPosition={cursorPosition}

@@ -713,26 +713,6 @@ body {
 }
 
 /* ============================================
- * Status Bar - 状态栏
- * ============================================ */
-
-.statusbar {
-  border-top: 1px solid var(--premium-border) !important;
-  height: 24px !important;
-}
-
-.status-item {
-  color: var(--premium-text-tertiary) !important;
-  font-size: 12px !important;
-  transition: all 0.15s !important;
-}
-
-.status-item:hover {
-  background: var(--premium-bg-hover) !important;
-  color: var(--premium-text-secondary) !important;
-}
-
-/* ============================================
  * 滚动条 - 超窄极简风格
  * ============================================ */
 
@@ -1001,24 +981,6 @@ body {
 .tab-close svg {
   width: 10px !important;
   height: 10px !important;
-}
-
-/* 状态栏紧凑 */
-.statusbar {
-  height: 20px !important;
-  min-height: 20px !important;
-  font-size: 11px !important;
-}
-
-.status-item {
-  height: 20px !important;
-  padding: 0 5px !important;
-  gap: 3px !important;
-}
-
-.status-item svg {
-  width: 11px !important;
-  height: 11px !important;
 }
 
 /* AI 面板紧凑 */

@@ -34,6 +34,7 @@ import cssWorker from "monaco-editor/esm/vs/language/css/css.worker?worker";
 import htmlWorker from "monaco-editor/esm/vs/language/html/html.worker?worker";
 import tsWorker from "monaco-editor/esm/vs/language/typescript/ts.worker?worker";
 import { OBSIDIAN_MONACO_THEME } from "../services/monacoObsidianTheme";
+import { countMarkers, useMarkerStore } from "../stores/useMarkerStore";
 
 self.MonacoEnvironment = {
   getWorker: function (_moduleId: string, label: string) {
@@ -440,6 +441,12 @@ export const CodeEditor = forwardRef<CodeEditorHandle, CodeEditorProps>(function
     };
     window.addEventListener("theme-changed", handleThemeChange as EventListener);
 
+    // 诊断计数：供状态栏显示错误 / 警告数
+    const publishMarkers = (): void =>
+      useMarkerStore.getState().setCounts(countMarkers(monaco.editor.getModelMarkers({})));
+    publishMarkers();
+    const markerSubscription = monaco.editor.onDidChangeMarkers(publishMarkers);
+
     // 内容变化监听（调用 ref.current 保证永远走当前 active 的 onContentChange；
     // 程序化变更（切 tab 的 setValue）不回写，避免破坏内容与假 dirty）。
     const disposable = editor.onDidChangeModelContent(() => {
@@ -555,6 +562,8 @@ export const CodeEditor = forwardRef<CodeEditorHandle, CodeEditorProps>(function
       modelsRef.current.clear();
       editor.dispose();
       window.removeEventListener("theme-changed", handleThemeChange as EventListener);
+      markerSubscription.dispose();
+      useMarkerStore.getState().setCounts({ errors: 0, warnings: 0 });
     };
   }, []);
 

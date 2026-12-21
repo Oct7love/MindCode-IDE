@@ -752,53 +752,6 @@ body {
 }
 
 /* ============================================
- * 状态栏 - Status Bar (Cursor Style)
- * ============================================ */
-
-.statusbar {
-  height: var(--size-statusbar);
-  min-height: var(--size-statusbar);
-  background: var(--mc-bg-app);
-  border-top: 1px solid var(--color-border-subtle);
-  display: flex;
-  align-items: center;
-  padding: 0 var(--space-3);
-  font-size: 11px;
-  color: var(--color-text-muted);
-  position: relative;
-}
-
-.statusbar-left {
-  display: flex;
-  align-items: center;
-}
-
-.statusbar-right {
-  display: flex;
-  align-items: center;
-  margin-left: auto;
-}
-
-.status-item {
-  height: var(--size-statusbar);
-  padding: 0 var(--space-2);
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  cursor: pointer;
-  transition: all var(--duration-fast) var(--ease-out);
-}
-
-.status-item:hover {
-  color: var(--color-text-secondary);
-}
-
-.status-item svg {
-  width: 12px;
-  height: 12px;
-}
-
-/* ============================================
  * 动画关键帧
  * ============================================ */
 

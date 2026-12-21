@@ -87,6 +87,8 @@ vi.mock("monaco-editor", () => {
     editor: {
       defineTheme: vi.fn(),
       setTheme: vi.fn(),
+      getModelMarkers: vi.fn(() => []),
+      onDidChangeMarkers: vi.fn(() => ({ dispose: vi.fn() })),
       setModelLanguage: vi.fn(),
       createModel: (value: string) => createFakeModel(value),
       create: vi.fn((_el: unknown, opts?: { value?: string }) => {

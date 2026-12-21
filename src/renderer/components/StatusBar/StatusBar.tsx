@@ -1,25 +1,21 @@
-import React, { useState, useEffect, useCallback, useRef } from "react";
-import type { GitFileStatus } from "../../../shared/types/ipc";
+import React, { useState, useEffect, useRef } from "react";
 import type { EditorFile } from "../../stores";
-import { useFileStore, SUPPORTED_LANGUAGES } from "../../stores";
+import { useAIStore, useFileStore, SUPPORTED_LANGUAGES } from "../../stores";
+import { useMarkerStore } from "../../stores/useMarkerStore";
+import type { GitSummary } from "../../hooks/useGitStatus";
 import { EncodingPicker } from "../EncodingPicker";
 import { LSPStatus } from "../LSP";
+import { McIcons } from "../McIcons";
 import { useIndexStore } from "../../services/indexService";
 import "./StatusBar.css";
 
 interface StatusBarProps {
-  workspaceRoot: string | null;
   activeFile: EditorFile | undefined;
   zoomPercent: number;
   cursorPosition: { line: number; column: number };
   onLanguageChange: (fileId: string, language: string) => void;
-}
-
-interface GitInfo {
-  branch: string;
-  staged: number;
-  unstaged: number;
-  isRepo: boolean;
+  /** 当前工作区的 Git 摘要，由 App 统一获取 */
+  git: GitSummary;
 }
 
 interface IndentSettings {
@@ -27,116 +23,55 @@ interface IndentSettings {
   size: number;
 }
 
+const PLAIN_TEXT = "纯文本";
+
 // 索引状态指示器
 const IndexStatusIndicator: React.FC = () => {
   const { status, indexedFiles, totalFiles } = useIndexStore();
-
   if (status === "idle") return null;
 
-  const statusMap: Record<string, { icon: string; label: string }> = {
-    scanning: { icon: "🔍", label: "扫描文件..." },
-    indexing: { icon: "⚡", label: `索引中 ${indexedFiles}/${totalFiles}` },
-    complete: { icon: "✓", label: `已索引 ${totalFiles} 文件` },
-    error: { icon: "⚠", label: "索引失败" },
+  const labels: Record<string, string> = {
+    scanning: "扫描文件…",
+    indexing: `索引中 ${indexedFiles}/${totalFiles}`,
+    complete: `已索引 ${totalFiles} 个文件`,
+    error: "索引失败",
   };
-
-  const info = statusMap[status] || { icon: "", label: "" };
+  const label = labels[status] ?? "";
+  const percent = totalFiles > 0 ? Math.round((indexedFiles / totalFiles) * 100) : 0;
 
   return (
-    <div className="statusbar-center" style={{ display: "flex", alignItems: "center", gap: 4 }}>
-      <span
-        className="status-item"
-        title={`代码索引: ${info.label}`}
-        style={{ opacity: status === "complete" ? 0.6 : 1 }}
-      >
-        <span>{info.icon}</span>
-        <span style={{ fontSize: "11px" }}>{info.label}</span>
-        {status === "indexing" && totalFiles > 0 && (
-          <span
-            style={{
-              display: "inline-block",
-              width: 40,
-              height: 3,
-              background: "var(--vscode-progressBar-background, #333)",
-              borderRadius: 2,
-              marginLeft: 4,
-              overflow: "hidden",
-            }}
-          >
-            <span
-              style={{
-                display: "block",
-                width: `${Math.round((indexedFiles / totalFiles) * 100)}%`,
-                height: "100%",
-                background: "var(--vscode-progressBar-foreground, #0078d4)",
-                borderRadius: 2,
-                transition: "width 0.3s ease",
-              }}
-            />
-          </span>
-        )}
-      </span>
-    </div>
+    <span
+      className={`status-item status-index status-index--${status}`}
+      title={`代码索引：${label}`}
+    >
+      {status === "error" ? <McIcons.Warning size={12} /> : <span className="status-dot" />}
+      <span>{label}</span>
+      {status === "indexing" && totalFiles > 0 && (
+        <span className="status-progress">
+          <span className="status-progress-fill" style={{ width: `${percent}%` }} />
+        </span>
+      )}
+    </span>
   );
 };
 
 export const StatusBar: React.FC<StatusBarProps> = ({
-  workspaceRoot,
   activeFile,
   zoomPercent,
   cursorPosition,
   onLanguageChange,
+  git,
 }) => {
   const { setFileEncoding } = useFileStore();
-  const [gitInfo, setGitInfo] = useState<GitInfo>({
-    branch: "",
-    staged: 0,
-    unstaged: 0,
-    isRepo: false,
-  });
+  const errors = useMarkerStore((state) => state.errors);
+  const warnings = useMarkerStore((state) => state.warnings);
+  const aiBusy = useAIStore((state) => state.isLoading);
   const [showIndentPicker, setShowIndentPicker] = useState(false);
   const [showLangPicker, setShowLangPicker] = useState(false);
   const [indent, setIndent] = useState<IndentSettings>({ type: "spaces", size: 2 });
   const [langFilter, setLangFilter] = useState("");
   const indentRef = useRef<HTMLDivElement>(null);
   const langRef = useRef<HTMLDivElement>(null);
-
-  // 获取 Git 信息
-  const fetchGitInfo = useCallback(async () => {
-    if (!workspaceRoot) {
-      setGitInfo({ branch: "", staged: 0, unstaged: 0, isRepo: false });
-      return;
-    }
-    try {
-      const isRepoRes = await window.mindcode?.git?.isRepo(workspaceRoot);
-      if (!isRepoRes?.data) {
-        setGitInfo({ branch: "", staged: 0, unstaged: 0, isRepo: false });
-        return;
-      }
-
-      const [branchRes, statusRes] = await Promise.all([
-        window.mindcode?.git?.currentBranch(workspaceRoot),
-        window.mindcode?.git?.status(workspaceRoot),
-      ]);
-
-      const branch = branchRes?.data || "HEAD";
-      const files = statusRes?.data || [];
-      const staged = files.filter((f: GitFileStatus) => f.staged).length;
-      const unstaged = files.filter((f: GitFileStatus) => !f.staged).length;
-
-      setGitInfo({ branch, staged, unstaged, isRepo: true });
-    } catch (err) {
-      console.warn("[StatusBar] Git info fetch failed:", err instanceof Error ? err.message : err);
-      setGitInfo({ branch: "", staged: 0, unstaged: 0, isRepo: false });
-    }
-  }, [workspaceRoot]);
-
-  // 定时刷新 Git 信息
-  useEffect(() => {
-    fetchGitInfo();
-    const interval = setInterval(fetchGitInfo, 5000); // 每 5 秒刷新
-    return () => clearInterval(interval);
-  }, [fetchGitInfo]);
 
   // 点击外部关闭选择器
   useEffect(() => {
@@ -153,10 +88,10 @@ export const StatusBar: React.FC<StatusBarProps> = ({
   const getLanguageDisplayName = (fileName: string): string => {
     const ext = "." + fileName.split(".").pop()?.toLowerCase();
     const lang = SUPPORTED_LANGUAGES.find((l) => l.ext === ext);
-    return lang?.name || "Plain Text";
+    return lang?.name || PLAIN_TEXT;
   };
 
-  const currentLang = activeFile ? getLanguageDisplayName(activeFile.name) : "Plain Text";
+  const currentLang = activeFile ? getLanguageDisplayName(activeFile.name) : PLAIN_TEXT;
   const currentLangId =
     activeFile?.language ||
     SUPPORTED_LANGUAGES.find((l) => l.ext === "." + activeFile?.name.split(".").pop())?.id ||
@@ -169,35 +104,48 @@ export const StatusBar: React.FC<StatusBarProps> = ({
   );
 
   return (
-    <div className="statusbar" data-testid="status-bar">
-      {/* 左侧：Git 信息 */}
+    <footer className="statusbar" data-testid="status-bar">
+      {/* 左侧：Git、诊断、索引 */}
       <div className="statusbar-left">
-        {gitInfo.isRepo ? (
+        {git.isRepo ? (
           <>
-            <span className="status-item status-item-git" title={`当前分支: ${gitInfo.branch}`}>
-              <span className="git-icon">⎇</span> {gitInfo.branch || "HEAD"}
+            <span className="status-item" title={`当前分支：${git.branch}`}>
+              <McIcons.GitBranch size={12} />
+              <span>{git.branch || "HEAD"}</span>
             </span>
-            <span
-              className="status-item"
-              title={`未暂存: ${gitInfo.unstaged}, 已暂存: ${gitInfo.staged}`}
-            >
-              <span className="git-unstaged">○ {gitInfo.unstaged}</span>
-              <span className="git-staged">△ {gitInfo.staged}</span>
-            </span>
+            {git.changed > 0 && (
+              <span
+                className="status-item"
+                title={`未暂存 ${git.unstaged} 个，已暂存 ${git.staged} 个`}
+              >
+                {git.changed} 处改动
+              </span>
+            )}
           </>
         ) : (
           <span className="status-item status-item-dim">无 Git 仓库</span>
         )}
-      </div>
 
-      {/* 中间：索引状态 */}
-      <IndexStatusIndicator />
+        {errors + warnings > 0 && (
+          <span className="status-item" title={`${errors} 个错误，${warnings} 个警告`}>
+            <span className="status-count status-count--error" data-testid="status-errors">
+              <McIcons.ErrorCircle size={12} />
+              {errors}
+            </span>
+            <span className="status-count status-count--warning" data-testid="status-warnings">
+              <McIcons.Warning size={12} />
+              {warnings}
+            </span>
+          </span>
+        )}
+
+        <IndexStatusIndicator />
+      </div>
 
       {/* 右侧：文件信息 */}
       <div className="statusbar-right">
-        {/* 行列信息 */}
         <span className="status-item" title="光标位置">
-          Ln {cursorPosition.line}, Col {cursorPosition.column}
+          行 {cursorPosition.line}，列 {cursorPosition.column}
         </span>
 
         {/* 缩进设置 */}
@@ -205,9 +153,9 @@ export const StatusBar: React.FC<StatusBarProps> = ({
           <span
             className="status-item status-item-clickable"
             onClick={() => setShowIndentPicker(!showIndentPicker)}
-            title="点击更改缩进设置"
+            title="更改缩进设置"
           >
-            {indent.type === "spaces" ? "Spaces" : "Tabs"}: {indent.size}
+            {indent.type === "spaces" ? "空格" : "制表符"}：{indent.size}
           </span>
           {showIndentPicker && (
             <div className="statusbar-picker indent-picker">
@@ -218,13 +166,13 @@ export const StatusBar: React.FC<StatusBarProps> = ({
                     className={indent.type === "spaces" ? "active" : ""}
                     onClick={() => setIndent({ ...indent, type: "spaces" })}
                   >
-                    Spaces
+                    空格
                   </button>
                   <button
                     className={indent.type === "tabs" ? "active" : ""}
                     onClick={() => setIndent({ ...indent, type: "tabs" })}
                   >
-                    Tabs
+                    制表符
                   </button>
                 </div>
               </div>
@@ -260,7 +208,7 @@ export const StatusBar: React.FC<StatusBarProps> = ({
               setShowLangPicker(!showLangPicker);
               setLangFilter("");
             }}
-            title="点击更改语言模式"
+            title="更改语言模式"
           >
             {currentLang}
           </span>
@@ -268,7 +216,7 @@ export const StatusBar: React.FC<StatusBarProps> = ({
             <div className="statusbar-picker lang-picker">
               <input
                 type="text"
-                placeholder="搜索语言..."
+                placeholder="搜索语言…"
                 value={langFilter}
                 onChange={(e) => setLangFilter(e.target.value)}
                 autoFocus
@@ -296,12 +244,20 @@ export const StatusBar: React.FC<StatusBarProps> = ({
         {/* LSP 状态 */}
         {activeFile && <LSPStatus currentLanguage={activeFile.language} />}
 
-        {/* 缩放 */}
-        <span className="status-item" title="Ctrl+Shift++ 放大, Ctrl+Shift+- 缩小">
-          🔍 {zoomPercent}%
-        </span>
+        {aiBusy && (
+          <span className="status-item status-ai" title="AI 正在生成回复">
+            <span className="status-dot status-dot--accent" />
+            AI 生成中
+          </span>
+        )}
+
+        {zoomPercent !== 100 && (
+          <span className="status-item" title="界面缩放">
+            {zoomPercent}%
+          </span>
+        )}
       </div>
-    </div>
+    </footer>
   );
 };
 

@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from "react";
+import { McIcons } from "./McIcons";
 
 // 支持的编码列表 (与后端同步)
 const ENCODINGS = [
@@ -44,7 +45,7 @@ export const EncodingPicker: React.FC<EncodingPickerProps> = ({ currentEncoding,
     ENCODINGS.find((e) => e.id === currentEncoding)?.label || currentEncoding.toUpperCase();
 
   return (
-    <div ref={ref} style={{ position: "relative", display: "inline-block" }}>
+    <div ref={ref} className="encoding-picker">
       <span
         className="status-item status-item-clickable"
         onClick={() => setIsOpen(!isOpen)}
@@ -56,7 +57,7 @@ export const EncodingPicker: React.FC<EncodingPickerProps> = ({ currentEncoding,
         <div className="encoding-picker-dropdown">
           <input
             type="text"
-            placeholder="搜索编码..."
+            placeholder="搜索编码…"
             value={filter}
             onChange={(e) => setFilter(e.target.value)}
             autoFocus
@@ -74,7 +75,7 @@ export const EncodingPicker: React.FC<EncodingPickerProps> = ({ currentEncoding,
                 }}
               >
                 {enc.label}
-                {enc.id === currentEncoding && <span className="checkmark">✓</span>}
+                {enc.id === currentEncoding && <McIcons.Check size={14} />}
               </div>
             ))}
           </div>

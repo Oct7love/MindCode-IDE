@@ -1,16 +1,33 @@
 /**
  * LSP 状态指示器
- * 显示当前语言的LSP服务器状态
+ * 显示当前语言的语言服务状态；悬停时列出它提供的能力。
  */
 
 import React, { useState, useEffect } from "react";
 import { lspClients } from "../../services/lspProviders";
 import type { LSPClientState, ServerCapabilities } from "../../../core/lsp/types";
+import { McIcons } from "../McIcons";
 import "./LSPStatus.css";
 
 interface LSPStatusProps {
   currentLanguage?: string;
 }
+
+const STATE_TEXT: Record<LSPClientState, string> = {
+  running: "语言服务运行中",
+  starting: "语言服务启动中…",
+  error: "语言服务出错",
+  stopped: "语言服务未启动",
+};
+
+const CAPABILITIES: { key: keyof ServerCapabilities; label: string }[] = [
+  { key: "completionProvider", label: "补全" },
+  { key: "hoverProvider", label: "悬停提示" },
+  { key: "definitionProvider", label: "跳转到定义" },
+  { key: "referencesProvider", label: "查找引用" },
+  { key: "documentSymbolProvider", label: "文档符号" },
+  { key: "documentFormattingProvider", label: "格式化" },
+];
 
 export const LSPStatus: React.FC<LSPStatusProps> = ({ currentLanguage = "typescript" }) => {
   const [state, setState] = useState<LSPClientState>("stopped");
@@ -42,91 +59,28 @@ export const LSPStatus: React.FC<LSPStatusProps> = ({ currentLanguage = "typescr
     return () => clearInterval(interval);
   }, [currentLanguage]);
 
-  const getStateIcon = () => {
-    switch (state) {
-      case "running":
-        return "●"; // 绿色圆点
-      case "starting":
-        return "◐"; // 加载中
-      case "error":
-        return "⚠"; // 错误
-      case "stopped":
-      default:
-        return "○"; // 灰色空心圆
-    }
-  };
-
-  const getStateColor = () => {
-    switch (state) {
-      case "running":
-        return "var(--vscode-testing-iconPassed)";
-      case "starting":
-        return "var(--vscode-testing-iconQueued)";
-      case "error":
-        return "var(--vscode-testing-iconFailed)";
-      case "stopped":
-      default:
-        return "var(--vscode-descriptionForeground)";
-    }
-  };
-
-  const getStateText = () => {
-    switch (state) {
-      case "running":
-        return "LSP Active";
-      case "starting":
-        return "LSP Starting...";
-      case "error":
-        return "LSP Error";
-      case "stopped":
-      default:
-        return "LSP Inactive";
-    }
-  };
-
-  const hasCapability = (cap: keyof ServerCapabilities) => {
-    return capabilities?.[cap];
-  };
-
   return (
     <div
       className="lsp-status"
       onMouseEnter={() => setHover(true)}
       onMouseLeave={() => setHover(false)}
     >
-      <span className="lsp-status-icon" style={{ color: getStateColor() }} title={getStateText()}>
-        {getStateIcon()}
-      </span>
+      <span className={`lsp-status-dot lsp-status-dot--${state}`} title={STATE_TEXT[state]} />
       <span className="lsp-status-text">{currentLanguage}</span>
 
       {hover && state === "running" && (
         <div className="lsp-status-tooltip">
-          <div className="lsp-tooltip-title">LSP Capabilities</div>
+          <div className="lsp-tooltip-title">语言服务能力</div>
           <div className="lsp-tooltip-capabilities">
-            <div className={hasCapability("completionProvider") ? "cap-active" : "cap-inactive"}>
-              {hasCapability("completionProvider") ? "✓" : "✗"} Completion
-            </div>
-            <div className={hasCapability("hoverProvider") ? "cap-active" : "cap-inactive"}>
-              {hasCapability("hoverProvider") ? "✓" : "✗"} Hover
-            </div>
-            <div className={hasCapability("definitionProvider") ? "cap-active" : "cap-inactive"}>
-              {hasCapability("definitionProvider") ? "✓" : "✗"} Go to Definition
-            </div>
-            <div className={hasCapability("referencesProvider") ? "cap-active" : "cap-inactive"}>
-              {hasCapability("referencesProvider") ? "✓" : "✗"} Find References
-            </div>
-            <div
-              className={hasCapability("documentSymbolProvider") ? "cap-active" : "cap-inactive"}
-            >
-              {hasCapability("documentSymbolProvider") ? "✓" : "✗"} Document Symbols
-            </div>
-            <div
-              className={
-                hasCapability("documentFormattingProvider") ? "cap-active" : "cap-inactive"
-              }
-            >
-              {hasCapability("documentFormattingProvider") ? "✓" : "✗"} Formatting
-            </div>
+            {CAPABILITIES.map(({ key, label }) => {
+              const supported = Boolean(capabilities?.[key]);
+              return (
+                <div key={key} className={supported ? "cap-active" : "cap-inactive"}>
+                  {supported ? <McIcons.Check size={12} /> : <McIcons.Close size={12} />}
+                  <span>{label}</span>
+                </div>
+              );
+            })}
           </div>
         </div>
       )}
