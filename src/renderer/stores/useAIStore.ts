@@ -5,7 +5,7 @@ import {
   saveConversations,
 } from "@services/conversationPersistence";
 import { createNamedLogger } from "../utils/logger";
-import { DEFAULT_CHAT_MODEL } from "@shared/models/catalog";
+import { DEFAULT_CHAT_MODEL, DEFAULT_GPT_MODEL } from "@shared/models/catalog";
 import type { FileChange } from "../components/AIPanel/MultiFileChanges";
 
 const log = createNamedLogger("AIStore");
@@ -162,6 +162,8 @@ interface AIState {
 interface AIActions {
   setMode: (mode: AIMode) => void;
   setModel: (model: string) => void;
+  /** 按主进程报告的“哪些系列配了 Key”调整还没被用户改过的默认模型 */
+  applyConfiguredFamilies: (configured: { claude: boolean; gpt: boolean }) => void;
   addContext: (item: ContextItem) => void;
   removeContext: (id: string) => void;
   clearContexts: () => void;
@@ -285,6 +287,16 @@ export const useAIStore = create<AIState & AIActions>((set, get) => {
     setMode: (mode) => set((state) => ({ mode, model: state.modelByMode[mode] })),
     setModel: (model) =>
       set((state) => ({ model, modelByMode: { ...state.modelByMode, [state.mode]: model } })),
+    // 只配了 OpenAI 的 Key 时，仍是默认值的聊天类模式改用 GPT；
+    // Agent 要调用工具，GPT 暂不支持，保持 Claude
+    applyConfiguredFamilies: (configured) =>
+      set((state) => {
+        if (configured.claude || !configured.gpt) return state;
+        const modelByMode = { ...state.modelByMode };
+        for (const mode of ["chat", "plan", "debug"] as const)
+          if (modelByMode[mode] === DEFAULT_MODEL) modelByMode[mode] = DEFAULT_GPT_MODEL;
+        return { modelByMode, model: modelByMode[state.mode] };
+      }),
 
     addContext: (item) => set((state) => ({ contexts: [...state.contexts, item] })),
     removeContext: (id) =>
@@ -622,4 +634,14 @@ loadConversationsAsync()
   })
   .catch(() => {
     /* IndexedDB 不可用，静默降级 */
+  });
+
+// 启动时问主进程哪些系列配了 Key，据此调整默认模型；取不到就保持默认
+void window.mindcode?.ai
+  ?.getStats?.()
+  .then((stats) => {
+    if (stats?.configured) useAIStore.getState().applyConfiguredFamilies(stats.configured);
+  })
+  .catch(() => {
+    /* 主进程不可用时保持默认 */
   });

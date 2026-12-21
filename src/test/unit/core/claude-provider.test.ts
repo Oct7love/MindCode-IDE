@@ -81,6 +81,32 @@ async function runStream(
   return out;
 }
 
+/** 响应体不是 SSE（如中转站用 200 返回一段 JSON 报错）时的原始分片 */
+async function runRaw(
+  chunks: string[],
+  method: "chatStream" | "chatWithTools",
+): Promise<StreamResult> {
+  const provider = newProvider();
+  const res = fakeResponse();
+  vi.spyOn(provider as unknown as Requester, "request").mockResolvedValue({ stream: res });
+  const out: StreamResult = { body: {}, tokens: [], toolCalls: [] };
+  const callbacks = {
+    onToken: (t: string): void => void out.tokens.push(t),
+    onToolCall: (calls: ToolCallInfo[]): void => void out.toolCalls.push(...calls),
+    onComplete: (text: string): void => {
+      out.completed = text;
+    },
+    onError: (e: Error): void => {
+      out.error = e;
+    },
+  };
+  if (method === "chatStream") await provider.chatStream(messages, callbacks);
+  else await provider.chatWithTools(messages, [tool], callbacks);
+  for (const c of chunks) res.emit("data", Buffer.from(c));
+  res.emit("end");
+  return out;
+}
+
 async function runChat(data: object): Promise<{ body: Record<string, unknown>; text: string }> {
   const provider = newProvider();
   const request = vi.spyOn(provider as unknown as Requester, "request").mockResolvedValue({ data });
@@ -233,5 +259,123 @@ describe("ClaudeProvider 非流式响应", () => {
         stop_reason: "max_tokens",
       }),
     ).rejects.toThrow("输出长度上限");
+  });
+});
+
+describe("ClaudeProvider 不把空回复和被截断的工具调用当成正常完成", () => {
+  it.each(["chatStream", "chatWithTools"] as const)(
+    "%s：200 却不是事件流（中转站返回 JSON 报错）→ 报错并带上原文",
+    async (method) => {
+      const out = await runRaw(
+        ['{"error":{"message":"无效的令牌","type":"new_api_error"}}'],
+        method,
+      );
+      expect(out.completed).toBeUndefined();
+      expect(out.error?.message).toContain("无效的令牌");
+    },
+  );
+
+  it.each(["chatStream", "chatWithTools"] as const)(
+    "%s：流正常结束却没有结束原因也没有任何内容 → 报错",
+    async (method) => {
+      const out = await runStream([{ type: "message_start", message: { id: "m1" } }], method);
+      expect(out.completed).toBeUndefined();
+      expect(out.error?.message).toContain("没有返回任何内容");
+    },
+  );
+
+  it("正常结束（end_turn）但正文为空：照常完成，不当作错误", async () => {
+    const out = await runStream(
+      [{ type: "message_delta", delta: { stop_reason: "end_turn" } }],
+      "chatWithTools",
+    );
+    expect(out.error).toBeUndefined();
+    expect(out.completed).toBe("");
+  });
+
+  it("先出了正文、工具调用写到一半到上限（内容块没结束）→ 报错，不执行、不当作完成", async () => {
+    const out = await runStream(
+      [
+        { type: "content_block_start", index: 0, content_block: { type: "text", text: "" } },
+        {
+          type: "content_block_delta",
+          index: 0,
+          delta: { type: "text_delta", text: "我来写文件" },
+        },
+        { type: "content_block_stop", index: 0 },
+        {
+          type: "content_block_start",
+          index: 1,
+          content_block: { type: "tool_use", id: "t1", name: "read_file", input: {} },
+        },
+        {
+          type: "content_block_delta",
+          index: 1,
+          delta: { type: "input_json_delta", partial_json: '{"path":"/a' },
+        },
+        { type: "message_delta", delta: { stop_reason: "max_tokens" } },
+      ],
+      "chatWithTools",
+    );
+    expect(out.completed).toBeUndefined();
+    expect(out.toolCalls).toEqual([]);
+    expect(out.error?.message).toContain("工具调用被截断");
+  });
+
+  it("工具调用的参数 JSON 不完整（内容块已结束）且到上限 → 同样报错", async () => {
+    const out = await runStream(
+      [
+        {
+          type: "content_block_start",
+          index: 0,
+          content_block: { type: "tool_use", id: "t1", name: "read_file", input: {} },
+        },
+        {
+          type: "content_block_delta",
+          index: 0,
+          delta: { type: "input_json_delta", partial_json: '{"path":"/a' },
+        },
+        { type: "content_block_stop", index: 0 },
+        { type: "message_delta", delta: { stop_reason: "max_tokens" } },
+      ],
+      "chatWithTools",
+    );
+    expect(out.completed).toBeUndefined();
+    expect(out.toolCalls).toEqual([]);
+    expect(out.error?.message).toContain("工具调用被截断");
+  });
+
+  it("非流式：没有结束原因也没有内容 → 抛错", async () => {
+    await expect(runChat({ content: [] })).rejects.toThrow("没有返回任何内容");
+  });
+});
+
+describe("ClaudeProvider 拒答类别", () => {
+  it("流式：把 stop_details.category 写进报错", async () => {
+    const out = await runStream(
+      [
+        {
+          type: "message_delta",
+          delta: { stop_reason: "refusal", stop_details: { category: "reasoning_extraction" } },
+        },
+      ],
+      "chatStream",
+    );
+    expect(out.error?.name).toBe("RefusalError");
+    expect(out.error?.message).toContain("reasoning_extraction");
+  });
+
+  it("非流式：同样", async () => {
+    await expect(
+      runChat({ content: [], stop_reason: "refusal", stop_details: { category: "cyber" } }),
+    ).rejects.toThrow("cyber");
+  });
+
+  it("没有类别时只说拒绝回答", async () => {
+    const out = await runStream(
+      [{ type: "message_delta", delta: { stop_reason: "refusal" } }],
+      "chatStream",
+    );
+    expect(out.error?.message).toBe("模型拒绝回答这个请求");
   });
 });

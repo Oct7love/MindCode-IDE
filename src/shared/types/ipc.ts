@@ -30,6 +30,8 @@ export interface AIChatResult extends IPCResult<string> {
 export interface AIStatsResult {
   queue: Record<string, { running: number; queued: number }>;
   breakers: Record<string, { open: boolean; failCount: number }>;
+  /** 各模型系列是否配了 Key（只有布尔值） */
+  configured: { claude: boolean; gpt: boolean };
 }
 
 export interface CompletionRequest {

@@ -8,6 +8,7 @@ import {
   familyOf,
   getModel,
 } from "../../shared/models/catalog";
+import type { ModelFamily } from "../../shared/models/catalog";
 
 // === 配置 ===
 export const LLM_CONFIG = {
@@ -54,6 +55,10 @@ export function namedError(name: string, message: string): Error {
   return Object.assign(new Error(message), { name });
 }
 
+/** 连接类故障的常见原文：Node 的错误码、socket hang up、证书错误、OpenAI SDK 的 Connection error. */
+const NETWORK_ERROR =
+  /econnrefused|enotfound|econnreset|epipe|ehostunreach|enetunreach|eai_again|socket hang up|connection error|fetch failed|network|certificate/;
+
 /** 状态码：SDK 错误对象上的 status，或 claude.ts 的 "API Error 401: ..." 文本 */
 function statusOf(err: Record<string, unknown> | undefined, msg: string): number | undefined {
   const direct = err?.status ?? err?.statusCode;
@@ -62,7 +67,11 @@ function statusOf(err: Record<string, unknown> | undefined, msg: string): number
   return m ? Number(m[1]) : undefined;
 }
 
-export function classifyError(error: unknown): LLMError {
+/**
+ * @param opts.aborted 调用方是否知道用户取消了这次请求。Node 在连接中途断开时也会报
+ *   "aborted"，只有确知用户没有取消（false）时才能断定是网络问题；不传则按取消处理。
+ */
+export function classifyError(error: unknown, opts?: { aborted?: boolean }): LLMError {
   const err = error as Record<string, unknown> | undefined;
   const name = String(err?.name || "");
   const raw = String(err?.message || error || "");
@@ -81,6 +90,7 @@ export function classifyError(error: unknown): LLMError {
     msg.includes("aborterror") ||
     err?.code === "ABORT_ERR"
   ) {
+    if (opts?.aborted === false) return make("network", true);
     return { type: "cancelled", message: "请求已取消", retryable: false };
   }
   if (name === LLM_ERROR_NAMES.refusal) return make("refusal", false);
@@ -94,8 +104,7 @@ export function classifyError(error: unknown): LLMError {
   if (code === 503 || code === 529 || msg.includes("overloaded")) return make("capacity", true);
   if (code !== undefined && code >= 500) return make("server", true);
   if (/timeout|timed out|etimedout/.test(msg)) return make("timeout", true);
-  if (/econnrefused|enotfound|econnreset|fetch failed|network/.test(msg))
-    return make("network", true);
+  if (NETWORK_ERROR.test(msg)) return make("network", true);
   return make("unknown", false);
 }
 
@@ -178,6 +187,7 @@ async function withRetry<T>(
   fn: () => Promise<T>,
   model: string,
   breaker: CircuitBreaker,
+  signal?: AbortSignal,
 ): Promise<T> {
   let lastError: unknown;
   for (let attempt = 0; attempt <= LLM_CONFIG.RETRY_MAX; attempt++) {
@@ -187,7 +197,7 @@ async function withRetry<T>(
       return result;
     } catch (error) {
       lastError = error;
-      const classified = classifyError(error);
+      const classified = classifyError(error, { aborted: signal?.aborted === true });
       if (!classified.retryable || attempt === LLM_CONFIG.RETRY_MAX) {
         // Key 无效、余额不足、拒答等不是服务故障，不计入熔断，否则真实原因会被“已暂停”盖住
         if (classified.retryable) breaker.recordFailure(model);
@@ -271,11 +281,20 @@ export class LLMClient extends EventEmitter {
     if (isLLMError(provider)) return { success: false, model, error: provider };
     try {
       const data = await this.queue.enqueue<string>(model, () =>
-        withRetry(() => provider.setModel(model).chat(request.messages), model, this.breaker),
+        withRetry(
+          () => provider.setModel(model).chat(request.messages),
+          model,
+          this.breaker,
+          request.signal,
+        ),
       );
       return { success: true, data, model };
     } catch (error) {
-      return { success: false, model, error: classifyError(error) };
+      return {
+        success: false,
+        model,
+        error: classifyError(error, { aborted: request.signal?.aborted === true }),
+      };
     }
   }
 
@@ -312,7 +331,9 @@ export class LLMClient extends EventEmitter {
               resolve();
             },
             onError: (error: Error): void => {
-              const classified = classifyError(error);
+              const classified = classifyError(error, {
+                aborted: request.signal?.aborted === true,
+              });
               if (classified.type === "cancelled") {
                 callbacks.onError(classified);
                 resolve();
@@ -336,27 +357,53 @@ export class LLMClient extends EventEmitter {
   getStats(): {
     queue: Record<string, { running: number; queued: number }>;
     breakers: Record<string, { open: boolean; failCount: number }>;
+    configured: Record<ModelFamily, boolean>;
   } {
     const breakers: Record<string, { open: boolean; failCount: number }> = {};
     for (const { id } of MODEL_CATALOG) breakers[id] = this.breaker.getState(id);
-    return { queue: this.queue.getStats(), breakers };
+    // 只给“配没配 Key”的布尔值，界面据此选默认模型；Key 本身不出主进程
+    const isConfigured = (family: ModelFamily): boolean => {
+      const provider = this.providers.get(PROVIDER_NAMES[family]);
+      return provider !== undefined && provider.isConfigured?.() !== false;
+    };
+    return {
+      queue: this.queue.getStats(),
+      breakers,
+      configured: { claude: isConfigured("claude"), gpt: isConfigured("gpt") },
+    };
   }
 }
 
 // === 给用户看的报错 ===
-const ERROR_REASONS: Record<Exclude<LLMErrorType, "cancelled" | "unknown">, string> = {
-  no_key:
-    "还没有配置 API Key。请在项目根目录的 .env 里设置 MINDCODE_CLAUDE_API_KEY 或 MINDCODE_OPENAI_API_KEY，然后重启应用",
+const ERROR_REASONS: Record<Exclude<LLMErrorType, "cancelled" | "unknown" | "no_key">, string> = {
   auth: "API Key 无效或没有权限",
   billing: "余额或额度不足",
   rate_limit: "请求太频繁，被限流了，请稍后再试",
   capacity: "服务繁忙，请稍后再试",
   server: "供应商服务出错，请稍后再试",
   timeout: "请求超时",
-  network: "网络连接失败，请检查网络、代理和接口地址",
+  network: "网络连接失败或中途断开，请检查网络、代理和接口地址",
   refusal: "模型拒绝回答这个请求",
   unsupported: "这个模型暂不支持 Agent 工具调用，请换用 Claude 型号",
 };
+
+const KEY_ENV: Record<ModelFamily, string> = {
+  claude: "MINDCODE_CLAUDE_API_KEY",
+  gpt: "MINDCODE_OPENAI_API_KEY",
+};
+const FAMILY_NAMES: Record<ModelFamily, string> = { claude: "Claude", gpt: "GPT" };
+
+/** 只说缺的那一个变量；.env 是程序目录里的，不是用户打开的工作区里的 */
+function noKeyReason(family: ModelFamily | undefined): string {
+  if (!family) return "还没有配置 API Key";
+  const other: ModelFamily = family === "claude" ? "gpt" : "claude";
+  return (
+    `还没有配置 ${PROVIDER_LABELS[family]}的 API Key。` +
+    `请在 MindCode 程序所在目录（不是你打开的工作区）的 .env 里设置 ${KEY_ENV[family]}，然后重启应用；` +
+    `如果你配的是 ${PROVIDER_LABELS[other]}的 Key，请在模型下拉框里改选 ${FAMILY_NAMES[other]} 型号` +
+    (other === "gpt" ? "（GPT 暂时只能聊天，不能用于 Agent）" : "")
+  );
+}
 
 /** 把已知的 Key 和形如 sk-... 的片段打码，供应商的报错原文里可能带着它们 */
 export function redactSecrets(text: string, secrets: string[] = []): string {
@@ -373,9 +420,11 @@ export function getUserFriendlyError(
   if (error.type === "cancelled") return "已停止";
   const family = familyOf(ctx.model);
   const provider = family ? PROVIDER_LABELS[family] : "未知供应商";
-  const reason =
-    error.type === "unknown"
-      ? redactSecrets(error.message, ctx.secrets) || "请求失败"
-      : ERROR_REASONS[error.type];
+  let reason: string;
+  if (error.type === "unknown") reason = redactSecrets(error.message, ctx.secrets) || "请求失败";
+  else if (error.type === "no_key") reason = noKeyReason(family);
+  // 拒答的原文由供应商适配层用中文写好，可能带类别
+  else if (error.type === "refusal") reason = error.message || ERROR_REASONS.refusal;
+  else reason = ERROR_REASONS[error.type];
   return `【${provider} · ${ctx.model}】${reason}`;
 }

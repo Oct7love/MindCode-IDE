@@ -26,6 +26,7 @@ import { agentToolService } from "../../../services/agentToolService";
 import { collectCodebaseContext, formatCodebaseContext } from "../../../services/indexService";
 import { messageCompressor } from "../../../../core/ai/messageCompressor";
 import { PROVIDER_LABELS, familyOf, getModel, modelsWith } from "@shared/models/catalog";
+import { thinkingProtocolFor } from "../thinkingProtocol";
 
 const log = createNamedLogger("ChatEngine");
 
@@ -482,25 +483,8 @@ export function useChatEngine(options: ChatEngineOptions) {
     // 身份信息
     const identityNote = `(你是 ${modelInfo.name}，由 ${modelInfo.provider} 开发。仅在被问到时才说明身份。)`;
 
-    // 可见推理协议 - 让模型输出思考过程
-    const thinkingProtocol = `
-### 可见推理协议
-回答前，用 <thinking> 标签展示分析过程。
-
-**格式要求：**
-- 使用短句和列表（不用 Markdown 标题）
-- 内容：上下文分析、边界情况、方案规划
-- 不要说"让我思考"，直接开始
-
-**示例：**
-<thinking>
-- 用户需求：验证邮箱的正则表达式
-- 边界情况：子域名、特殊字符、TLD长度
-- 方案：提供标准版和严格版两种实现
-</thinking>
-
-[正式回答]
-`;
+    // 可见推理协议（Claude 型号不带，见 thinkingProtocol.ts）
+    const thinkingProtocol = thinkingProtocolFor(model);
 
     // 工具使用指南
     const toolGuide = workspaceRoot

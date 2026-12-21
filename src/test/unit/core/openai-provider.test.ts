@@ -64,3 +64,74 @@ describe("OpenAIProvider 请求参数", () => {
     expectAllowedParams(create.mock.calls[0][0] as Record<string, unknown>);
   });
 });
+
+type Chunk = {
+  choices: { delta: { content?: string; refusal?: string }; finish_reason?: string }[];
+};
+async function* chunks(...list: Chunk[]): AsyncGenerator<Chunk> {
+  for (const c of list) yield c;
+}
+async function streamResult(...list: Chunk[]): Promise<{ completed?: string; error?: Error }> {
+  create.mockResolvedValue(chunks(...list));
+  const out: { completed?: string; error?: Error } = {};
+  await provider.chatStream(messages, {
+    onToken: vi.fn(),
+    onComplete: (t: string): void => {
+      out.completed = t;
+    },
+    onError: (e: Error): void => {
+      out.error = e;
+    },
+  });
+  return out;
+}
+
+describe("OpenAIProvider 不把空回复当成正常完成", () => {
+  it("流式：模型拒答（delta.refusal）→ RefusalError", async () => {
+    const out = await streamResult(
+      { choices: [{ delta: { refusal: "I can't help with that." } }] },
+      { choices: [{ delta: {}, finish_reason: "stop" }] },
+    );
+    expect(out.completed).toBeUndefined();
+    expect(out.error?.name).toBe("RefusalError");
+  });
+
+  it("流式：被内容过滤拦下（content_filter）且没有正文 → RefusalError", async () => {
+    const out = await streamResult({ choices: [{ delta: {}, finish_reason: "content_filter" }] });
+    expect(out.error?.name).toBe("RefusalError");
+  });
+
+  it("流式：只推理没出正文就到上限（length）→ 报错说明原因", async () => {
+    const out = await streamResult({ choices: [{ delta: {}, finish_reason: "length" }] });
+    expect(out.completed).toBeUndefined();
+    expect(out.error?.message).toContain("用完了输出长度上限");
+  });
+
+  it("流式：什么都没返回 → 报错", async () => {
+    const out = await streamResult();
+    expect(out.completed).toBeUndefined();
+    expect(out.error?.message).toContain("没有返回任何内容");
+  });
+
+  it("流式：正文写到一半到上限 → 照常完成", async () => {
+    const out = await streamResult(
+      { choices: [{ delta: { content: "写到一半" } }] },
+      { choices: [{ delta: {}, finish_reason: "length" }] },
+    );
+    expect(out.error).toBeUndefined();
+    expect(out.completed).toBe("写到一半");
+  });
+
+  it("非流式：拒答、到上限没正文、空响应都抛错", async () => {
+    create.mockResolvedValue({
+      choices: [{ message: { content: null, refusal: "no" }, finish_reason: "stop" }],
+    });
+    await expect(provider.chat(messages)).rejects.toMatchObject({ name: "RefusalError" });
+    create.mockResolvedValue({
+      choices: [{ message: { content: null }, finish_reason: "length" }],
+    });
+    await expect(provider.chat(messages)).rejects.toThrow("用完了输出长度上限");
+    create.mockResolvedValue({ choices: [] });
+    await expect(provider.chat(messages)).rejects.toThrow("没有返回任何内容");
+  });
+});

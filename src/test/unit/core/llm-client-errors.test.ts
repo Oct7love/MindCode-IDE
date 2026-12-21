@@ -202,6 +202,65 @@ describe("工具调用的能力检查", () => {
   });
 });
 
+describe("连接中断不等于用户停止", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("流中途断开（Node 报 aborted）而用户没有点停止：报网络错误，不是“已停止”", async () => {
+    claudeStream.mockImplementation(async (_m, cb) => cb.onError(new Error("aborted")));
+    const onError = vi.fn();
+    await client
+      .chatStream({ model: "claude-sonnet-5-5", messages }, makeCallbacks({ onError }))
+      .catch(() => {});
+    expect(onError).toHaveBeenCalledWith(expect.objectContaining({ type: "network" }));
+  });
+
+  it("用户点了停止：仍是 cancelled", async () => {
+    const abort = new AbortController();
+    claudeStream.mockImplementation(async (_m, cb) => {
+      abort.abort();
+      cb.onError(new Error("aborted"));
+    });
+    const onError = vi.fn();
+    await client.chatStream(
+      { model: "claude-sonnet-5-5", messages, signal: abort.signal },
+      makeCallbacks({ onError }),
+    );
+    expect(onError).toHaveBeenCalledWith(expect.objectContaining({ type: "cancelled" }));
+  });
+
+  it("非流式请求遇到连接中断：按网络错误用同一个模型重试", async () => {
+    vi.useFakeTimers();
+    let calls = 0;
+    const provider: AIProvider = {
+      ...fakeProvider("claude", claudeStream),
+      chat: async (): Promise<string> => {
+        calls += 1;
+        if (calls < 2) throw new Error("aborted");
+        return "done";
+      },
+    };
+    const c = new LLMClient(new Map<string, AIProvider>([["claude", provider]]));
+    const pending = c.chat({ model: "claude-sonnet-5-5", messages });
+    await vi.runAllTimersAsync();
+    expect(await pending).toEqual({ success: true, data: "done", model: "claude-sonnet-5-5" });
+    expect(calls).toBe(2);
+  });
+});
+
+describe("getStats 报告哪些系列配了 Key", () => {
+  it("只给布尔值，不含 Key", () => {
+    const c = new LLMClient(
+      new Map<string, AIProvider>([
+        ["claude", { ...fakeProvider("claude", claudeStream), isConfigured: () => false }],
+        ["openai", { ...fakeProvider("openai", openaiStream), isConfigured: () => true }],
+      ]),
+    );
+    expect(c.getStats().configured).toEqual({ claude: false, gpt: true });
+  });
+});
+
 describe("classifyError", () => {
   it.each<[string | Error, string, boolean]>([
     ["API Error 401: invalid x-api-key", "auth", false],
@@ -221,9 +280,23 @@ describe("classifyError", () => {
     ["connect ECONNREFUSED 1.2.3.4:443", "network", true],
     ["Stream idle timeout (30s no data)", "timeout", true],
     [Object.assign(new Error("模型拒绝回答这个请求"), { name: "RefusalError" }), "refusal", false],
+    // 连接类故障的常见原文：Node 的 socket hang up、证书错误、OpenAI SDK 的 Connection error.
+    ["socket hang up", "network", true],
+    ["Connection error.", "network", true],
+    ["unable to verify the first certificate", "network", true],
+    ["self-signed certificate in certificate chain", "network", true],
+    ["getaddrinfo EAI_AGAIN api.example.com", "network", true],
   ])("%s → %s", (input, type, retryable) => {
     const c = classifyError(typeof input === "string" ? new Error(input) : input);
     expect([c.type, c.retryable]).toEqual([type, retryable]);
+  });
+
+  it("看起来像取消的错误：已知用户没有取消时算网络错误，否则算取消", () => {
+    const dropped = new Error("aborted");
+    expect(classifyError(dropped, { aborted: false }).type).toBe("network");
+    expect(classifyError(dropped, { aborted: false }).retryable).toBe(true);
+    expect(classifyError(dropped, { aborted: true }).type).toBe("cancelled");
+    expect(classifyError(dropped).type).toBe("cancelled");
   });
 });
 
@@ -242,13 +315,34 @@ describe("getUserFriendlyError", () => {
     expect(text).not.toContain("SECRET-123");
   });
 
-  it("没配 Key 时告诉用户去哪里配", () => {
+  it("没配 Key 时只说缺的那一个变量，并说明 .env 在程序目录、不在工作区", () => {
+    const of = (model: string): string =>
+      getUserFriendlyError({ type: "no_key", message: "", retryable: false }, { model });
+    const claude = of("claude-sonnet-5-5");
+    expect(claude.startsWith("【Anthropic 官方 · claude-sonnet-5-5】还没有配置")).toBe(true);
+    expect(claude).toContain("MINDCODE_CLAUDE_API_KEY");
+    expect(claude).not.toContain("MINDCODE_OPENAI_API_KEY");
+    expect(claude).toContain("不是你打开的工作区");
+    expect(claude).toContain("改选 GPT 型号（GPT 暂时只能聊天，不能用于 Agent）");
+    const gpt = of("gpt-6.2-sol");
+    expect(gpt).toContain("MINDCODE_OPENAI_API_KEY");
+    expect(gpt).not.toContain("MINDCODE_CLAUDE_API_KEY");
+    expect(gpt).toContain("改选 Claude 型号");
+  });
+
+  it("拒答带类别时把类别显示出来", () => {
     expect(
       getUserFriendlyError(
-        { type: "no_key", message: "", retryable: false },
+        {
+          type: "refusal",
+          message: "模型拒绝回答这个请求（类别：要求输出内部推理 reasoning_extraction）",
+          retryable: false,
+        },
         { model: "claude-sonnet-5-5" },
       ),
-    ).toContain("【Anthropic 官方 · claude-sonnet-5-5】还没有配置 API Key");
+    ).toBe(
+      "【Anthropic 官方 · claude-sonnet-5-5】模型拒绝回答这个请求（类别：要求输出内部推理 reasoning_extraction）",
+    );
   });
 
   it("各类错误都有中文原因，取消只显示“已停止”", () => {

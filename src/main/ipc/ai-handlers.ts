@@ -97,12 +97,20 @@ function getLLMClient(): LLMClient {
   return _llmClient;
 }
 
+/**
+ * 给页面报错时对原始错误的分类。用户点停止时主进程不向页面发任何东西，
+ * 所以能走到这里就说明用户没有取消：连接中途断开（Node 报 "aborted"）要算网络错误。
+ */
+function classifyForRenderer(error: unknown): LLMError {
+  return classifyError(error, { aborted: false });
+}
+
 /** 发给渲染进程的报错文本：写明供应商和模型，Key 打码 */
 function friendlyError(error: unknown, model: string): string {
   const classified =
     typeof error === "object" && error !== null && "type" in error && "retryable" in error
       ? (error as LLMError)
-      : classifyError(error);
+      : classifyForRenderer(error);
   return getUserFriendlyError(classified, {
     model,
     secrets: [defaultAIConfig.claude.apiKey, defaultAIConfig.openai.apiKey],
@@ -197,7 +205,7 @@ export function registerAIHandlers(ctx: IPCContext): void {
           sendToRenderer(event.sender, "ai-stream-error", {
             requestId,
             error: friendlyError(e, model),
-            errorType: classifyError(e).type,
+            errorType: classifyForRenderer(e).type,
           });
         }
       });
@@ -258,7 +266,7 @@ export function registerAIHandlers(ctx: IPCContext): void {
         sendToRenderer(event.sender, "ai-stream-error", {
           requestId,
           error: friendlyError(e, model),
-          errorType: classifyError(e).type,
+          errorType: classifyForRenderer(e).type,
         });
       }
     }

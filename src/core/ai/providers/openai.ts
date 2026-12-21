@@ -2,6 +2,7 @@ import OpenAI from "openai";
 import type { ChatCompletionMessageParam } from "openai/resources/chat/completions";
 import { BaseAIProvider } from "./base";
 import { MODEL_CATALOG } from "../../../shared/models/catalog";
+import { replyEndError } from "./reply-end";
 import type {
   ChatMessage,
   StreamCallbacks,
@@ -11,6 +12,22 @@ import type {
   ToolCallbacks,
   ToolCallInfo,
 } from "@shared/types/ai";
+
+/** 把 Chat Completions 的结束信息翻译给统一的结束检查（见 reply-end.ts） */
+function openaiEndError(end: {
+  finishReason?: string | null;
+  refusal?: string | null;
+  hasText: boolean;
+}): Error | null {
+  return replyEndError({
+    // 拒答文本走 refusal 字段、不进 content；被内容过滤拦下时 finish_reason 是 content_filter
+    refused: (!end.hasText && !!end.refusal) || end.finishReason === "content_filter",
+    hitLimit: end.finishReason === "length",
+    finished: end.finishReason != null,
+    hasText: end.hasText,
+    toolCalls: 0,
+  });
+}
 
 export class OpenAIProvider extends BaseAIProvider {
   name = "openai" as const;
@@ -40,7 +57,15 @@ export class OpenAIProvider extends BaseAIProvider {
           content: m.content,
         })) as ChatCompletionMessageParam[],
     });
-    return response.choices[0]?.message?.content || "";
+    const choice = response.choices[0];
+    const text = choice?.message?.content || "";
+    const endError = openaiEndError({
+      finishReason: choice?.finish_reason,
+      refusal: choice?.message?.refusal,
+      hasText: text !== "",
+    });
+    if (endError) throw endError;
+    return text;
   }
 
   async chatStream(messages: ChatMessage[], callbacks: StreamCallbacks): Promise<void> {
@@ -60,12 +85,22 @@ export class OpenAIProvider extends BaseAIProvider {
         },
         { signal: callbacks.signal },
       );
+      let finishReason: string | null | undefined;
+      let refusal = "";
       for await (const chunk of stream) {
-        const token = chunk.choices[0]?.delta?.content || "";
+        const choice = chunk.choices[0];
+        const token = choice?.delta?.content || "";
         if (token) {
           fullText += token;
           callbacks.onToken(token);
         }
+        if (choice?.delta?.refusal) refusal += choice.delta.refusal;
+        if (choice?.finish_reason) finishReason = choice.finish_reason;
+      }
+      const endError = openaiEndError({ finishReason, refusal, hasText: fullText !== "" });
+      if (endError) {
+        callbacks.onError(endError);
+        return;
       }
       callbacks.onComplete(fullText);
     } catch (error) {
