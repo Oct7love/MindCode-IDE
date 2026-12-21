@@ -1,28 +1,5 @@
 /* MindCode - 统一主题系统 */
 
-/* Legacy variable mapping - adapter for old components */
-:root {
-  --bg-base: var(--bg-app);
-  --bg-surface: var(--bg-sidebar);
-  --bg-overlay: var(--bg-surface);
-  --bg-highlight: var(--bg-hover);
-  --bg-active: var(--bg-selected);
-  --bg-primary: var(--bg-app);
-  --bg-secondary: var(--bg-sidebar);
-
-  --text-normal: var(--text-primary);
-  --text-muted: var(--text-secondary);
-  --text-faint: var(--text-disabled);
-
-  --accent: var(--accent-primary);
-
-  --border: var(--border-default);
-
-  --success: var(--color-success);
-  --warning: var(--color-warn);
-  --error: var(--color-error);
-}
-
 * {
   margin: 0;
   padding: 0;

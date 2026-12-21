@@ -1,5 +1,4 @@
 import React, { useState, useRef, useEffect, useCallback, useMemo } from "react";
-import "./styles/mindcode-tokens.css";
 import "./styles/main.css";
 import "./styles/animations.css";
 import "./styles/chat-tokens.css";

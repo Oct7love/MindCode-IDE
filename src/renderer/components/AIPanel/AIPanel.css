@@ -6,8 +6,8 @@
   height: 100%;
   min-height: 0;
   min-width: 260px;
-  background: var(--mc-bg-base, #1e1e1e);
-  border-left: 1px solid var(--mc-border-subtle, #2d2d30);
+  background: var(--mc-bg-sidebar);
+  border-left: 1px solid var(--mc-border-subtle);
   overflow: hidden;
 }
 
@@ -19,8 +19,8 @@
   height: 35px;
   min-height: 35px;
   padding: 0 4px 0 10px;
-  background: var(--mc-bg-surface, #252526);
-  border-bottom: 1px solid var(--mc-border-subtle, #2d2d30);
+  background: var(--mc-bg-elevated);
+  border-bottom: 1px solid var(--mc-border-subtle);
   flex-shrink: 0;
   user-select: none;
 }
@@ -33,14 +33,14 @@
 }
 
 .ai-ctx-bar-icon {
-  color: var(--mc-accent-ai, #8b5cf6);
+  color: var(--mc-accent);
   flex-shrink: 0;
 }
 
 .ai-ctx-bar-label {
-  font-size: var(--mc-text-xs, 11px);
-  font-weight: var(--mc-fw-bold, 600);
-  color: var(--mc-text-secondary, #969696);
+  font-size: var(--mc-fs-xs);
+  font-weight: 600;
+  color: var(--mc-text-secondary);
   text-transform: uppercase;
   letter-spacing: 0.05em;
 }
@@ -60,21 +60,21 @@
   height: 26px;
   background: transparent;
   border: none;
-  border-radius: var(--mc-radius-sm, 4px);
-  color: var(--mc-text-tertiary, #6e6e6e);
+  border-radius: var(--mc-radius-sm);
+  color: var(--mc-text-muted);
   cursor: pointer;
-  transition: all var(--mc-dur-micro, 80ms);
+  transition: all var(--mc-duration-fast);
   padding: 0;
   flex-shrink: 0;
 }
 
 .ai-ctx-btn:hover {
-  background: var(--mc-bg-wash, #333333);
-  color: var(--mc-text-primary, #cccccc);
+  background: var(--mc-bg-hover);
+  color: var(--mc-text-primary);
 }
 
 .ai-ctx-btn.active {
-  color: var(--mc-accent, #007fd4);
+  color: var(--mc-accent);
 }
 
 /* === Resizer === */
@@ -89,7 +89,7 @@
 }
 
 .ai-panel-resizer:hover {
-  background: var(--mc-accent, #007fd4);
+  background: var(--mc-accent);
   opacity: 0.3;
 }
 
@@ -101,64 +101,64 @@
 
 /* === 消息覆盖 === */
 .unified-messages {
-  background: var(--mc-bg-base, #1e1e1e);
+  background: var(--mc-bg-sidebar);
 }
 
 /* 用户消息 — 轻背景行，不做气泡 */
 .unified-msg-user .unified-msg-content {
-  background: var(--mc-bg-elevated, #2d2d30);
-  border: 1px solid var(--mc-border, #3c3c3c);
-  border-radius: var(--mc-radius-md, 6px);
+  background: var(--mc-bg-elevated);
+  border: 1px solid var(--mc-border-default);
+  border-radius: var(--mc-radius-md);
 }
 
 /* AI 头像 */
 .unified-msg-assistant .unified-msg-avatar {
-  background: linear-gradient(135deg, var(--mc-accent-ai, #8b5cf6), var(--mc-accent, #007fd4));
+  background: linear-gradient(135deg, var(--mc-accent), var(--mc-accent));
 }
 
 /* 代码块 */
 .code-block {
   background: #1a1a1a;
-  border: 1px solid var(--mc-border, #3c3c3c);
-  border-radius: var(--mc-radius-md, 6px);
+  border: 1px solid var(--mc-border-default);
+  border-radius: var(--mc-radius-md);
   overflow: hidden;
 }
 .code-block-header {
-  background: var(--mc-bg-surface, #252526);
-  border-bottom: 1px solid var(--mc-border, #3c3c3c);
+  background: var(--mc-bg-elevated);
+  border-bottom: 1px solid var(--mc-border-default);
 }
 
 /* 工具卡片 */
 .tool-block {
-  background: var(--mc-bg-surface, #252526);
-  border: 1px solid var(--mc-border, #3c3c3c);
-  border-radius: var(--mc-radius-sm, 4px);
+  background: var(--mc-bg-elevated);
+  border: 1px solid var(--mc-border-default);
+  border-radius: var(--mc-radius-sm);
 }
 .tool-block-header {
-  border-bottom: 1px solid var(--mc-border-subtle, #2d2d30);
+  border-bottom: 1px solid var(--mc-border-subtle);
 }
 
 /* Thinking */
 .thinking-indicator {
   padding: 8px 12px;
   background: rgba(139, 92, 246, 0.06);
-  border-left: 2px solid var(--mc-accent-ai, #8b5cf6);
-  border-radius: 0 var(--mc-radius-sm, 4px) var(--mc-radius-sm, 4px) 0;
+  border-left: 2px solid var(--mc-accent);
+  border-radius: 0 var(--mc-radius-sm) var(--mc-radius-sm) 0;
 }
 
 /* 上下文 chip */
 .context-chip {
-  background: var(--mc-bg-elevated, #2d2d30);
-  border: 1px solid var(--mc-border, #3c3c3c);
-  border-radius: var(--mc-radius-sm, 4px);
+  background: var(--mc-bg-elevated);
+  border: 1px solid var(--mc-border-default);
+  border-radius: var(--mc-radius-sm);
 }
 .context-chip:hover {
-  background: var(--mc-bg-wash, #333333);
+  background: var(--mc-bg-hover);
 }
 
 /* 对话历史面板 */
 .conv-list-panel {
-  background: var(--mc-bg-surface, #252526);
-  border-left: 1px solid var(--mc-border, #3c3c3c);
-  box-shadow: var(--mc-shadow-menu, 0 4px 16px rgba(0, 0, 0, 0.5));
+  background: var(--mc-bg-elevated);
+  border-left: 1px solid var(--mc-border-default);
+  box-shadow: var(--mc-shadow-overlay);
 }
