@@ -237,26 +237,8 @@ body {
   }
 }
 
-/* Logo 容器 */
-.welcome-logo-container {
-  position: relative;
-  z-index: 1;
-  margin-bottom: 28px;
-}
-
 .welcome-logo-svg {
   filter: drop-shadow(0 0 20px rgba(139, 92, 246, 0.4));
-  animation: logoFloat 4s ease-in-out infinite;
-}
-
-@keyframes logoFloat {
-  0%,
-  100% {
-    transform: translateY(0);
-  }
-  50% {
-    transform: translateY(-8px);
-  }
 }
 
 /* 兼容旧的 welcome-logo */
@@ -270,7 +252,6 @@ body {
   -webkit-text-fill-color: transparent;
   background-clip: text;
   filter: drop-shadow(0 0 30px rgba(139, 92, 246, 0.5));
-  animation: logoFloat 4s ease-in-out infinite;
 }
 
 .welcome h1 {

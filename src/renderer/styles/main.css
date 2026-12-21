@@ -786,19 +786,8 @@ body {
   -webkit-text-fill-color: transparent;
   background-clip: text;
   filter: drop-shadow(0 0 30px var(--color-accent-ai-glow));
-  animation: logoFloat 3s ease-in-out infinite;
   position: relative;
   z-index: 1;
-}
-
-@keyframes logoFloat {
-  0%,
-  100% {
-    transform: translateY(0);
-  }
-  50% {
-    transform: translateY(-6px);
-  }
 }
 
 .welcome h1 {
