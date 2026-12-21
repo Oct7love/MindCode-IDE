@@ -400,6 +400,7 @@ export function registerAIHandlers(ctx: IPCContext): void {
 
   // 流式代码补全
   typedOn("ai:completion-stream", async (event, request) => {
+    if (!validateSender(event, ctx)) return;
     const {
       filePath,
       code,
@@ -426,11 +427,14 @@ export function registerAIHandlers(ctx: IPCContext): void {
       return;
     }
 
+    let session: ReturnType<typeof startStreamSession> | undefined;
     try {
       const context = await buildCompletionContext(filePath, code, cursorLine, cursorColumn, {
         maxPrefixLines: DEFAULT_COMPLETION_REQUEST_CONFIG.maxPrefixLines,
         maxSuffixLines: DEFAULT_COMPLETION_REQUEST_CONFIG.maxSuffixLines,
       });
+      // 构建上下文期间窗口可能已关闭：此时 abortAllStreamSessions 已执行过，不要再发起请求
+      if (event.sender.isDestroyed()) return;
 
       const messages = generateCompletionMessages(context, {
         useFIM: true,
@@ -443,18 +447,27 @@ export function registerAIHandlers(ctx: IPCContext): void {
       const provider = getProviderForModel(model);
       let fullText = "";
 
+      // 登记为流会话：关窗/退出时 abortAllStreamSessions 会中止底层请求，不再后台耗 token
+      session = startStreamSession(requestId);
+      const current = session;
       const buffer = new StreamBuffer((chunk: string) => {
+        if (current.cancelled) return;
         sendToRenderer(event.sender, "ai:completion-stream-token", { requestId, token: chunk });
       }, STREAM_BUFFER_INTERVAL_MS);
+      current.buffer = buffer;
 
       await provider.setModel(model).chatStream(messages, {
+        signal: current.abort.signal,
         onToken: (token: string) => {
+          if (current.cancelled) return;
           fullText += token;
           buffer.push(token);
         },
         onComplete: () => {
           buffer.flush();
           buffer.destroy();
+          finishStreamSession(requestId);
+          if (current.cancelled) return;
           const cleaned = cleanCompletionOutput(fullText);
           const result = truncateCompletion(cleaned, COMPLETION_MAX_LINES, COMPLETION_MAX_CHARS);
           perfCompletionCache.set(cacheKey, result);
@@ -466,6 +479,8 @@ export function registerAIHandlers(ctx: IPCContext): void {
         },
         onError: (err: Error) => {
           buffer.destroy();
+          finishStreamSession(requestId);
+          if (current.cancelled) return;
           sendToRenderer(event.sender, "ai:completion-stream-error", {
             requestId,
             error: err?.message || "Stream failed",
@@ -473,6 +488,8 @@ export function registerAIHandlers(ctx: IPCContext): void {
         },
       });
     } catch (e: unknown) {
+      if (session) finishStreamSession(requestId);
+      if (session?.cancelled) return;
       sendToRenderer(event.sender, "ai:completion-stream-error", {
         requestId,
         error: e instanceof Error ? e.message : "Completion stream failed",
