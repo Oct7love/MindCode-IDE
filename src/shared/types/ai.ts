@@ -1,6 +1,6 @@
 // AI 服务相关类型定义
 
-export type AIProviderType = "claude" | "openai" | "gemini" | "deepseek" | "glm" | "codesuc";
+export type AIProviderType = "claude" | "openai";
 
 export interface AIProviderConfig {
   apiKey: string;
@@ -56,6 +56,8 @@ export interface AIProvider {
   ): Promise<void>;
   countTokens(text: string): number;
   setModel(model: string): AIProvider; // 运行时设置模型
+  /** 是否已配置 API Key；未实现视为已配置 */
+  isConfigured?(): boolean;
 }
 
 export interface ModelInfo {

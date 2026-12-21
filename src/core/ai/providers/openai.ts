@@ -1,6 +1,7 @@
 import OpenAI from "openai";
 import type { ChatCompletionMessageParam } from "openai/resources/chat/completions";
 import { BaseAIProvider } from "./base";
+import { MODEL_CATALOG } from "../../../shared/models/catalog";
 import type {
   ChatMessage,
   StreamCallbacks,
@@ -14,30 +15,13 @@ import type {
 export class OpenAIProvider extends BaseAIProvider {
   name = "openai" as const;
   displayName = "OpenAI";
-  models: ModelInfo[] = [
-    { id: "gpt-4o", name: "GPT-4o", contextWindow: 128000, inputPrice: 2.5, outputPrice: 10 },
-    {
-      id: "gpt-4o-mini",
-      name: "GPT-4o Mini",
-      contextWindow: 128000,
-      inputPrice: 0.15,
-      outputPrice: 0.6,
-    },
-    {
-      id: "gpt-4-turbo",
-      name: "GPT-4 Turbo",
-      contextWindow: 128000,
-      inputPrice: 10,
-      outputPrice: 30,
-    },
-    {
-      id: "gpt-3.5-turbo",
-      name: "GPT-3.5 Turbo",
-      contextWindow: 16385,
-      inputPrice: 0.5,
-      outputPrice: 1.5,
-    },
-  ];
+  models: ModelInfo[] = MODEL_CATALOG.filter((m) => m.family === "gpt").map((m) => ({
+    id: m.id,
+    name: m.label,
+    contextWindow: m.contextWindow,
+    inputPrice: 0,
+    outputPrice: 0,
+  }));
   private client: OpenAI;
 
   constructor(config: AIProviderConfig) {

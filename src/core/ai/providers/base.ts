@@ -8,7 +8,7 @@ import type {
 import { countTokens as tiktokenCount } from "../tokenizer";
 
 export abstract class BaseAIProvider implements AIProvider {
-  abstract name: "claude" | "openai" | "gemini" | "deepseek" | "glm" | "codesuc";
+  abstract name: "claude" | "openai";
   abstract displayName: string;
   abstract models: ModelInfo[];
   supportsTools: boolean = true; // 默认支持 tools，子类可覆盖
@@ -34,30 +34,13 @@ export abstract class BaseAIProvider implements AIProvider {
     return tiktokenCount(text, this.getModel());
   }
 
-  // 前端模型 ID 到 API 模型名的映射
-  private static modelMapping: Record<string, string> = {
-    // Claude 系列 - Antigravity Anthropic 协议
-    "claude-opus-4-6-thinking": "claude-opus-4-6-thinking",
-    "claude-sonnet-4-5-thinking": "claude-sonnet-4-5-thinking",
-    "claude-sonnet-4-5": "claude-sonnet-4-5",
-    // Gemini 系列 - Antigravity Gemini 协议
-    "gemini-3-flash": "gemini-3-flash",
-    "gemini-3-pro-high": "gemini-3-pro-high",
-    "gemini-3-pro-low": "gemini-3-pro-low",
-    "gemini-2.5-flash": "gemini-2.5-flash",
-    "gemini-2.5-flash-thinking": "gemini-2.5-flash-thinking",
-    // DeepSeek 系列 - OpenAI 兼容协议
-    "deepseek-chat": "deepseek-chat",
-    "deepseek-reasoner": "deepseek-reasoner",
-    // GLM 系列 - OpenAI 兼容协议
-    "glm-4.7": "glm-4.7",
-    "glm-4.7-flashx": "glm-4.7-flashx",
-  };
-
   protected getModel(): string {
-    const requestedModel = this.runtimeModel || this.config.model || this.models[0].id;
-    // 使用映射转换模型名，如果没有映射则直接使用原始名称
-    return BaseAIProvider.modelMapping[requestedModel] || requestedModel;
+    return this.runtimeModel || this.config.model || this.models[0].id;
+  }
+
+  /** 是否已配置 API Key */
+  isConfigured(): boolean {
+    return !!this.config.apiKey;
   }
 
   protected getMaxTokens(): number {

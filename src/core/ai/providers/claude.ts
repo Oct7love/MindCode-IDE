@@ -9,6 +9,7 @@ import type {
   ToolCallInfo,
 } from "@shared/types/ai";
 import { DEFAULT_BASE_URLS } from "../config";
+import { MODEL_CATALOG } from "../../../shared/models/catalog";
 import * as http from "http";
 import * as https from "https";
 
@@ -22,29 +23,13 @@ export class ClaudeProvider extends BaseAIProvider {
   name = "claude" as const;
   displayName = "Claude (Anthropic)";
 
-  models: ModelInfo[] = [
-    {
-      id: "claude-opus-4-6",
-      name: "Claude Opus 4.6",
-      contextWindow: 200000,
-      inputPrice: 15,
-      outputPrice: 75,
-    },
-    {
-      id: "claude-sonnet-4-5-20250929",
-      name: "Claude Sonnet 4.5",
-      contextWindow: 200000,
-      inputPrice: 3,
-      outputPrice: 15,
-    },
-    {
-      id: "claude-haiku-4-5-20251001",
-      name: "Claude Haiku 4.5",
-      contextWindow: 200000,
-      inputPrice: 0.8,
-      outputPrice: 4,
-    },
-  ];
+  models: ModelInfo[] = MODEL_CATALOG.filter((m) => m.family === "claude").map((m) => ({
+    id: m.id,
+    name: m.label,
+    contextWindow: m.contextWindow,
+    inputPrice: 0,
+    outputPrice: 0,
+  }));
 
   private apiKey: string;
   private baseUrl: string;

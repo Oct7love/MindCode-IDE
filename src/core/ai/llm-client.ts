@@ -2,6 +2,7 @@
 import { EventEmitter } from "events";
 import type { ChatMessage, ToolSchema, ToolCallInfo, AIProvider } from "@shared/types/ai";
 import { logger } from "../logger";
+import { familyOf, PROVIDER_NAMES } from "../../shared/models/catalog";
 
 const log = logger.child("LLM");
 
@@ -240,18 +241,10 @@ export class LLMClient extends EventEmitter {
     this.providers = providers;
   }
 
+  /** 按模型目录的系列找供应商；目录里没有的模型返回 undefined */
   private getProviderForModel(model: string): AIProvider | undefined {
-    let providerName = "claude"; // 默认
-    if (model.startsWith("codesuc-") || model.startsWith("special-claude-"))
-      providerName = "codesuc"; // 特价渠道（兼容旧 ID）
-    else if (model.startsWith("claude-")) providerName = "claude";
-    else if (model.startsWith("gemini-") || model.includes("gemini-"))
-      providerName = "gemini"; // 支持 [次]gemini- 格式
-    else if (model.startsWith("deepseek-")) providerName = "deepseek";
-    else if (model.startsWith("glm-")) providerName = "glm";
-    else if (model.startsWith("gpt-")) providerName = "openai";
-    log.info(`getProviderForModel: model=${model} -> provider=${providerName}`);
-    return this.providers.get(providerName);
+    const family = familyOf(model);
+    return family ? this.providers.get(PROVIDER_NAMES[family]) : undefined;
   }
 
   async chat(request: LLMRequest): Promise<LLMResponse> {
@@ -275,7 +268,7 @@ export class LLMClient extends EventEmitter {
       }
       try {
         const provider = this.getProviderForModel(currentModel);
-        if (!provider) throw new Error(`未找到模型 ${currentModel} 对应的 Provider`);
+        if (!provider) throw new Error(`未知模型: ${currentModel}`);
         const data = await this.queue.enqueue<string>(currentModel, () =>
           withRetry(
             () => provider.setModel(currentModel).chat(request.messages),
@@ -331,7 +324,7 @@ export class LLMClient extends EventEmitter {
       if (!provider) {
         callbacks.onError({
           type: "unknown",
-          message: `未找到模型 ${currentModel} 对应的 Provider`,
+          message: `未知模型: ${currentModel}`,
           retryable: false,
         });
         return;

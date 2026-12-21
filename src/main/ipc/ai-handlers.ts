@@ -6,10 +6,6 @@
  */
 import { ClaudeProvider } from "../../core/ai/providers/claude";
 import { OpenAIProvider } from "../../core/ai/providers/openai";
-import { DeepSeekProvider } from "../../core/ai/providers/deepseek";
-import { GeminiProvider } from "../../core/ai/providers/gemini";
-import { GLMProvider } from "../../core/ai/providers/glm";
-import { CodesucProvider } from "../../core/ai/providers/codesuc";
 import { defaultAIConfig } from "../../core/ai/config";
 import { LLMClient, getUserFriendlyError } from "../../core/ai/llm-client";
 import { markStartup } from "../../core/performance";
@@ -24,6 +20,7 @@ import { buildCompletionContext } from "../../core/ai/completion-context";
 import { DEFAULT_COMPLETION_REQUEST_CONFIG } from "../../core/ai/completion-config";
 import { completionCache as perfCompletionCache } from "../../core/performance";
 import type { AIProvider } from "../../shared/types/ai";
+import { DEFAULT_FAST_MODEL, familyOf, PROVIDER_NAMES } from "../../shared/models/catalog";
 import type { IPCContext } from "./types";
 import { validateSender } from "./types";
 import {
@@ -80,35 +77,8 @@ function getProviders(): Record<string, AIProvider> {
         baseUrl: defaultAIConfig.openai.baseUrl,
         model: defaultAIConfig.openai.model,
       }),
-      gpt4: new OpenAIProvider({
-        apiKey: defaultAIConfig.openai.apiKey,
-        baseUrl: defaultAIConfig.openai.baseUrl,
-        model: defaultAIConfig.openai.model,
-      }),
-      gemini: new GeminiProvider({
-        apiKey: defaultAIConfig.gemini.apiKey,
-        baseUrl: defaultAIConfig.gemini.baseUrl,
-        model: defaultAIConfig.gemini.model,
-      }),
-      deepseek: new DeepSeekProvider({
-        apiKey: defaultAIConfig.deepseek.apiKey,
-        baseUrl: defaultAIConfig.deepseek.baseUrl,
-        model: defaultAIConfig.deepseek.model,
-      }),
-      glm: new GLMProvider({
-        apiKey: defaultAIConfig.glm.apiKey,
-        baseUrl: defaultAIConfig.glm.baseUrl,
-        model: defaultAIConfig.glm.model,
-      }),
-      codesuc: new CodesucProvider({
-        apiKey: defaultAIConfig.codesuc.apiKey,
-        baseUrl: defaultAIConfig.codesuc.baseUrl,
-        model: defaultAIConfig.codesuc.model,
-      }),
     };
     markStartup("providers_init_end");
-    // 后台探测能力（不阻塞）
-    (_providers.codesuc as CodesucProvider).probeCapabilities().catch(() => {});
   }
   return _providers;
 }
@@ -121,16 +91,11 @@ function getLLMClient(): LLMClient {
   return _llmClient;
 }
 
-/** 根据模型名选择 Provider */
+/** 按模型目录选择 Provider；目录里没有的模型直接报错 */
 function getProviderForModel(model: string): AIProvider {
-  const providers = getProviders();
-  if (model.startsWith("codesuc-")) return providers.codesuc;
-  if (model.startsWith("claude-")) return providers.claude;
-  if (model.startsWith("gemini-")) return providers.gemini;
-  if (model.startsWith("deepseek-")) return providers.deepseek;
-  if (model.startsWith("glm-")) return providers.glm;
-  if (model.startsWith("gpt-")) return providers.openai;
-  return providers.claude;
+  const family = familyOf(model);
+  if (!family) throw new Error(`未知模型: ${model}`);
+  return getProviders()[PROVIDER_NAMES[family]];
 }
 
 /** 预热 Provider 和连接 */
@@ -305,13 +270,7 @@ export function registerAIHandlers(ctx: IPCContext): void {
 
   // 代码补全
   typedHandle("ai:completion", async (_event, request) => {
-    const {
-      filePath,
-      code,
-      cursorLine,
-      cursorColumn,
-      model = "claude-sonnet-4-5-20250929",
-    } = request;
+    const { filePath, code, cursorLine, cursorColumn, model = DEFAULT_FAST_MODEL } = request;
     const _start = Date.now();
 
     // 生成缓存 key
@@ -342,7 +301,7 @@ export function registerAIHandlers(ctx: IPCContext): void {
       });
 
       // 多模型并行补全
-      const fastModel = "claude-haiku-4-5-20251001";
+      const fastModel = DEFAULT_FAST_MODEL;
       const primaryModel = model;
       const useDualModel = primaryModel !== fastModel;
 
@@ -406,7 +365,7 @@ export function registerAIHandlers(ctx: IPCContext): void {
       code,
       cursorLine,
       cursorColumn,
-      model = "claude-sonnet-4-5-20250929",
+      model = DEFAULT_FAST_MODEL,
       requestId,
     } = request;
 

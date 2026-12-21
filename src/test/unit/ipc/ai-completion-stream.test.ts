@@ -18,9 +18,6 @@ const { listeners, chatStream, fakeProviderModule } = vi.hoisted(() => {
       chatStream(...args: unknown[]): unknown {
         return chatStream(...args);
       }
-      probeCapabilities(): Promise<void> {
-        return Promise.resolve();
-      }
     };
   return {
     listeners: {} as Record<string, (...args: unknown[]) => unknown>,
@@ -43,10 +40,6 @@ vi.mock("electron", () => ({
 // 所有 Provider 换成同一个假实现：只记录 chatStream 收到的回调（含 signal），不联网。
 vi.mock("../../../core/ai/providers/claude", () => ({ ClaudeProvider: fakeProviderModule() }));
 vi.mock("../../../core/ai/providers/openai", () => ({ OpenAIProvider: fakeProviderModule() }));
-vi.mock("../../../core/ai/providers/deepseek", () => ({ DeepSeekProvider: fakeProviderModule() }));
-vi.mock("../../../core/ai/providers/gemini", () => ({ GeminiProvider: fakeProviderModule() }));
-vi.mock("../../../core/ai/providers/glm", () => ({ GLMProvider: fakeProviderModule() }));
-vi.mock("../../../core/ai/providers/codesuc", () => ({ CodesucProvider: fakeProviderModule() }));
 vi.mock("../../../core/ai/completion-context", () => ({
   buildCompletionContext: vi.fn(async () => ({})),
 }));

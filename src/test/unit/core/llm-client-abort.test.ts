@@ -9,7 +9,7 @@ function mockProvider(onStream: (cb: StreamCallbacks) => Promise<void>): AIProvi
   return {
     name: "openai",
     displayName: "mock",
-    models: [{ id: "gpt-4o", name: "gpt", contextWindow: 1, inputPrice: 0, outputPrice: 0 }],
+    models: [{ id: "gpt-6.2-sol", name: "gpt", contextWindow: 1, inputPrice: 0, outputPrice: 0 }],
     chat: async () => "",
     chatStream: async (_messages: ChatMessage[], callbacks: StreamCallbacks) => {
       await onStream(callbacks);
@@ -56,7 +56,11 @@ describe("LLMClient.chatStream abort", () => {
     const errors: string[] = [];
     const fallbacks: string[] = [];
     const done = client.chatStream(
-      { model: "gpt-4o", messages: [{ role: "user", content: "hi" }], signal: controller.signal },
+      {
+        model: "gpt-6.2-sol",
+        messages: [{ role: "user", content: "hi" }],
+        signal: controller.signal,
+      },
       {
         onToken: () => undefined,
         onComplete: () => undefined,

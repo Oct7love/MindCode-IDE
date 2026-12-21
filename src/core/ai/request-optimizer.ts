@@ -9,9 +9,6 @@ const log = logger.child("AI");
 const warmupEndpoints: Record<string, string> = {
   claude: DEFAULT_BASE_URLS.claude,
   openai: DEFAULT_BASE_URLS.openai,
-  deepseek: DEFAULT_BASE_URLS.deepseek,
-  glm: DEFAULT_BASE_URLS.glm,
-  // codesuc 已弃用
 };
 
 let warmedUp = false;
