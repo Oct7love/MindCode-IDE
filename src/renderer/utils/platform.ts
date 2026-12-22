@@ -22,12 +22,15 @@ const MAC_TRAFFIC_LIGHT_WIDTH = 72;
 /**
  * macOS 标题栏左侧留白（CSS 像素）。红绿灯不随页面缩放变化，
  * 页面缩小时 CSS 像素变小，留白要相应加大，否则 Logo 会钻到红绿灯下面。
- * 缩放比例 = 窗口外宽 / 视口宽。
+ *
+ * 缩放比例必须来自 Electron（预加载脚本的 getZoomFactor）。不能用
+ * outerWidth / innerWidth 推算：拖动窗口时这两个读数不同步，会算出错误的留白。
  */
-export function macTrafficLightInset(outerWidth: number, innerWidth: number): number {
-  const zoom = outerWidth / innerWidth;
-  if (!Number.isFinite(zoom) || zoom <= 0) return MAC_TRAFFIC_LIGHT_WIDTH;
-  return Math.round(MAC_TRAFFIC_LIGHT_WIDTH / zoom);
+export function macTrafficLightInset(zoomFactor: number | undefined): number {
+  if (zoomFactor === undefined || !Number.isFinite(zoomFactor) || zoomFactor <= 0) {
+    return MAC_TRAFFIC_LIGHT_WIDTH;
+  }
+  return Math.round(MAC_TRAFFIC_LIGHT_WIDTH / zoomFactor);
 }
 
 type Modifier = "Ctrl" | "Alt" | "Shift" | "Meta";

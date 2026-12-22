@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, act } from "@testing-library/react";
 import { TitleBar } from "../../../renderer/components/TitleBar";
 import type { Platform } from "../../../renderer/utils/platform";
 
@@ -9,6 +9,7 @@ const electronAPI = {
   closeWindow: vi.fn(),
   isMaximized: vi.fn().mockResolvedValue(false),
   showAppMenu: vi.fn(),
+  getZoomFactor: vi.fn(() => 1),
 };
 
 function setup(
@@ -38,6 +39,7 @@ describe("TitleBar", () => {
   beforeEach(() => {
     vi.stubGlobal("electronAPI", electronAPI);
     Object.values(electronAPI).forEach((fn) => fn.mockClear());
+    electronAPI.getZoomFactor.mockReturnValue(1);
   });
   afterEach(() => {
     cleanup();
@@ -73,16 +75,34 @@ describe("TitleBar", () => {
     expect(screen.getByTestId("titlebar-search").textContent).not.toContain("搜索文件");
   });
 
-  it("macOS 的左侧留白跟随页面缩放", () => {
-    vi.stubGlobal("outerWidth", 1440);
-    vi.stubGlobal("innerWidth", 1800);
+  it("macOS 的左侧留白跟随页面缩放（缩放比例来自 Electron，不看窗口宽度）", () => {
+    electronAPI.getZoomFactor.mockReturnValue(0.8);
+    setup("mac");
+    const left = (): HTMLElement | null =>
+      screen.getByTestId("titlebar").querySelector<HTMLElement>(".titlebar-left");
+    expect(left()?.style.paddingLeft).toBe("90px");
+
+    // 缩放变化会触发 resize，留白随之更新
+    electronAPI.getZoomFactor.mockReturnValue(1);
+    act(() => {
+      window.dispatchEvent(new Event("resize"));
+    });
+    expect(left()?.style.paddingLeft).toBe("72px");
+  });
+
+  it("窗口宽度的读数不影响留白：拖动窗口时外宽和视口宽不同步，不能把 Logo 推到红绿灯下面", () => {
+    vi.stubGlobal("outerWidth", 1920);
+    vi.stubGlobal("innerWidth", 1440);
     setup("mac");
     const left = screen.getByTestId("titlebar").querySelector<HTMLElement>(".titlebar-left");
-    expect(left?.style.paddingLeft).toBe("90px");
-    cleanup();
+    expect(left?.style.paddingLeft).toBe("72px");
+  });
+
+  it("Windows / Linux 不写内联留白", () => {
+    electronAPI.getZoomFactor.mockReturnValue(0.8);
     setup("win");
-    const winLeft = screen.getByTestId("titlebar").querySelector<HTMLElement>(".titlebar-left");
-    expect(winLeft?.style.paddingLeft).toBe("");
+    const left = screen.getByTestId("titlebar").querySelector<HTMLElement>(".titlebar-left");
+    expect(left?.style.paddingLeft).toBe("");
   });
 
   it("点击搜索入口触发回调", () => {

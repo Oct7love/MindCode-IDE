@@ -65,20 +65,20 @@ describe("formatShortcut", () => {
 
 describe("macTrafficLightInset", () => {
   it("没有缩放时是 72px", () => {
-    expect(macTrafficLightInset(1440, 1440)).toBe(72);
+    expect(macTrafficLightInset(1)).toBe(72);
   });
 
   it("页面缩小后 CSS 像素变小，留白相应加大，Logo 不会钻到红绿灯下面", () => {
-    expect(macTrafficLightInset(1440, 1800)).toBe(90);
+    expect(macTrafficLightInset(0.8)).toBe(90);
   });
 
   it("页面放大后留白相应减小", () => {
-    expect(macTrafficLightInset(1440, 1152)).toBe(58);
+    expect(macTrafficLightInset(1.25)).toBe(58);
   });
 
-  it("取不到窗口宽度时退回 72px", () => {
-    expect(macTrafficLightInset(0, 0)).toBe(72);
-    expect(macTrafficLightInset(1440, 0)).toBe(72);
-    expect(macTrafficLightInset(Number.NaN, 1440)).toBe(72);
+  it("取不到缩放比例时退回 72px", () => {
+    expect(macTrafficLightInset(undefined)).toBe(72);
+    expect(macTrafficLightInset(0)).toBe(72);
+    expect(macTrafficLightInset(Number.NaN)).toBe(72);
   });
 });

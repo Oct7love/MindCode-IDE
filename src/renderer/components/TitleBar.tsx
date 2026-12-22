@@ -28,6 +28,8 @@ interface TitleBarProps {
   onSearchClick: () => void;
 }
 
+const readMacInset = (): number => macTrafficLightInset(window.electronAPI?.getZoomFactor?.());
+
 const WindowControls: React.FC = () => {
   const [isMaximized, setIsMaximized] = useState(false);
 
@@ -100,14 +102,11 @@ export const TitleBar: React.FC<TitleBarProps> = ({
   const searchLabel = workspaceName ? `搜索 ${workspaceName}` : "命令面板";
   const searchShortcut = formatShortcut(workspaceName ? "Mod+P" : "Mod+Shift+P", platform);
 
-  // macOS：左侧给系统红绿灯留位置，随页面缩放调整
-  const [macInset, setMacInset] = useState(() =>
-    macTrafficLightInset(window.outerWidth, window.innerWidth),
-  );
+  // macOS：左侧给系统红绿灯留位置，随页面的原生缩放调整（缩放变化会触发 resize）
+  const [macInset, setMacInset] = useState(readMacInset);
   useEffect(() => {
     if (!isMac) return;
-    const sync = (): void =>
-      setMacInset(macTrafficLightInset(window.outerWidth, window.innerWidth));
+    const sync = (): void => setMacInset(readMacInset());
     window.addEventListener("resize", sync);
     return () => window.removeEventListener("resize", sync);
   }, [isMac]);
