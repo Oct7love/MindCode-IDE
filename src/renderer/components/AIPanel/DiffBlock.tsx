@@ -1,4 +1,5 @@
 import React, { useState, useCallback, memo, useMemo } from "react";
+import { McIcons } from "../McIcons";
 import "./DiffBlock.css";
 
 export type DiffLineType = "unchanged" | "added" | "removed" | "context";
@@ -211,9 +212,9 @@ export const DiffBlock: React.FC<DiffBlockProps> = memo(
             <button
               className={`diff-block-btn ${copied ? "copied" : ""}`}
               onClick={handleCopyNew}
-              title={copied ? "已复制!" : "复制新内容"}
+              title={copied ? "已复制" : "复制新内容"}
             >
-              {copied ? "✓" : "📋"}
+              {copied ? <McIcons.Check size={12} /> : <McIcons.Copy size={12} />}
             </button>
           </div>
         </div>

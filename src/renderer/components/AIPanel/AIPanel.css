@@ -150,24 +150,6 @@
   border-bottom: 1px solid var(--mc-border-default);
 }
 
-/* 工具卡片 */
-.tool-block {
-  background: var(--mc-bg-elevated);
-  border: 1px solid var(--mc-border-default);
-  border-radius: var(--mc-radius-sm);
-}
-.tool-block-header {
-  border-bottom: 1px solid var(--mc-border-subtle);
-}
-
-/* Thinking */
-.thinking-indicator {
-  padding: 8px 12px;
-  background: rgba(139, 92, 246, 0.06);
-  border-left: 2px solid var(--mc-accent);
-  border-radius: 0 var(--mc-radius-sm) var(--mc-radius-sm) 0;
-}
-
 /* 上下文 chip */
 .context-chip {
   background: var(--mc-bg-elevated);

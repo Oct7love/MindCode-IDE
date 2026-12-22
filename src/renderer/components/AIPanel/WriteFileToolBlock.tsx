@@ -4,8 +4,13 @@
  */
 import React, { useState, useEffect, useCallback, memo } from "react";
 import { DiffBlock } from "./DiffBlock";
+import { toolIcon, toolLabel } from "./aiIcons";
+import { StatusMark } from "./StatusMark";
 import { useFileStore } from "../../stores";
 import { getRawErrorMessage } from "../../../shared/utils/errors";
+
+const WriteIcon = toolIcon("workspace_writeFile");
+const WRITE_LABEL = toolLabel("workspace_writeFile");
 
 interface WriteFileToolBlockProps {
   id: string;
@@ -139,14 +144,14 @@ export const WriteFileToolBlock: React.FC<WriteFileToolBlockProps> = memo(
     // Loading 状态
     if (isLoading) {
       return (
-        <div className="tool-block tool-block-running">
-          <div className="tool-block-header">
-            <div className="tool-block-header-left">
-              <span className="tool-block-status tool-block-status-running">⟳</span>
-              <span className="tool-block-icon">✏️</span>
-              <span className="tool-block-name">workspace writeFile</span>
-              <span className="tool-block-args-preview">{filePath}</span>
-            </div>
+        <div className="tool-block">
+          <div className="tool-block-compact tool-block-compact--static">
+            <StatusMark status="running" />
+            <WriteIcon size={13} />
+            <span className="tool-compact-label">{WRITE_LABEL}</span>
+            <span className="tool-compact-path" title={filePath}>
+              {filePath}
+            </span>
           </div>
         </div>
       );
@@ -155,19 +160,21 @@ export const WriteFileToolBlock: React.FC<WriteFileToolBlockProps> = memo(
     // 错误状态（工具调用失败）
     if (status === "failed" && error) {
       return (
-        <div className="tool-block tool-block-failed">
-          <div className="tool-block-header">
-            <div className="tool-block-header-left">
-              <span className="tool-block-status tool-block-status-failed">✗</span>
-              <span className="tool-block-icon">✏️</span>
-              <span className="tool-block-name">workspace writeFile</span>
-              <span className="tool-block-args-preview">{filePath}</span>
-            </div>
-            {duration && <span className="tool-block-duration">{duration}ms</span>}
+        <div className="tool-block expanded">
+          <div className="tool-block-compact tool-block-compact--static">
+            <StatusMark status="failed" />
+            <WriteIcon size={13} />
+            <span className="tool-compact-label">{WRITE_LABEL}</span>
+            <span className="tool-compact-path" title={filePath}>
+              {filePath}
+            </span>
+            {duration !== undefined && duration > 0 && (
+              <span className="tool-block-duration">{duration}ms</span>
+            )}
           </div>
           <div className="tool-block-content">
             <div className="tool-block-section">
-              <div className="tool-block-section-title tool-block-section-error">Error</div>
+              <div className="tool-block-section-title tool-block-section-error">错误</div>
               <pre className="tool-block-error">{error}</pre>
             </div>
           </div>

@@ -1,8 +1,11 @@
 /**
- * Cursor-like Thinking UI 组件
- * 显示 AI 思考状态、思考摘要、动作轨迹和最终回答
+ * 结构化的思考显示：状态条、可折叠的思路、动作轨迹和最终回答。
+ * 都是 11.5px 的低干扰追踪条，图标与状态标记和工具调用共用。
  */
 import React, { useState, useMemo } from "react";
+import { McIcons, type McIconProps } from "../McIcons";
+import { StatusMark } from "./StatusMark";
+import "./ToolBlock.css";
 import "./ThinkingUI.css";
 
 // Types
@@ -32,23 +35,14 @@ interface ThinkingUIProps {
   renderMarkdown?: (content: string) => React.ReactNode;
 }
 
-// Stage 图标映射
-const STAGE_ICONS: Record<TraceEvent["stage"], string> = {
-  read: "📖",
-  analyze: "🔍",
-  search: "🔎",
-  plan: "📋",
-  edit: "✏️",
-  test: "🧪",
-  answer: "💬",
-};
-
-// Status 样式映射
-const STATUS_CLASSES: Record<TraceEvent["status"], string> = {
-  running: "trace-status-running",
-  ok: "trace-status-ok",
-  warn: "trace-status-warn",
-  fail: "trace-status-fail",
+const STAGE_ICONS: Record<TraceEvent["stage"], React.FC<McIconProps>> = {
+  read: McIcons.File,
+  analyze: McIcons.Search,
+  search: McIcons.Search,
+  plan: McIcons.ListChecks,
+  edit: McIcons.Pencil,
+  test: McIcons.Check,
+  answer: McIcons.Message,
 };
 
 /**
@@ -78,20 +72,16 @@ export const ThinkingHeader: React.FC<{
 
   return (
     <div className={`thinking-header thinking-mode-${mode}`}>
-      <div className="thinking-status">
-        {mode === "thinking" && <span className="thinking-spinner" />}
-        {mode === "answering" && <span className="answering-pulse" />}
-        {mode === "done" && <span className="done-check">✓</span>}
-        <span className="thinking-title">{title}</span>
-        {timeStr && <span className="thinking-time">{timeStr}</span>}
-      </div>
+      <StatusMark status={mode === "done" ? "success" : "running"} />
+      <span className="thinking-title">{title}</span>
+      {timeStr && <span className="thinking-time">{timeStr}</span>}
       {model && <span className="thinking-model">{model}</span>}
     </div>
   );
 };
 
 /**
- * 可折叠的思考摘要
+ * 可折叠的思路
  */
 export const ThoughtSummary: React.FC<{
   thoughts: string[];
@@ -102,32 +92,32 @@ export const ThoughtSummary: React.FC<{
   if (!thoughts || thoughts.length === 0) return null;
 
   return (
-    <div className="thought-summary">
+    <div className={`thought-summary${expanded ? " expanded" : ""}`}>
       <button
+        type="button"
         className="thought-toggle"
-        onClick={() => setExpanded(!expanded)}
         aria-expanded={expanded}
+        onClick={() => setExpanded(!expanded)}
       >
-        <span className={`thought-arrow ${expanded ? "expanded" : ""}`}>▶</span>
-        <span className="thought-label">Thought</span>
-        <span className="thought-count">{thoughts.length} steps</span>
+        <McIcons.ChevronRight size={11} className="thought-arrow" />
+        <span className="thought-label">思路</span>
+        <span className="thought-count">{thoughts.length} 步</span>
       </button>
       {expanded && (
-        <ul className="thought-list">
+        <ol className="thought-list">
           {thoughts.map((thought, i) => (
             <li key={i} className="thought-item">
-              <span className="thought-bullet">•</span>
               {thought}
             </li>
           ))}
-        </ul>
+        </ol>
       )}
     </div>
   );
 };
 
 /**
- * 动作轨迹 Timeline
+ * 动作轨迹
  */
 export const TraceTimeline: React.FC<{
   trace: TraceEvent[];
@@ -136,17 +126,17 @@ export const TraceTimeline: React.FC<{
   if (!trace || trace.length === 0) return null;
 
   return (
-    <div className={`trace-timeline ${compact ? "trace-compact" : ""}`}>
-      {trace.map((event, i) => (
-        <div key={i} className={`trace-event ${STATUS_CLASSES[event.status]}`}>
-          <span className="trace-icon">{STAGE_ICONS[event.stage] || "•"}</span>
-          <span className="trace-label">{event.label}</span>
-          {event.status === "running" && <span className="trace-spinner" />}
-          {event.status === "ok" && <span className="trace-check">✓</span>}
-          {event.status === "warn" && <span className="trace-warn">⚠</span>}
-          {event.status === "fail" && <span className="trace-fail">✗</span>}
-        </div>
-      ))}
+    <div className={`trace-timeline${compact ? " trace-compact" : ""}`}>
+      {trace.map((event, i) => {
+        const Icon = STAGE_ICONS[event.stage] ?? McIcons.Sparkle;
+        return (
+          <div key={i} className="trace-event">
+            <Icon size={12} />
+            <span className="trace-label">{event.label}</span>
+            <StatusMark status={event.status} />
+          </div>
+        );
+      })}
     </div>
   );
 };
@@ -161,7 +151,7 @@ export const ThinkingUI: React.FC<ThinkingUIProps> = ({
   renderMarkdown,
 }) => {
   const ui = data.ui || {
-    title: "Thinking…",
+    title: "思考中",
     mode: "thinking",
     model: "",
     language: "",
@@ -180,7 +170,6 @@ export const ThinkingUI: React.FC<ThinkingUIProps> = ({
 
   return (
     <div className="thinking-ui">
-      {/* 状态条 */}
       <ThinkingHeader
         title={ui.title}
         mode={ui.mode}
@@ -189,13 +178,10 @@ export const ThinkingUI: React.FC<ThinkingUIProps> = ({
         isStreaming={isStreaming}
       />
 
-      {/* 思考摘要（可折叠） */}
       {thoughts.length > 0 && <ThoughtSummary thoughts={thoughts} />}
 
-      {/* 动作轨迹 */}
       {trace.length > 0 && <TraceTimeline trace={trace} compact={trace.length > 6} />}
 
-      {/* 最终回答 */}
       {answer && (
         <div className="thinking-answer">
           {renderMarkdown ? (

@@ -190,23 +190,6 @@ body {
 }
 
 /* ============================================
- * Thinking Block 主题同步
- * ============================================ */
-
-.thinking-block {
-  background: var(--color-bg-selected);
-  border-color: var(--color-accent-ai);
-}
-
-.thinking-header {
-  color: var(--color-accent-ai);
-}
-
-.thinking-content {
-  color: var(--color-text-secondary);
-}
-
-/* ============================================
  * 滚动条主题同步
  * ============================================ */
 

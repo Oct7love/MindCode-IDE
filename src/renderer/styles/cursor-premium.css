@@ -461,24 +461,6 @@ body {
 }
 
 /* ============================================
- * Thinking Block - 思考块
- * ============================================ */
-
-.thinking-block {
-  background: rgba(139, 92, 246, 0.06) !important;
-  border: 1px solid rgba(139, 92, 246, 0.15) !important;
-  border-radius: 12px !important;
-}
-
-.thinking-header {
-  color: #a78bfa !important;
-}
-
-.thinking-content {
-  color: var(--premium-text-secondary) !important;
-}
-
-/* ============================================
  * Toast / 通知
  * ============================================ */
 
@@ -714,21 +696,6 @@ body {
   padding: 3px 8px !important;
   font-size: 10px !important;
   border-radius: 4px !important;
-}
-
-/* Thinking Block 紧凑 */
-.thinking-block {
-  border-radius: 8px !important;
-  padding: 10px 12px !important;
-}
-
-.thinking-header {
-  font-size: 11px !important;
-}
-
-.thinking-content {
-  font-size: 12px !important;
-  line-height: 1.4 !important;
 }
 
 /* Extension icon image */

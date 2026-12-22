@@ -1,290 +1,94 @@
-/**
- * ThinkingBlock - VS Code 色系
- * 左侧强调线 + 等宽字体 + 折叠
- */
-
+/* 思考过程：一行可展开的追踪条；展开后正文在细线右侧，字号 11.5px */
 .thinking-block {
-  margin-bottom: 10px;
-  border-radius: 6px;
-  overflow: hidden;
-  background: #252526;
-  border-left: 3px solid #4a4a4a;
-  transition: all 0.2s ease;
+  min-width: 0;
+  font-size: 11.5px;
 }
 
-.thinking-block.thinking {
-  border-left-color: #8b5cf6;
-  box-shadow: 0 0 6px rgba(139, 92, 246, 0.08);
-}
-
-.thinking-block.done.collapsed {
-  background: #1e1e1e;
-  opacity: 0.85;
-}
-
-/* 头部 */
-.thinking-header {
+.thinking-block > .thinking-header {
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 8px 12px;
+  gap: var(--mc-space-1-5);
+  width: 100%;
+  min-height: 22px;
+  padding: 0 var(--mc-space-1);
+  background: transparent;
+  border: 0;
+  border-radius: var(--mc-radius-sm);
+  color: var(--mc-text-muted);
+  font-family: var(--mc-font-sans);
+  font-size: inherit;
+  text-align: left;
   cursor: pointer;
-  user-select: none;
-  transition: background 0.12s ease;
-  font-size: 12px;
+  transition:
+    background var(--mc-duration-fast) var(--mc-ease),
+    color var(--mc-duration-fast) var(--mc-ease);
 }
 
-.thinking-header:hover {
-  background: #2d2d30;
+.thinking-block.thinking > .thinking-header {
+  cursor: default;
 }
 
-.thinking-icon-wrapper {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 16px;
-  height: 16px;
+.thinking-block.done > .thinking-header:hover {
+  background: var(--mc-bg-hover);
+  color: var(--mc-text-secondary);
+}
+
+.thinking-block > .thinking-header:focus-visible {
+  outline: 1px solid var(--mc-border-focus);
+  outline-offset: -1px;
+  box-shadow: none;
+}
+
+.thinking-block > .thinking-header > svg {
   flex-shrink: 0;
 }
 
-.thinking-icon {
-  font-size: 14px;
-  line-height: 1;
-}
-
-.thinking-icon.pulse {
-  animation: pulse 1.5s ease-in-out infinite;
-}
-
-@keyframes pulse {
-  0%,
-  100% {
-    opacity: 1;
-    transform: scale(1);
-  }
-  50% {
-    opacity: 0.6;
-    transform: scale(1.1);
-  }
-}
-
-.thinking-chevron {
-  font-size: 10px;
-  color: #6e6e6e;
-  transition: transform 0.2s ease;
-}
-
-/* 标题 */
-.thinking-title {
-  flex: 1;
-  font-size: 12px;
-  font-weight: 500;
-  color: #808080;
-  font-family: "JetBrains Mono", "Fira Code", Consolas, monospace;
-}
-
-.thinking-block.thinking .thinking-title {
-  color: #b497f7;
-}
-
-.thinking-status {
-  display: flex;
-  align-items: center;
-  gap: 2px;
-}
-
-/* 打字机点动画 */
-.thinking-dots span {
-  animation: blink 1.4s infinite both;
-  font-weight: bold;
-}
-.thinking-dots span:nth-child(2) {
-  animation-delay: 0.2s;
-}
-.thinking-dots span:nth-child(3) {
-  animation-delay: 0.4s;
-}
-
-@keyframes blink {
-  0%,
-  80%,
-  100% {
-    opacity: 0;
-  }
-  40% {
-    opacity: 1;
-  }
+.thinking-block .thinking-title {
+  flex-shrink: 0;
+  color: var(--mc-text-secondary);
 }
 
 .thinking-summary {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.summary-text {
-  font-weight: 400;
-  color: #6e6e6e;
-  font-size: 11px;
-  max-width: 250px;
+  flex: 1 1 0;
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.thinking-hint {
-  font-size: 10px;
-  color: #6e6e6e;
-  opacity: 0;
-  transition: opacity 0.12s ease;
+.thinking-chevron {
+  margin-left: auto;
+  transition: transform var(--mc-duration-fast) var(--mc-ease);
 }
 
-.thinking-header:hover .thinking-hint {
-  opacity: 0.7;
+.thinking-block.expanded .thinking-chevron {
+  transform: rotate(90deg);
 }
 
-/* 内容区 */
 .thinking-content {
-  padding: 0 12px;
-  font-family: "JetBrains Mono", "Fira Code", Consolas, monospace;
-  font-size: 13px;
-  line-height: 1.5;
-  color: #808080;
-  max-height: 250px;
+  max-height: 240px;
+  margin: var(--mc-space-1) 0 var(--mc-space-1) 9px;
+  padding: 0 var(--mc-space-2) 0 var(--mc-space-3);
+  border-left: 1px solid var(--mc-border-subtle);
+  color: var(--mc-text-muted);
+  line-height: 1.6;
   overflow-y: auto;
-  transition: all 0.25s ease;
   white-space: pre-wrap;
-  word-break: break-word;
-}
-
-.thinking-content.show {
-  padding: 8px 12px;
-  padding-top: 0;
-  max-height: 250px;
-  opacity: 1;
-}
-
-.thinking-content.hide {
-  max-height: 0;
-  padding-top: 0;
-  padding-bottom: 0;
-  opacity: 0;
-  pointer-events: none;
-}
-
-.thinking-content::-webkit-scrollbar {
-  width: 6px;
-}
-.thinking-content::-webkit-scrollbar-track {
-  background: transparent;
-}
-.thinking-content::-webkit-scrollbar-thumb {
-  background: rgba(121, 121, 121, 0.3);
-  border-radius: 3px;
-}
-.thinking-content::-webkit-scrollbar-thumb:hover {
-  background: rgba(121, 121, 121, 0.5);
-}
-
-.thinking-placeholder {
-  color: #6e6e6e;
-  font-style: italic;
-  font-size: 12px;
+  overflow-wrap: anywhere;
 }
 
 .thinking-cursor {
   display: inline-block;
-  width: 1px;
+  width: 2px;
   height: 1em;
-  background: #808080;
   margin-left: 1px;
+  background: var(--mc-accent);
   vertical-align: text-bottom;
-  animation: cursor-blink 0.8s step-end infinite;
+  animation: thinking-cursor-blink 1s step-end infinite;
 }
 
-@keyframes cursor-blink {
-  0%,
-  100% {
-    opacity: 1;
-  }
+@keyframes thinking-cursor-blink {
   50% {
     opacity: 0;
-  }
-}
-
-/* Markdown 样式覆盖 */
-.thinking-content .markdown-content {
-  font-size: 13px;
-  color: #808080;
-}
-
-.thinking-content .markdown-content p {
-  margin: 0.3em 0;
-}
-.thinking-content .markdown-content ul,
-.thinking-content .markdown-content ol {
-  margin: 0.3em 0;
-  padding-left: 1.2em;
-}
-.thinking-content .markdown-content li {
-  margin: 0.15em 0;
-}
-
-.thinking-content .markdown-content code {
-  background: #333333;
-  padding: 1px 4px;
-  border-radius: 3px;
-  font-size: 12px;
-  color: #a0a0a0;
-}
-
-.thinking-content .markdown-content pre {
-  background: #1a1a1a;
-  padding: 6px 8px;
-  border-radius: 4px;
-  margin: 6px 0;
-  overflow-x: auto;
-  font-size: 12px;
-}
-
-/* 过渡状态 */
-.thinking-block.transitioning {
-  border-left-color: #4ade80;
-}
-
-.thinking-block.transitioning .thinking-title {
-  color: #4ade80;
-}
-
-.thinking-block.transitioning::after {
-  content: "";
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  height: 2px;
-  background: linear-gradient(90deg, #4ade80, transparent);
-  animation: progress 2s linear;
-}
-
-@keyframes progress {
-  from {
-    width: 100%;
-  }
-  to {
-    width: 0%;
-  }
-}
-
-.thinking-block.done:not(.transitioning) {
-  animation: fadeCollapsed 300ms ease;
-}
-
-@keyframes fadeCollapsed {
-  from {
-    opacity: 1;
-  }
-  to {
-    opacity: 0.85;
   }
 }

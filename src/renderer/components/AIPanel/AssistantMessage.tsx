@@ -376,6 +376,24 @@ export const AssistantMessage: React.FC<AssistantMessageProps> = memo(
       >
         {/* 消息体 */}
         <div className="message-body">
+          {/* 工具调用：和思考一样属于“过程”，排在回答正文之前 */}
+          {message.toolCalls && message.toolCalls.length > 0 && (
+            <div className="message-tools">
+              {message.toolCalls.map((tc) => (
+                <ToolBlock
+                  key={tc.id}
+                  id={tc.id}
+                  name={tc.name}
+                  args={tc.args}
+                  status={tc.status as ToolStatus}
+                  result={tc.result}
+                  error={tc.error}
+                  onCopy={onCopyTool}
+                />
+              ))}
+            </div>
+          )}
+
           {/* Thinking UI 模式：使用结构化 UI */}
           {message.thinkingUI || streamingThinkingUI ? (
             <ThinkingUI
@@ -435,24 +453,6 @@ export const AssistantMessage: React.FC<AssistantMessageProps> = memo(
               showCopyMenu={true}
               compact={true}
             />
-          )}
-
-          {/* 工具调用块 */}
-          {message.toolCalls && message.toolCalls.length > 0 && (
-            <div className="message-tools">
-              {message.toolCalls.map((tc) => (
-                <ToolBlock
-                  key={tc.id}
-                  id={tc.id}
-                  name={tc.name}
-                  args={tc.args}
-                  status={tc.status as ToolStatus}
-                  result={tc.result}
-                  error={tc.error}
-                  onCopy={onCopyTool}
-                />
-              ))}
-            </div>
           )}
 
           {/* Plan 卡片 */}
