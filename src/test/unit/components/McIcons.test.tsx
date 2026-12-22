@@ -36,9 +36,35 @@ const EXPECTED = [
   "Dot",
 ];
 
+/** AI 面板用到的图标（第四阶段新增） */
+const AI_ICONS = [
+  "At",
+  "Image",
+  "ArrowUp",
+  "ArrowDown",
+  "Stop",
+  "Copy",
+  "Pencil",
+  "Globe",
+  "Book",
+  "Braces",
+  "TextSelect",
+  "Diff",
+  "Undo",
+  "Infinity",
+  "ListChecks",
+  "Bug",
+  "Message",
+  "Brain",
+];
+
 describe("McIcons", () => {
   it("包含外壳需要的全部图标", () => {
     expect(Object.keys(McIcons)).toEqual(expect.arrayContaining(EXPECTED));
+  });
+
+  it("包含 AI 面板需要的全部图标", () => {
+    expect(Object.keys(McIcons)).toEqual(expect.arrayContaining(AI_ICONS));
   });
 
   for (const [name, Icon] of Object.entries(McIcons)) {
