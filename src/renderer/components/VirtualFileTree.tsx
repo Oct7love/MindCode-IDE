@@ -4,15 +4,18 @@
  * 用 VirtualList 替代递归 TreeRow，将所有展开节点扁平化后
  * 只渲染可视窗口内的行，解决大项目（>1000 文件）DOM 节点爆炸问题。
  */
-import React, { useState, useCallback, useMemo, useEffect } from "react";
+import React, { useState, useCallback, useMemo, useEffect, useRef } from "react";
 import { VirtualList } from "./VirtualList";
-import { AppIcons, getFileColor } from "./icons";
+import { getFileColor } from "./icons";
+import { McIcons } from "./McIcons";
 import type { TreeNode } from "../stores";
+import { NO_DECORATIONS, normalizePath, type GitDecorations } from "./fileTree/gitDecorations";
+import "./FileTree.css";
 
-// 每行固定高度，与 CSS .tree-row 的 line-height 保持一致
+// 每行固定高度，与 FileTree.css 里 .tree-row 的高度保持一致
 const ITEM_HEIGHT = 24;
 const INDENT_BASE = 8;
-const INDENT_PER_LEVEL = 12;
+const INDENT_PER_LEVEL = 14;
 
 export interface VirtualFileTreeProps {
   tree: TreeNode[];
@@ -21,6 +24,10 @@ export interface VirtualFileTreeProps {
   onSelect: (path: string, name: string) => void;
   onContextMenu: (e: React.MouseEvent, path: string, name: string, isFolder: boolean) => void;
   onLoadChildren: (path: string) => Promise<TreeNode[]>;
+  /** Git 状态标记：文件的字母、含改动文件夹的圆点 */
+  gitDecorations?: GitDecorations;
+  /** 数值变化时收起全部文件夹 */
+  collapseSignal?: number;
   className?: string;
 }
 
@@ -75,6 +82,7 @@ const TreeLine = React.memo(function TreeLine({
   flat,
   selected,
   contextMenuPath,
+  git,
   onToggle,
   onSelect,
   onContextMenu,
@@ -82,6 +90,7 @@ const TreeLine = React.memo(function TreeLine({
   flat: FlatNode;
   selected: string;
   contextMenuPath: string | null;
+  git: GitDecorations;
   onToggle: (key: string) => void;
   onSelect: (path: string, name: string) => void;
   onContextMenu: (e: React.MouseEvent, path: string, name: string, isFolder: boolean) => void;
@@ -89,6 +98,10 @@ const TreeLine = React.memo(function TreeLine({
   const { node, depth, isFolder, isOpen, isLoading } = flat;
   const key = node.path || node.name;
   const paddingLeft = INDENT_BASE + depth * INDENT_PER_LEVEL;
+  const gitKey = normalizePath(node.path || "");
+  const decoration = isFolder ? undefined : git.files.get(gitKey);
+  const folderChanged = isFolder && git.folders.has(gitKey);
+  const isSelected = selected === node.path;
 
   const handleClick = useCallback(() => {
     if (isFolder) onToggle(key);
@@ -106,34 +119,64 @@ const TreeLine = React.memo(function TreeLine({
 
   return (
     <div
-      className={`tree-row${selected === node.path ? " selected" : ""}${contextMenuPath === node.path ? " context-active" : ""}`}
+      className={`tree-row${isSelected ? " selected" : ""}${contextMenuPath === node.path ? " context-active" : ""}${decoration ? ` tree-row--${decoration.tone}` : ""}`}
       data-testid={`tree-node-${node.name}`}
+      role="treeitem"
+      aria-selected={isSelected}
+      aria-expanded={isFolder ? isOpen : undefined}
+      aria-level={depth + 1}
       style={{ paddingLeft }}
       onClick={handleClick}
       onContextMenu={handleContextMenu}
     >
+      {Array.from({ length: depth }, (_, level) => (
+        <span
+          key={level}
+          className="tree-indent-guide"
+          style={{ left: INDENT_BASE + level * INDENT_PER_LEVEL + 6 }}
+        />
+      ))}
       <span className="tree-toggle">
         {isFolder &&
-          (isLoading ? null : isOpen ? <AppIcons.ChevronDown16 /> : <AppIcons.ChevronRight16 />)}
+          !isLoading &&
+          (isOpen ? <McIcons.ChevronDown size={12} /> : <McIcons.ChevronRight size={12} />)}
       </span>
-      <span className="tree-icon">
+      <span className="tree-icon" style={isFolder ? undefined : { color: getFileColor(node.name) }}>
         {isFolder ? (
           isOpen ? (
-            <AppIcons.FolderOpen16 />
+            <McIcons.FolderOpen size={14} />
           ) : (
-            <AppIcons.Folder16 />
+            <McIcons.Folder size={14} />
           )
         ) : (
-          <AppIcons.File16 color={getFileColor(node.name)} />
+          <McIcons.File size={14} />
         )}
       </span>
       <span className="tree-label">{node.name}</span>
+      {decoration && (
+        <span className="tree-git" data-testid={`tree-git-${node.name}`} title={decoration.title}>
+          {decoration.letter}
+        </span>
+      )}
+      {folderChanged && (
+        <span className="tree-git-dot" data-testid={`tree-git-dot-${node.name}`} title="包含改动" />
+      )}
     </div>
   );
 });
 
 export const VirtualFileTree: React.FC<VirtualFileTreeProps> = React.memo(
-  ({ tree, selected, contextMenuPath, onSelect, onContextMenu, onLoadChildren, className }) => {
+  ({
+    tree,
+    selected,
+    contextMenuPath,
+    onSelect,
+    onContextMenu,
+    onLoadChildren,
+    gitDecorations = NO_DECORATIONS,
+    collapseSignal,
+    className,
+  }) => {
     // 已展开文件夹的路径集合；depth=0 的文件夹默认展开
     const [openPaths, setOpenPaths] = useState<Set<string>>(
       () => new Set(collectRootFolderKeys(tree)),
@@ -146,6 +189,14 @@ export const VirtualFileTree: React.FC<VirtualFileTreeProps> = React.memo(
       setOpenPaths(new Set(collectRootFolderKeys(tree)));
       setLoadingPaths(new Set());
     }, [tree]);
+
+    // 外部要求“全部折叠”：首次渲染不触发，只在数值变化时收起
+    const collapseSeen = useRef(collapseSignal);
+    useEffect(() => {
+      if (collapseSeen.current === collapseSignal) return;
+      collapseSeen.current = collapseSignal;
+      setOpenPaths(new Set());
+    }, [collapseSignal]);
 
     const handleToggle = useCallback(
       (key: string) => {
@@ -196,12 +247,13 @@ export const VirtualFileTree: React.FC<VirtualFileTreeProps> = React.memo(
           flat={flat}
           selected={selected}
           contextMenuPath={contextMenuPath}
+          git={gitDecorations}
           onToggle={handleToggle}
           onSelect={onSelect}
           onContextMenu={onContextMenu}
         />
       ),
-      [selected, contextMenuPath, handleToggle, onSelect, onContextMenu],
+      [selected, contextMenuPath, gitDecorations, handleToggle, onSelect, onContextMenu],
     );
 
     return (

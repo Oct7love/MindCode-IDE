@@ -38,49 +38,6 @@ body {
   font-size: 12px !important;
 }
 
-/* 树形行 */
-.tree-row {
-  border-radius: 6px;
-  margin: 1px 6px;
-  transition: all 0.15s !important;
-}
-
-.tree-row:hover {
-  background: var(--premium-bg-hover) !important;
-}
-
-.tree-row.selected {
-  background: rgba(139, 92, 246, 0.12) !important;
-  color: var(--premium-text-primary) !important;
-}
-
-.tree-row.selected::before {
-  content: "";
-  position: absolute;
-  left: 0;
-  top: 4px;
-  bottom: 4px;
-  width: 2px;
-  background: var(--premium-accent);
-  border-radius: 1px;
-}
-
-.tree-label {
-  color: var(--premium-text-secondary) !important;
-  font-size: 13px !important;
-  font-weight: 400 !important;
-}
-
-.tree-row:hover .tree-label,
-.tree-row.selected .tree-label {
-  color: var(--premium-text-primary) !important;
-}
-
-/* 文件图标颜色增强 */
-.tree-icon svg {
-  opacity: 0.9;
-}
-
 /* ============================================
  * Editor Tabs - 标签栏
  * ============================================ */
@@ -913,31 +870,6 @@ body {
 
 .tree-header-label {
   font-size: 11px !important;
-}
-
-.tree-row {
-  height: 22px !important;
-}
-
-.tree-label {
-  font-size: 12px !important;
-  line-height: 22px !important;
-}
-
-.tree-icon {
-  width: 14px !important;
-  height: 14px !important;
-  margin-right: 4px !important;
-}
-
-.tree-icon svg {
-  width: 14px !important;
-  height: 14px !important;
-}
-
-.tree-toggle svg {
-  width: 10px !important;
-  height: 10px !important;
 }
 
 /* 标签栏紧凑 */
