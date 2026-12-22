@@ -24,38 +24,6 @@ body {
 }
 
 /* ============================================
- * Tabs 主题同步
- * ============================================ */
-
-.tabs-wrapper {
-  border-bottom-color: var(--color-border-subtle);
-}
-
-.tab {
-  background: var(--vscode-tab-inactiveBackground, transparent);
-  border-right-color: var(--vscode-tab-border, var(--color-border-subtle));
-}
-
-.tab:hover {
-  background: var(--vscode-list-hoverBackground, var(--color-bg-hover));
-}
-
-.tab.active {
-}
-
-.tab-label {
-  color: var(--color-text-muted);
-}
-
-.tab:hover .tab-label {
-  color: var(--color-text-secondary);
-}
-
-.tab.active .tab-label {
-  color: var(--color-text-primary);
-}
-
-/* ============================================
  * AI Panel 主题同步
  * ============================================ */
 

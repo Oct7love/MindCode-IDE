@@ -34,6 +34,7 @@ import { SettingsView } from "./components/SettingsView";
 import type { SidebarTab } from "./components/ActivityBar";
 import { ActivityBar } from "./components/ActivityBar";
 import { EditorTabs } from "./components/EditorTabs";
+import { EditorBreadcrumb } from "./components/EditorBreadcrumb";
 import { BottomPanel } from "./components/BottomPanel";
 import { LanguageSelector } from "./components/LanguageSelector";
 
@@ -582,6 +583,9 @@ const App: React.FC = () => {
             onSwitchFile={editor.switchFile}
             onCloseFile={requestCloseFile}
           />
+          {activeFile && (
+            <EditorBreadcrumb filePath={activeFile.path} workspaceRoot={workspace.workspaceRoot} />
+          )}
 
           <div
             className="editor-content"

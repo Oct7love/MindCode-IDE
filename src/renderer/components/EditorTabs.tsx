@@ -1,5 +1,7 @@
 import React, { useRef, useCallback } from "react";
-import { AppIcons, getFileColor } from "./icons";
+import { getFileColor } from "./icons";
+import { McIcons } from "./McIcons";
+import "./EditorTabs.css";
 
 interface EditorFile {
   id: string;
@@ -32,52 +34,57 @@ export const EditorTabs: React.FC<EditorTabsProps> = ({
     }
   }, []);
 
+  // 没有打开文件时不占位，编辑区整块留给欢迎页
+  if (openFiles.length === 0) return null;
+
   return (
     <div className="tabs-wrapper">
-      <div className="tabs-scroll" ref={tabsScrollRef} onWheel={handleTabsWheel}>
-        {openFiles.length === 0 ? (
-          <div className="tab active">
-            <span className="tab-icon" style={{ color: "#b48ead" }}>
-              <AppIcons.Sparkle16 />
-            </span>
-            <span className="tab-label">Welcome</span>
-          </div>
-        ) : (
-          openFiles.map((file) => (
+      <div className="tabs-scroll" ref={tabsScrollRef} onWheel={handleTabsWheel} role="tablist">
+        {openFiles.map((file) => {
+          const isActive = file.id === activeFileId;
+          return (
             <div
               key={file.id}
-              className={`tab${file.id === activeFileId ? " active" : ""}${file.isDirty ? " modified" : ""}${file.isPreview ? " preview" : ""}`}
+              className={`tab${isActive ? " active" : ""}${file.isDirty ? " modified" : ""}${file.isPreview ? " preview" : ""}`}
+              role="tab"
+              aria-selected={isActive}
+              tabIndex={isActive ? 0 : -1}
               data-testid={`editor-tab-${file.name}`}
               data-dirty={file.isDirty ? "true" : "false"}
               onClick={() => onSwitchFile(file.id)}
-              onDoubleClick={() => onSwitchFile(file.id)}
-              title={file.isPreview ? `预览: ${file.originalPath || file.path}` : file.path}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" || e.key === " ") onSwitchFile(file.id);
+              }}
+              title={file.isPreview ? `预览：${file.originalPath || file.path}` : file.path}
             >
-              <span className="tab-icon">
-                {file.isPreview ? (
-                  <svg viewBox="0 0 16 16" fill="#9966cc" width="14" height="14">
-                    <path d="M8 3.5c-4 0-7 4-7 4.5s3 4.5 7 4.5 7-4 7-4.5-3-4.5-7-4.5zm0 7a2.5 2.5 0 110-5 2.5 2.5 0 010 5z" />
-                  </svg>
-                ) : (
-                  <svg viewBox="0 0 16 16" fill={getFileColor(file.name)} width="14" height="14">
-                    <path d="M10.5 1H3.5C2.67 1 2 1.67 2 2.5v11c0 .83.67 1.5 1.5 1.5h9c.83 0 1.5-.67 1.5-1.5V4.5L10.5 1zm2.5 12.5c0 .28-.22.5-.5.5h-9c-.28 0-.5-.22-.5-.5v-11c0-.28.22-.5.5-.5H10v3h3v8.5z" />
-                  </svg>
-                )}
+              <span
+                className="tab-icon"
+                style={file.isPreview ? undefined : { color: getFileColor(file.name) }}
+              >
+                <McIcons.File size={14} />
               </span>
               <span className="tab-label">{file.name}</span>
-              <button
-                className="tab-close"
-                data-testid={`editor-tab-close-${file.name}`}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onCloseFile(file.id);
-                }}
-              >
-                <AppIcons.Close16 />
-              </button>
+              <span className="tab-trailing">
+                {file.isDirty && (
+                  <span className="tab-dirty" data-testid={`editor-tab-dirty-${file.name}`} />
+                )}
+                <button
+                  type="button"
+                  className="tab-close"
+                  data-testid={`editor-tab-close-${file.name}`}
+                  aria-label={`关闭 ${file.name}`}
+                  title="关闭"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onCloseFile(file.id);
+                  }}
+                >
+                  <McIcons.Close size={12} />
+                </button>
+              </span>
             </div>
-          ))
-        )}
+          );
+        })}
       </div>
     </div>
   );

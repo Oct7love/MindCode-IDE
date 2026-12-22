@@ -11,43 +11,6 @@ body {
 }
 
 /* ============================================
- * Editor Tabs - 标签栏
- * ============================================ */
-
-.tabs-wrapper {
-  border-bottom: 1px solid var(--premium-border) !important;
-}
-
-.tab {
-  border: none !important;
-  border-right: 1px solid var(--premium-border) !important;
-  transition: all 0.15s !important;
-}
-
-.tab.active {
-  position: relative;
-}
-
-.tab.active::after {
-  content: "";
-  position: absolute;
-  bottom: 0;
-  left: 0;
-  right: 0;
-  height: 2px;
-  background: var(--premium-gradient-accent);
-}
-
-.tab-label {
-  color: var(--premium-text-tertiary) !important;
-  font-size: 13px !important;
-}
-
-.tab.active .tab-label {
-  color: var(--premium-text-primary) !important;
-}
-
-/* ============================================
  * Editor Area - 编辑器区域
  * ============================================ */
 
@@ -654,42 +617,6 @@ select:focus {
 body {
   font-size: 12px !important;
   line-height: 1.4 !important;
-}
-
-/* 标签栏紧凑 */
-.tabs-wrapper {
-  height: 32px !important;
-  min-height: 32px !important;
-}
-
-.tab {
-  height: 32px !important;
-  padding: 0 10px !important;
-  min-width: 80px !important;
-}
-
-.tab-icon {
-  width: 14px !important;
-  height: 14px !important;
-}
-
-.tab-icon svg {
-  width: 14px !important;
-  height: 14px !important;
-}
-
-.tab-label {
-  font-size: 12px !important;
-}
-
-.tab-close {
-  width: 16px !important;
-  height: 16px !important;
-}
-
-.tab-close svg {
-  width: 10px !important;
-  height: 10px !important;
 }
 
 /* AI 面板紧凑 */
