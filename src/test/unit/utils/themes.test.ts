@@ -144,13 +144,20 @@ describe("createMcTokens", () => {
     expect(norm(tokens["--mc-bg-pressed"])).toBe("rgba(0,0,0,0.06)");
   });
 
-  it("高对比主题的边框用主题自己的实色边框，不降成半透明", () => {
+  it("高对比主题的边框与浮层外框环用主题自己的实色边框，浅色浮层不用深色重阴影和白描边", () => {
+    const light = createMcTokens(theme("github-light").designTokens, "light");
+    expect(norm(light["--mc-shadow-overlay"])).toContain("0001pxrgba(0,0,0,0.08)");
+    expect(norm(light["--mc-shadow-overlay"])).not.toContain("255,255,255");
+
     for (const id of ["hc-black", "hc-light"]) {
       const hc = theme(id);
       const tokens = createMcTokens(hc.designTokens, hc.type);
       for (const name of ["--mc-border-subtle", "--mc-border-default", "--mc-border-strong"]) {
         expect(tokens[name], `${id} ${name}`).toBe(hc.designTokens["--color-border"]);
       }
+      expect(tokens["--mc-shadow-overlay"], `${id} shadow`).toContain(
+        `0 0 0 1px ${hc.designTokens["--color-border"]}`,
+      );
     }
   });
 

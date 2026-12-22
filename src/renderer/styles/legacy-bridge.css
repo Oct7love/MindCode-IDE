@@ -56,7 +56,8 @@
   --text-primary: var(--mc-text-primary);
   --z-contextmenu: 1000;
 
-  /* === 二、非颜色：保留改造前实际生效的值（间距、圆角、字号、字重、行高、时长、缓动、层级、尺寸、阴影） === */
+  /* === 二、非颜色：保留改造前实际生效的值（间距、圆角、字号、字重、行高、时长、缓动、层级、尺寸、阴影）。
+     注意：--text-*、--radius-*、--font-weight-*、--ease-* 同时可能被 Tailwind 工具类（如 text-sm、rounded-lg）在编译产物中引用，清理前需核对 dist CSS === */
   --cursor-duration-fast: 0.1s;
   --cursor-duration-normal: 0.15s;
   --cursor-ease-in: cubic-bezier(0.4, 0, 1, 1);

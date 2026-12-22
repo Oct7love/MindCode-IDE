@@ -95,6 +95,7 @@ export const MC_THEME_KEYS: readonly string[] = [
   "--mc-warning-bg",
   "--mc-danger",
   "--mc-danger-bg",
+  "--mc-shadow-overlay",
 ];
 
 /** 深色底沿用 tokens.css 的语义色（有测试核对两处一致） */
@@ -204,6 +205,7 @@ export function createMcTokens(
     "--mc-warning-bg": lightSurface ? wash("warning") : "rgba(210, 153, 34, 0.12)",
     "--mc-danger": semantic.danger,
     "--mc-danger-bg": lightSurface ? wash("danger") : "rgba(248, 81, 73, 0.11)",
+    "--mc-shadow-overlay": `0 12px 32px rgba(0, 0, 0, ${lightSurface ? "0.14" : "0.62"}), 0 0 0 1px ${solidBorder ?? `rgba(${ink}, 0.08)`}`,
   };
 }
 

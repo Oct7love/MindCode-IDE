@@ -50,21 +50,33 @@ function allowsColorLiteral(file: string, selector: string): boolean {
     .every((s) => /^\.(file-icon|syntax)-[\w-]+$/.test(s));
 }
 
-/** 选择器整体是全局作用域：:root / html / body / 单独的 [data-theme…]，或它们的逗号组合 */
-function isGlobalSelector(selector: string): boolean {
+/** 选择器包含全局作用域：只要逗号列表里任一分支是 :root / html / body / 单独的 [data-theme…]，就会往全局写变量 */
+function hasGlobalSelector(selector: string): boolean {
   return selector
     .split(",")
     .map((part) => part.trim())
-    .every((part) => /^(:root|html|body|\[data-theme[^\]]*\])$/.test(part));
+    .some((part) => /^(:root|html|body|\[data-theme[^\]]*\])$/.test(part));
 }
 
 describe("旧变量名的定义位置", () => {
-  it("全局作用域的变量只在 tokens.css 和 legacy-bridge.css 里定义", () => {
+  it("全局作用域的变量只在 tokens.css 和 legacy-bridge.css 里定义（main.css 的 @theme 只做变量桥接）", () => {
     const offenders: string[] = [];
     for (const file of reachableCss()) {
       if (file === TOKENS_FILE || file === BRIDGE_FILE) continue;
       for (const block of topLevelBlocks(readText(file))) {
-        if (!isGlobalSelector(block.selector)) continue;
+        if (block.selector === "@theme") {
+          if (file !== "src/renderer/styles/main.css") {
+            offenders.push(`${file} { @theme }`);
+            continue;
+          }
+          for (const [k, v] of Object.entries(customProps(block.body))) {
+            if (k.startsWith("--mc-") || !/^var\(--[\w-]+\)$/.test(v)) {
+              offenders.push(`${file} { @theme ${k}: ${v} }`);
+            }
+          }
+          continue;
+        }
+        if (!hasGlobalSelector(block.selector)) continue;
         const names = Object.keys(customProps(block.body));
         if (names.length > 0) offenders.push(`${file} { ${block.selector} } ×${names.length}`);
       }
@@ -109,11 +121,13 @@ describe("变量引用", () => {
     ]);
     const files = reachableFiles();
 
-    // 组件通过内联样式或 setProperty 设置的变量（主题运行时除外）
+    // 组件通过 React 内联 style={{ "--x": ... }} 或 setProperty("--x", ...) 真正写入的变量（读取用的 getPropertyValue 不算）
     const setByScript = new Set<string>();
     for (const file of files) {
       if (!/\.tsx?$/.test(file) || THEME_RUNTIME.includes(file)) continue;
-      for (const m of readText(file).matchAll(/["'`](--[\w-]+)["'`]/g)) setByScript.add(m[1]);
+      const src = readText(file);
+      for (const m of src.matchAll(/setProperty\(\s*["'`](--[\w-]+)["'`]/g)) setByScript.add(m[1]);
+      for (const m of src.matchAll(/["'`](--[\w-]+)["'`]\s*:/g)) setByScript.add(m[1]);
     }
 
     const missing = new Set<string>();

@@ -103,19 +103,21 @@ export function contrast(fgHex: string, bgHex: string): number {
 }
 
 function resolveImport(fromFile: string, spec: string): string | null {
+  // CSS URL 或纯锚点不是源码模块
+  if (/^(https?:|data:)/.test(spec)) return null;
   let base: string;
   if (spec.startsWith(".")) {
     base = path.resolve(path.dirname(fromFile), spec);
   } else {
     const alias = ALIASES.find(([prefix]) => spec.startsWith(prefix));
-    if (!alias) return null;
+    if (!alias) return null; // 第三方包（react、tailwindcss 等）
     base = path.join(ROOT, alias[1], spec.slice(alias[0].length));
   }
   if (fs.existsSync(base) && fs.statSync(base).isFile()) return base;
   for (const ext of EXTENSIONS) {
     if (fs.existsSync(base + ext)) return base + ext;
   }
-  return null;
+  throw new Error(`无法解析本地或别名导入 "${spec}"（来自 ${path.relative(ROOT, fromFile)}）`);
 }
 
 let reachableCache: string[] | null = null;

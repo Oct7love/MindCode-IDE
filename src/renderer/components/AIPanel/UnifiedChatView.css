@@ -104,7 +104,7 @@
   height: 24px;
   padding: 0 var(--mc-space-2);
   background: var(--mc-bg-overlay);
-  border: 0;
+  border: 1px solid var(--mc-border-default);
   border-radius: var(--mc-radius-lg);
   box-shadow: var(--mc-shadow-overlay);
   color: var(--mc-text-secondary);
