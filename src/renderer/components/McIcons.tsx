@@ -130,6 +130,7 @@ export const McIcons = {
       <path d="M12 7.5V12l3 2" />
     </>,
   ),
+  Minus: icon(<path d="M5.5 12h13" />),
   More: icon(
     <>
       <circle cx="6" cy="12" r="0.9" />

@@ -1,3 +1,6 @@
+/**
+ * 源代码管理面板（侧栏）：分支、提交区、暂存与未暂存的文件、AI 审查结果。
+ */
 import React, { useState, useEffect, useCallback } from "react";
 import {
   reviewStagedFiles,
@@ -7,6 +10,10 @@ import {
 } from "../services/codeReviewService";
 import { getRawErrorMessage } from "../../shared/utils/errors";
 import { DEFAULT_FAST_MODEL } from "@shared/models/catalog";
+import { requestGitRefresh } from "../hooks/useGitStatus";
+import { decorationForStatus } from "./fileTree/gitDecorations";
+import { McIcons } from "./McIcons";
+import "./GitPanel.css";
 
 interface GitFile {
   path: string;
@@ -18,111 +25,83 @@ interface GitPanelProps {
   workspacePath: string | null;
 }
 
-// 状态图标
-const StatusIcon: React.FC<{ status: string }> = ({ status }) => {
-  const colors: Record<string, string> = {
-    modified: "#e2c08d",
-    added: "#89d185",
-    deleted: "#f14c4c",
-    renamed: "#4ec9b0",
-    untracked: "#73c991",
-    conflicted: "#f48771",
-  };
-  const labels: Record<string, string> = {
-    modified: "M",
-    added: "A",
-    deleted: "D",
-    renamed: "R",
-    untracked: "U",
-    conflicted: "!",
-  };
+interface OpResult {
+  success: boolean;
+  error?: string;
+}
+
+function splitName(path: string): { name: string; dir: string } {
+  const normalized = path.replace(/\\/g, "/").replace(/\/+$/, "");
+  const cut = normalized.lastIndexOf("/");
+  return { name: normalized.slice(cut + 1), dir: cut > 0 ? normalized.slice(0, cut) : "" };
+}
+
+/** 状态字母：与文件树上的标记同一套字母和色调 */
+const StatusLetter: React.FC<{ status: string }> = ({ status }) => {
+  const decoration = decorationForStatus(status);
   return (
-    <span
-      style={{
-        color: colors[status] || "#888",
-        fontWeight: 600,
-        fontSize: 11,
-        marginLeft: "auto",
-        paddingRight: 8,
-      }}
-    >
-      {labels[status] || "?"}
+    <span className="git-status" data-tone={decoration.tone} title={decoration.title}>
+      {decoration.letter}
     </span>
   );
 };
 
+const SEVERITY_ICON = {
+  error: McIcons.ErrorCircle,
+  warning: McIcons.Warning,
+  info: McIcons.Info,
+} as const;
+
+const CATEGORY_LABEL: Record<string, string> = {
+  security: "安全",
+  performance: "性能",
+  style: "风格",
+  bug: "缺陷",
+  "best-practice": "规范",
+};
+
 // AI 审查问题项
 const ReviewIssueItem: React.FC<{ issue: ReviewIssue; onFix: () => void }> = ({ issue, onFix }) => {
-  const sevColor =
-    issue.severity === "error" ? "#f14c4c" : issue.severity === "warning" ? "#cca700" : "#3794ff";
-  const sevIcon = issue.severity === "error" ? "●" : issue.severity === "warning" ? "▲" : "ℹ";
-  const catLabel: Record<string, string> = {
-    security: "安全",
-    performance: "性能",
-    style: "风格",
-    bug: "缺陷",
-    "best-practice": "规范",
-  };
-
+  const Icon = SEVERITY_ICON[issue.severity] ?? McIcons.Info;
   return (
-    <div
-      style={{
-        padding: "6px 8px",
-        borderBottom: "1px solid var(--vscode-panel-border, #2a2a2a)",
-        fontSize: 11,
-        cursor: "pointer",
-      }}
-      title={`${issue.filePath}:${issue.line}\n${issue.description}`}
-    >
-      <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-        <span style={{ color: sevColor, fontWeight: 600 }}>{sevIcon}</span>
-        <span
-          style={{
-            color: "var(--vscode-foreground, #ccc)",
-            flex: 1,
-            overflow: "hidden",
-            textOverflow: "ellipsis",
-            whiteSpace: "nowrap",
-          }}
-        >
-          {issue.title}
+    <div className="git-issue" title={`${issue.filePath}:${issue.line}\n${issue.description}`}>
+      <div className="git-issue-head">
+        <span className="git-issue-severity" data-severity={issue.severity}>
+          <Icon size={14} />
         </span>
-        <span style={{ color: "var(--vscode-descriptionForeground, #666)", fontSize: 10 }}>
-          {catLabel[issue.category] || issue.category}
+        <span className="git-issue-title">{issue.title}</span>
+        <span className="git-issue-category">
+          {CATEGORY_LABEL[issue.category] || issue.category}
         </span>
         {issue.fixable && (
-          <button
-            onClick={(e) => {
-              e.stopPropagation();
-              onFix();
-            }}
-            style={{
-              background: "var(--vscode-button-background, #0078d4)",
-              color: "#fff",
-              border: "none",
-              borderRadius: 2,
-              padding: "1px 6px",
-              fontSize: 10,
-              cursor: "pointer",
-            }}
-          >
+          <button type="button" className="mc-button git-issue-fix" onClick={onFix}>
             修复
           </button>
         )}
       </div>
-      <div
-        style={{
-          color: "var(--vscode-descriptionForeground, #666)",
-          fontSize: 10,
-          marginTop: 2,
-          paddingLeft: 16,
-        }}
-      >
-        {issue.filePath.split(/[/\\]/).pop()}:{issue.line}
-        {issue.code && (
-          <span style={{ marginLeft: 6, fontFamily: "monospace" }}>{issue.code.slice(0, 60)}</span>
-        )}
+      <div className="git-issue-where">
+        <span>
+          {splitName(issue.filePath).name}:{issue.line}
+        </span>
+        {issue.code && <code>{issue.code.slice(0, 60)}</code>}
       </div>
+    </div>
+  );
+};
+
+interface FileRowProps {
+  file: GitFile;
+  children: React.ReactNode;
+}
+
+const FileRow: React.FC<FileRowProps> = ({ file, children }) => {
+  const { name, dir } = splitName(file.path);
+  return (
+    <div className="git-file-item" title={file.path}>
+      <span className="git-file-name">{name}</span>
+      {dir && <span className="git-file-dir">{dir}</span>}
+      <span className="git-file-actions">{children}</span>
+      <StatusLetter status={file.status} />
     </div>
   );
 };
@@ -135,113 +114,129 @@ export const GitPanel: React.FC<GitPanelProps> = ({ workspacePath }) => {
   const [changedFiles, setChangedFiles] = useState<GitFile[]>([]);
   const [commitMessage, setCommitMessage] = useState("");
   const [committing, setCommitting] = useState(false);
+  /** 最近一次操作失败的说明；下一次操作开始时清掉 */
+  const [opError, setOpError] = useState<string | null>(null);
 
   // AI 代码审查状态
   const [reviewing, setReviewing] = useState(false);
   const [reviewResult, setReviewResult] = useState<ReviewResult | null>(null);
+  const [reviewError, setReviewError] = useState<string | null>(null);
   const [showReview, setShowReview] = useState(false);
   const [generatingMessage, setGeneratingMessage] = useState(false);
 
-  // 刷新 Git 状态
-  const refreshStatus = useCallback(async () => {
-    if (!workspacePath || !window.mindcode?.git) {
-      setLoading(false);
-      return;
-    }
-
-    setLoading(true);
-    try {
-      // 检查是否是 Git 仓库
-      const repoResult = await window.mindcode.git.isRepo(workspacePath);
-      if (!repoResult.success || !repoResult.data) {
-        setIsRepo(false);
+  // 刷新 Git 状态。silent：操作之后的刷新不切到“加载中”，面板不闪
+  const refreshStatus = useCallback(
+    async (silent = false) => {
+      if (!workspacePath || !window.mindcode?.git) {
         setLoading(false);
         return;
       }
-      setIsRepo(true);
 
-      // 获取当前分支
-      const branchResult = await window.mindcode.git.currentBranch(workspacePath);
-      if (branchResult.success && branchResult.data) {
-        setBranch(branchResult.data);
-      }
+      if (!silent) setLoading(true);
+      try {
+        // 检查是否是 Git 仓库
+        const repoResult = await window.mindcode.git.isRepo(workspacePath);
+        if (!repoResult.success || !repoResult.data) {
+          setIsRepo(false);
+          setLoading(false);
+          return;
+        }
+        setIsRepo(true);
 
-      // 获取文件状态
-      const statusResult = await window.mindcode.git.status(workspacePath);
-      if (statusResult.success && statusResult.data) {
-        const staged = statusResult.data.filter((f) => f.staged);
-        const unstaged = statusResult.data.filter((f) => !f.staged);
-        setStagedFiles(staged as GitFile[]);
-        setChangedFiles(unstaged as GitFile[]);
+        // 获取当前分支
+        const branchResult = await window.mindcode.git.currentBranch(workspacePath);
+        if (branchResult.success && branchResult.data) {
+          setBranch(branchResult.data);
+        }
+
+        // 获取文件状态
+        const statusResult = await window.mindcode.git.status(workspacePath);
+        if (statusResult.success && statusResult.data) {
+          const staged = statusResult.data.filter((f) => f.staged);
+          const unstaged = statusResult.data.filter((f) => !f.staged);
+          setStagedFiles(staged as GitFile[]);
+          setChangedFiles(unstaged as GitFile[]);
+        }
+      } catch (err) {
+        console.error("[GitPanel] Git status error:", err);
+        setIsRepo(false);
       }
-    } catch (err) {
-      console.error("[GitPanel] Git status error:", err);
-      setIsRepo(false);
-    }
-    setLoading(false);
-  }, [workspacePath]);
+      setLoading(false);
+    },
+    [workspacePath],
+  );
 
   // 初始加载
   useEffect(() => {
     refreshStatus();
   }, [refreshStatus]);
 
+  /** 执行一次会改变仓库状态的操作：失败时显示原因；之后刷新本面板，并通知文件树与状态栏 */
+  const runOp = async (label: string, op: () => Promise<OpResult | undefined>): Promise<void> => {
+    setOpError(null);
+    try {
+      const result = await op();
+      if (result && !result.success) setOpError(`${label}失败：${result.error || "未知错误"}`);
+    } catch (err: unknown) {
+      setOpError(`${label}失败：${getRawErrorMessage(err) || "未知错误"}`);
+    }
+    await refreshStatus(true);
+    requestGitRefresh();
+  };
+
   // 暂存文件
   const stageFile = async (filePath: string) => {
-    if (!workspacePath || !window.mindcode?.git) return;
-    await window.mindcode.git.stage(workspacePath, [filePath]);
-    refreshStatus();
+    const git = window.mindcode?.git;
+    if (!workspacePath || !git) return;
+    await runOp("暂存", () => git.stage(workspacePath, [filePath]));
   };
 
   // 暂存所有
   const stageAll = async () => {
-    if (!workspacePath || !window.mindcode?.git) return;
+    const git = window.mindcode?.git;
+    if (!workspacePath || !git) return;
     const paths = changedFiles.map((f) => f.path);
-    if (paths.length > 0) {
-      await window.mindcode.git.stage(workspacePath, paths);
-      refreshStatus();
-    }
+    if (paths.length > 0) await runOp("暂存", () => git.stage(workspacePath, paths));
   };
 
   // 取消暂存
   const unstageFile = async (filePath: string) => {
-    if (!workspacePath || !window.mindcode?.git) return;
-    await window.mindcode.git.unstage(workspacePath, [filePath]);
-    refreshStatus();
+    const git = window.mindcode?.git;
+    if (!workspacePath || !git) return;
+    await runOp("取消暂存", () => git.unstage(workspacePath, [filePath]));
   };
 
   // 取消暂存所有
   const unstageAll = async () => {
-    if (!workspacePath || !window.mindcode?.git) return;
+    const git = window.mindcode?.git;
+    if (!workspacePath || !git) return;
     const paths = stagedFiles.map((f) => f.path);
-    if (paths.length > 0) {
-      await window.mindcode.git.unstage(workspacePath, paths);
-      refreshStatus();
-    }
+    if (paths.length > 0) await runOp("取消暂存", () => git.unstage(workspacePath, paths));
   };
 
   // 放弃修改
   const discardFile = async (filePath: string) => {
-    if (!workspacePath || !window.mindcode?.git) return;
+    const git = window.mindcode?.git;
+    if (!workspacePath || !git) return;
     // 使用原生 confirm（Electron 环境中可用）
     const confirmed = window.confirm(
-      `确定要放弃对 ${filePath.split(/[/\\]/).pop()} 的修改吗？此操作不可撤销。`,
+      `确定要放弃对 ${splitName(filePath).name} 的修改吗？此操作不可撤销。`,
     );
-    if (confirmed) {
-      await window.mindcode.git.discard(workspacePath, filePath);
-      refreshStatus();
-    }
+    if (confirmed) await runOp("放弃更改", () => git.discard(workspacePath, filePath));
   };
 
   // 提交
   const commit = async () => {
     if (!workspacePath || !window.mindcode?.git || !commitMessage.trim()) return;
+    if (stagedFiles.length === 0) return;
     setCommitting(true);
+    setOpError(null);
     try {
       const result = await window.mindcode.git.commit(workspacePath, commitMessage.trim());
       if (result.success) {
         setCommitMessage("");
-        refreshStatus();
+        await refreshStatus(true);
+        requestGitRefresh();
       } else {
         console.error("[Git] Commit failed:", result.error);
         window.mindcode?.dialog?.showMessageBox?.({
@@ -266,16 +261,15 @@ export const GitPanel: React.FC<GitPanelProps> = ({ workspacePath }) => {
     if (!workspacePath || stagedFiles.length === 0) return;
     setReviewing(true);
     setShowReview(true);
+    setReviewError(null);
     try {
       const result = await reviewStagedFiles(workspacePath);
       setReviewResult(result);
     } catch (err: unknown) {
       console.error("[Review] 审查失败:", err);
-      setReviewResult({
-        issues: [],
-        summary: { totalFiles: 0, totalIssues: 0, errors: 0, warnings: 0, infos: 0 },
-        duration: 0,
-      });
+      // 审查没跑成不等于没有问题：不显示“没有发现问题”
+      setReviewResult(null);
+      setReviewError(getRawErrorMessage(err) || "未知错误");
     }
     setReviewing(false);
   };
@@ -284,6 +278,7 @@ export const GitPanel: React.FC<GitPanelProps> = ({ workspacePath }) => {
   const generateCommitMessage = async () => {
     if (!workspacePath || stagedFiles.length === 0 || !window.mindcode?.ai?.chat) return;
     setGeneratingMessage(true);
+    setOpError(null);
     try {
       // 收集所有暂存文件的 diff
       const diffs: string[] = [];
@@ -318,10 +313,13 @@ ${diffSummary.slice(0, 3000)}`;
           .replace(/^["']|["']$/g, "")
           .replace(/^提交信息[:：]\s*/i, "");
         setCommitMessage(msg);
+      } else {
+        // 已经输入的说明原样保留
+        setOpError(`生成提交说明失败：${result?.error || "未知错误"}`);
       }
     } catch (e: unknown) {
       console.warn("[Git] AI 生成提交信息失败:", e);
-      setCommitMessage(""); // 清空，让用户手动输入
+      setOpError(`生成提交说明失败：${getRawErrorMessage(e) || "未知错误"}`);
     }
     setGeneratingMessage(false);
   };
@@ -347,14 +345,15 @@ ${diffSummary.slice(0, 3000)}`;
             }
           : null,
       );
-      refreshStatus();
+      await refreshStatus(true);
+      requestGitRefresh();
     }
   };
 
   if (loading) {
     return (
       <div className="git-panel">
-        <div className="git-loading">加载中...</div>
+        <div className="git-empty">正在读取仓库状态…</div>
       </div>
     );
   }
@@ -362,7 +361,7 @@ ${diffSummary.slice(0, 3000)}`;
   if (!workspacePath) {
     return (
       <div className="git-panel">
-        <div className="git-empty">请先打开一个文件夹</div>
+        <div className="git-empty">先打开一个文件夹</div>
       </div>
     );
   }
@@ -373,11 +372,13 @@ ${diffSummary.slice(0, 3000)}`;
         <div className="git-empty">
           <p>当前文件夹不是 Git 仓库</p>
           <button
-            className="git-init-btn"
+            type="button"
+            className="mc-button"
             onClick={async () => {
               if (window.mindcode?.terminal) {
                 await window.mindcode.terminal.execute("git init", workspacePath);
                 refreshStatus();
+                requestGitRefresh();
               }
             }}
           >
@@ -389,275 +390,228 @@ ${diffSummary.slice(0, 3000)}`;
   }
 
   const totalChanges = stagedFiles.length + changedFiles.length;
+  const nothingStaged = stagedFiles.length === 0;
+  const summary = reviewResult?.summary;
 
   return (
     <div className="git-panel">
       {/* 分支信息 */}
       <div className="git-branch">
-        <svg viewBox="0 0 16 16" fill="currentColor" width="14" height="14">
-          <path d="M12 10a2 2 0 1 0 0 4 2 2 0 0 0 0-4zm-1 2a1 1 0 1 1 2 0 1 1 0 0 1-2 0zM4 2a2 2 0 1 0 0 4 2 2 0 0 0 0-4zM3 4a1 1 0 1 1 2 0 1 1 0 0 1-2 0zm9 0a2 2 0 1 0 0 4 2 2 0 0 0 0-4zm-1 2a1 1 0 1 1 2 0 1 1 0 0 1-2 0z" />
-        </svg>
-        <span>{branch || "main"}</span>
-        <button className="git-refresh-btn" onClick={refreshStatus} title="刷新">
-          ↻
+        <McIcons.GitBranch size={14} />
+        <span className="git-branch-name" title={branch || "main"}>
+          {branch || "main"}
+        </span>
+        <button
+          type="button"
+          className="mc-icon-button"
+          aria-label="刷新"
+          title="刷新"
+          onClick={() => {
+            void refreshStatus();
+            requestGitRefresh();
+          }}
+        >
+          <McIcons.Refresh size={14} />
         </button>
       </div>
 
-      {/* 提交输入框 */}
+      {/* 提交区：说明、AI 生成、审查与提交 */}
       <div className="git-commit-box">
-        <div style={{ display: "flex", gap: 4, alignItems: "center" }}>
-          <input
-            type="text"
+        <div className="git-commit-field">
+          <textarea
             className="git-commit-input"
-            placeholder={generatingMessage ? "AI 正在生成提交信息..." : "提交信息"}
+            rows={2}
+            placeholder={generatingMessage ? "正在用 AI 生成提交说明…" : "提交说明"}
+            aria-label="提交说明"
             value={commitMessage}
             onChange={(e) => setCommitMessage(e.target.value)}
-            onKeyDown={(e) => e.key === "Enter" && commit()}
-            style={{ flex: 1 }}
+            onKeyDown={(e) => {
+              // 回车提交（与原来的单行输入框一致），Shift+回车换行；输入法选字时的回车不算
+              if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+                e.preventDefault();
+                void commit();
+              }
+            }}
           />
           <button
+            type="button"
+            className="mc-icon-button git-generate"
+            aria-label="用 AI 生成提交说明"
+            title={nothingStaged ? "先暂存要提交的更改" : "用 AI 生成提交说明"}
             onClick={generateCommitMessage}
-            disabled={generatingMessage || stagedFiles.length === 0}
-            title="AI 生成提交信息"
-            style={{
-              background: "transparent",
-              border: "1px solid var(--vscode-button-secondaryBackground, #3a3a3a)",
-              color: "var(--vscode-foreground, #ccc)",
-              cursor: stagedFiles.length === 0 ? "not-allowed" : "pointer",
-              padding: "4px 6px",
-              borderRadius: 3,
-              fontSize: 11,
-              whiteSpace: "nowrap",
-              opacity: stagedFiles.length === 0 ? 0.5 : 1,
-            }}
+            disabled={generatingMessage || nothingStaged}
           >
-            {generatingMessage ? "..." : "✨"}
+            <McIcons.Sparkle size={14} />
           </button>
         </div>
-        <button
-          className="git-review-btn"
-          onClick={runReview}
-          disabled={reviewing || stagedFiles.length === 0}
-          title="AI 审查暂存的更改"
-          style={{
-            background: "transparent",
-            border: "1px solid var(--vscode-button-secondaryBackground, #3a3a3a)",
-            color: "var(--vscode-foreground, #ccc)",
-            cursor: stagedFiles.length === 0 ? "not-allowed" : "pointer",
-            padding: "4px 8px",
-            borderRadius: 3,
-            fontSize: 12,
-            opacity: stagedFiles.length === 0 ? 0.5 : 1,
-          }}
-        >
-          {reviewing ? "审查中..." : "🔍 AI 审查"}
-        </button>
-        <button
-          className="git-commit-btn"
-          onClick={commit}
-          disabled={committing || !commitMessage.trim() || stagedFiles.length === 0}
-          title={stagedFiles.length === 0 ? "没有暂存的更改" : "提交"}
-        >
-          {committing ? "..." : "✓"}
-        </button>
+        <div className="git-commit-actions">
+          <button
+            type="button"
+            className="mc-button"
+            onClick={runReview}
+            disabled={reviewing || nothingStaged}
+            title={nothingStaged ? "没有暂存的更改" : "用 AI 审查暂存的更改"}
+          >
+            {reviewing ? "审查中…" : "AI 审查"}
+          </button>
+          <button
+            type="button"
+            className="mc-button mc-button--primary"
+            onClick={commit}
+            disabled={committing || !commitMessage.trim() || nothingStaged}
+            title={nothingStaged ? "没有暂存的更改" : "提交暂存的更改"}
+          >
+            {committing ? "提交中…" : "提交"}
+          </button>
+        </div>
+        {opError && (
+          <div className="git-error" role="alert">
+            {opError}
+          </div>
+        )}
       </div>
 
-      {/* 暂存的更改 */}
-      {stagedFiles.length > 0 && (
-        <div className="git-section">
-          <div className="git-section-header">
-            <span>暂存的更改</span>
-            <span className="git-count">{stagedFiles.length}</span>
-            <button className="git-action-btn" onClick={unstageAll} title="取消全部暂存">
-              −
-            </button>
-          </div>
-          <div className="git-file-list">
+      <div className="git-scroll">
+        {/* 暂存的更改 */}
+        {stagedFiles.length > 0 && (
+          <div className="git-section" role="group" aria-label="暂存的更改">
+            <div className="git-section-header">
+              <span className="git-section-title">暂存的更改</span>
+              <span className="git-count">{stagedFiles.length}</span>
+              <button
+                type="button"
+                className="mc-icon-button"
+                onClick={unstageAll}
+                aria-label="取消全部暂存"
+                title="取消全部暂存"
+              >
+                <McIcons.Minus size={14} />
+              </button>
+            </div>
             {stagedFiles.map((file) => (
-              <div key={file.path} className="git-file-item">
-                <span className="git-file-name" title={file.path}>
-                  {file.path.split(/[/\\]/).pop()}
-                </span>
-                <StatusIcon status={file.status} />
+              <FileRow key={file.path} file={file}>
                 <button
-                  className="git-file-action"
+                  type="button"
+                  className="mc-icon-button"
                   onClick={() => unstageFile(file.path)}
+                  aria-label={`取消暂存 ${splitName(file.path).name}`}
                   title="取消暂存"
                 >
-                  −
+                  <McIcons.Minus size={14} />
                 </button>
-              </div>
+              </FileRow>
             ))}
           </div>
-        </div>
-      )}
+        )}
 
-      {/* 更改 */}
-      {changedFiles.length > 0 && (
-        <div className="git-section">
-          <div className="git-section-header">
-            <span>更改</span>
-            <span className="git-count">{changedFiles.length}</span>
-            <button className="git-action-btn" onClick={stageAll} title="暂存全部">
-              +
-            </button>
-          </div>
-          <div className="git-file-list">
+        {/* 更改 */}
+        {changedFiles.length > 0 && (
+          <div className="git-section" role="group" aria-label="更改">
+            <div className="git-section-header">
+              <span className="git-section-title">更改</span>
+              <span className="git-count">{changedFiles.length}</span>
+              <button
+                type="button"
+                className="mc-icon-button"
+                onClick={stageAll}
+                aria-label="暂存全部"
+                title="暂存全部"
+              >
+                <McIcons.Plus size={14} />
+              </button>
+            </div>
             {changedFiles.map((file) => (
-              <div key={file.path} className="git-file-item">
-                <span className="git-file-name" title={file.path}>
-                  {file.path.split(/[/\\]/).pop()}
-                </span>
-                <StatusIcon status={file.status} />
-                <button
-                  className="git-file-action"
-                  onClick={() => stageFile(file.path)}
-                  title="暂存"
-                >
-                  +
-                </button>
+              <FileRow key={file.path} file={file}>
                 {file.status !== "untracked" && (
                   <button
-                    className="git-file-action"
+                    type="button"
+                    className="mc-icon-button"
                     onClick={() => discardFile(file.path)}
+                    aria-label={`放弃更改 ${splitName(file.path).name}`}
                     title="放弃更改"
                   >
-                    ↩
+                    <McIcons.Undo size={14} />
                   </button>
                 )}
-              </div>
+                <button
+                  type="button"
+                  className="mc-icon-button"
+                  onClick={() => stageFile(file.path)}
+                  aria-label={`暂存 ${splitName(file.path).name}`}
+                  title="暂存"
+                >
+                  <McIcons.Plus size={14} />
+                </button>
+              </FileRow>
             ))}
           </div>
-        </div>
-      )}
+        )}
 
-      {/* 无更改 */}
-      {totalChanges === 0 && <div className="git-empty">没有更改</div>}
+        {/* 无更改 */}
+        {totalChanges === 0 && <div className="git-empty">没有更改</div>}
 
-      {/* AI 代码审查结果 */}
-      {showReview && (
-        <div
-          className="git-review-panel"
-          style={{
-            borderTop: "1px solid var(--vscode-panel-border, #333)",
-            marginTop: 8,
-            paddingTop: 8,
-          }}
-        >
-          <div
-            style={{
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "space-between",
-              padding: "0 8px",
-              marginBottom: 6,
-            }}
-          >
-            <span
-              style={{
-                fontSize: 11,
-                fontWeight: 600,
-                textTransform: "uppercase",
-                color: "var(--vscode-foreground, #ccc)",
-              }}
-            >
-              AI 代码审查
-            </span>
-            <button
-              onClick={() => setShowReview(false)}
-              style={{
-                background: "transparent",
-                border: "none",
-                color: "var(--vscode-foreground, #888)",
-                cursor: "pointer",
-                fontSize: 14,
-              }}
-            >
-              ×
-            </button>
-          </div>
-
-          {reviewing && (
-            <div
-              style={{
-                padding: "12px 8px",
-                fontSize: 12,
-                color: "var(--vscode-descriptionForeground, #888)",
-                textAlign: "center",
-              }}
-            >
-              <div style={{ marginBottom: 4 }}>正在分析暂存的更改...</div>
-              <div
-                style={{
-                  width: "60%",
-                  height: 3,
-                  background: "var(--vscode-progressBar-background, #333)",
-                  borderRadius: 2,
-                  margin: "0 auto",
-                  overflow: "hidden",
-                }}
+        {/* AI 代码审查结果 */}
+        {showReview && (
+          <div className="git-review" role="region" aria-label="AI 代码审查">
+            <div className="git-section-header">
+              <span className="git-section-title">AI 代码审查</span>
+              <button
+                type="button"
+                className="mc-icon-button"
+                aria-label="关闭审查结果"
+                title="关闭"
+                onClick={() => setShowReview(false)}
               >
-                <div
-                  style={{
-                    width: "60%",
-                    height: "100%",
-                    background: "var(--vscode-progressBar-foreground, #0078d4)",
-                    borderRadius: 2,
-                    animation: "pulse 1.5s ease-in-out infinite",
-                  }}
-                />
-              </div>
+                <McIcons.Close size={14} />
+              </button>
             </div>
-          )}
 
-          {!reviewing && reviewResult && (
-            <>
-              {/* 审查摘要 */}
-              <div
-                style={{
-                  padding: "4px 8px",
-                  fontSize: 11,
-                  display: "flex",
-                  gap: 8,
-                  color: "var(--vscode-descriptionForeground, #888)",
-                }}
-              >
-                <span>{reviewResult.summary.totalFiles} 文件</span>
-                {reviewResult.summary.errors > 0 && (
-                  <span style={{ color: "#f14c4c" }}>● {reviewResult.summary.errors} 错误</span>
-                )}
-                {reviewResult.summary.warnings > 0 && (
-                  <span style={{ color: "#cca700" }}>● {reviewResult.summary.warnings} 警告</span>
-                )}
-                {reviewResult.summary.infos > 0 && (
-                  <span style={{ color: "#3794ff" }}>● {reviewResult.summary.infos} 提示</span>
-                )}
-                <span style={{ marginLeft: "auto" }}>{reviewResult.duration}ms</span>
+            {reviewing && (
+              <div className="git-review-progress">
+                <span>正在分析暂存的更改…</span>
+                <div className="git-review-bar" aria-hidden="true" />
               </div>
+            )}
 
-              {/* 问题列表 */}
-              {reviewResult.issues.length === 0 ? (
-                <div
-                  style={{
-                    padding: "12px 8px",
-                    fontSize: 12,
-                    textAlign: "center",
-                    color: "#89d185",
-                  }}
-                >
-                  ✓ 未发现问题，可以放心提交！
+            {!reviewing && reviewError && (
+              <div className="git-error" role="alert">
+                审查失败：{reviewError}
+              </div>
+            )}
+
+            {!reviewing && summary && reviewResult && (
+              <>
+                <div className="git-review-summary">
+                  <span>{summary.totalFiles} 个文件</span>
+                  {summary.errors > 0 && <span data-severity="error">{summary.errors} 个错误</span>}
+                  {summary.warnings > 0 && (
+                    <span data-severity="warning">{summary.warnings} 个警告</span>
+                  )}
+                  {summary.infos > 0 && <span data-severity="info">{summary.infos} 条提示</span>}
+                  <span className="git-review-duration">{reviewResult.duration} 毫秒</span>
                 </div>
-              ) : (
-                <div style={{ maxHeight: 200, overflow: "auto" }}>
-                  {reviewResult.issues.map((issue) => (
-                    <ReviewIssueItem key={issue.id} issue={issue} onFix={() => handleFix(issue)} />
-                  ))}
-                </div>
-              )}
-            </>
-          )}
-        </div>
-      )}
+
+                {reviewResult.issues.length === 0 ? (
+                  <div className="git-review-clean">
+                    <McIcons.Check size={14} />
+                    <span>没有发现问题</span>
+                  </div>
+                ) : (
+                  <div className="git-issues">
+                    {reviewResult.issues.map((issue) => (
+                      <ReviewIssueItem
+                        key={issue.id}
+                        issue={issue}
+                        onFix={() => handleFix(issue)}
+                      />
+                    ))}
+                  </div>
+                )}
+              </>
+            )}
+          </div>
+        )}
+      </div>
     </div>
   );
 };

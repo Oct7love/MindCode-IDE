@@ -33,6 +33,11 @@ const BY_STATUS: Record<string, GitDecoration> = {
   conflicted: { letter: "C", tone: "conflict", title: "有冲突" },
 };
 
+/** 一种 Git 状态对应的字母、色调与说明；文件树和源代码管理面板共用 */
+export function decorationForStatus(status: string): GitDecoration {
+  return BY_STATUS[status] ?? MODIFIED;
+}
+
 export function normalizePath(path: string): string {
   return path.replace(/\\/g, "/").replace(/\/+$/, "");
 }
@@ -45,7 +50,7 @@ export function buildGitDecorations(files: GitFileStatus[], workspaceRoot: strin
   for (const file of files) {
     // 主进程已经把路径还原好（去转义、重命名取新路径、换算成相对工作区），这里原样使用
     const relative = file.path.replace(/\/+$/, "");
-    result.files.set(`${root}/${relative}`, BY_STATUS[file.status] ?? MODIFIED);
+    result.files.set(`${root}/${relative}`, decorationForStatus(file.status));
 
     const segments = relative.split("/");
     for (let depth = 1; depth < segments.length; depth++) {
