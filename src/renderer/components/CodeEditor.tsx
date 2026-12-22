@@ -252,7 +252,7 @@ export const CodeEditor = forwardRef<CodeEditorHandle, CodeEditorProps>(function
     minimap = true,
     lineNumbers = "on",
     wordWrap = "off",
-    fontSize = 12, // 紧凑模式
+    fontSize = 13,
     enableGhostText = true,
     completionModel: _completionModel,
     workspacePath,
@@ -339,8 +339,9 @@ export const CodeEditor = forwardRef<CodeEditorHandle, CodeEditorProps>(function
       lineNumbers,
       wordWrap,
       fontSize,
-      lineHeight: 18, // 紧凑行高
-      fontFamily: "'JetBrains Mono', 'Fira Code', 'SF Mono', Consolas, monospace",
+      lineHeight: 21,
+      fontFamily: "'JetBrains Mono', 'Geist Mono', 'SF Mono', Menlo, Monaco, Consolas, monospace",
+      scrollbar: { verticalScrollbarSize: 6, horizontalScrollbarSize: 6, useShadows: false },
       fontLigatures: true,
       renderWhitespace: "selection",
       scrollBeyondLastLine: false,

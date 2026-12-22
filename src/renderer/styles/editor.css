@@ -94,58 +94,6 @@
   display: none;
 }
 
-/* 行号区域 */
-.monaco-editor .margin {
-  background: transparent !important;
-}
-
-.monaco-editor .line-numbers {
-  color: var(--color-text-disabled) !important;
-  transition: color var(--duration-fast) var(--ease-out);
-}
-
-.monaco-editor .line-numbers:hover {
-  color: var(--color-text-tertiary) !important;
-}
-
-.monaco-editor .current-line ~ .line-numbers {
-  color: var(--color-text-secondary) !important;
-}
-
-/* 当前行高亮 */
-.monaco-editor .view-overlays .current-line {
-  background: rgba(139, 92, 246, 0.04) !important;
-  border-left: 2px solid var(--color-accent-primary) !important;
-}
-
-/* 光标样式 */
-.monaco-editor .cursor {
-  background: var(--color-accent-primary) !important;
-  border-color: var(--color-accent-primary) !important;
-}
-
-/* 选中文本 */
-.monaco-editor .selected-text {
-  background: rgba(139, 92, 246, 0.25) !important;
-}
-
-.monaco-editor .selectionHighlight {
-  background: rgba(139, 92, 246, 0.12) !important;
-}
-
-/* 单词高亮 */
-.monaco-editor .wordHighlight {
-  background: rgba(139, 92, 246, 0.15) !important;
-  border: 1px solid rgba(139, 92, 246, 0.3) !important;
-  border-radius: var(--radius-xs) !important;
-}
-
-.monaco-editor .wordHighlightStrong {
-  background: rgba(6, 182, 212, 0.15) !important;
-  border: 1px solid rgba(6, 182, 212, 0.3) !important;
-  border-radius: var(--radius-xs) !important;
-}
-
 /* ============================================
  * Context Menu - Premium
  * ============================================ */
@@ -686,41 +634,9 @@
   opacity: 1;
 }
 
-.monaco-editor .minimap-slider {
-  background: rgba(139, 92, 246, 0.1) !important;
-  border-radius: var(--radius-sm) !important;
-  transition: background var(--duration-fast) var(--ease-out) !important;
-}
-
-.monaco-editor .minimap-slider:hover {
-  background: rgba(139, 92, 246, 0.2) !important;
-}
-
-.monaco-editor .minimap-slider.active {
-  background: rgba(139, 92, 246, 0.3) !important;
-}
-
 /* 小地图搜索高亮 */
 .monaco-editor .minimap-search-decoration {
   background: var(--color-warning) !important;
-}
-
-/* ============================================
- * Scrollbar - Premium
- * ============================================ */
-
-.monaco-editor .monaco-scrollable-element > .scrollbar > .slider {
-  background: rgba(255, 255, 255, 0.08) !important;
-  border-radius: var(--radius-full) !important;
-  transition: background var(--duration-fast) var(--ease-out) !important;
-}
-
-.monaco-editor .monaco-scrollable-element > .scrollbar > .slider:hover {
-  background: rgba(255, 255, 255, 0.15) !important;
-}
-
-.monaco-editor .monaco-scrollable-element > .scrollbar > .slider.active {
-  background: rgba(139, 92, 246, 0.3) !important;
 }
 
 /* ============================================
@@ -745,30 +661,6 @@
 .monaco-editor .squiggly-hint {
   background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='4' height='3'%3E%3Cpath fill='none' stroke='%238b5cf6' stroke-width='1' d='M0 2.5 L1 0.5 L2 2.5 L3 0.5 L4 2.5'/%3E%3C/svg%3E")
     repeat-x bottom left !important;
-}
-
-/* ============================================
- * Bracket Matching
- * ============================================ */
-
-.monaco-editor .bracket-match {
-  background: rgba(139, 92, 246, 0.2) !important;
-  border: 1px solid rgba(139, 92, 246, 0.4) !important;
-  border-radius: var(--radius-xs) !important;
-}
-
-/* ============================================
- * Indent Guides
- * ============================================ */
-
-.monaco-editor .view-overlays .indent-guide {
-  border-left: 1px solid var(--color-border-subtle) !important;
-  transition: border-color var(--duration-fast) var(--ease-out) !important;
-}
-
-.monaco-editor .view-overlays .indent-guide.indent-active {
-  border-color: var(--color-accent-primary) !important;
-  box-shadow: -1px 0 0 var(--color-accent-primary) !important;
 }
 
 /* ============================================
@@ -824,4 +716,16 @@
 .monaco-editor .quick-input-widget .monaco-inputbox.synthetic-focus {
   border-color: var(--color-accent-primary) !important;
   box-shadow: var(--shadow-focus) !important;
+}
+
+/* 编辑器表面的颜色（行号、当前行、选区、光标、缩进线、滚动条滑块）全部由 Monaco 主题提供，
+   见 services/monacoObsidianTheme.ts 与 services/monacoTheme.ts，这里不再覆盖。 */
+.monaco-editor .monaco-scrollable-element > .scrollbar > .slider {
+  border-radius: 999px;
+}
+
+/* 全局的键盘焦点环不套在编辑器上：编辑器有自己的光标 */
+.monaco-editor:focus-visible,
+.monaco-editor :focus-visible {
+  box-shadow: none;
 }

@@ -783,17 +783,6 @@ body {
   line-height: 1.4 !important;
 }
 
-/* Monaco 编辑器字体优化 */
-.monaco-editor .view-line,
-.monaco-editor .lines-content {
-  font-size: 12px !important;
-  line-height: 18px !important;
-}
-
-.monaco-editor .margin-view-overlays {
-  font-size: 11px !important;
-}
-
 /* Extension icon image */
 .ext-icon-img {
   width: 18px;

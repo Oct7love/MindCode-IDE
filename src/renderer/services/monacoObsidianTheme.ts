@@ -34,61 +34,64 @@ export const OBSIDIAN_MONACO_THEME: MonacoThemeData = {
     { token: "attribute.value", foreground: "CE9178" },
   ],
   colors: {
-    // 背景 - 更深邃
+    // 画布：与 --mc-bg-editor 一致（有测试核对）
     "editor.background": "#13151A",
-    "editor.foreground": "#E5E5E5",
-    "editor.lineHighlightBackground": "#12121580",
-    "editor.lineHighlightBorder": "#00000000",
-    // 选择 - 紫蓝色调
-    "editor.selectionBackground": "#3b82f640",
-    "editor.selectionHighlightBackground": "#3b82f625",
-    "editor.inactiveSelectionBackground": "#3b82f620",
-    // 光标
-    "editorCursor.foreground": "#8b5cf6",
-    "editorCursor.background": "#13151A",
-    // 空白和缩进
-    "editorWhitespace.foreground": "#2a2a2d",
-    "editorIndentGuide.background": "#1f1f23",
-    "editorIndentGuide.activeBackground": "#3f3f46",
-    // 行号
-    "editorLineNumber.foreground": "#3f3f46",
-    "editorLineNumber.activeForeground": "#a1a1aa",
     "editorGutter.background": "#13151A",
-    // 查找
-    "editor.findMatchBackground": "#8b5cf640",
-    "editor.findMatchHighlightBackground": "#6366f130",
+    "minimap.background": "#13151A",
+    "editor.foreground": "#D4D8E4",
+    "editor.lineHighlightBackground": "#FFFFFF06",
+    "editor.lineHighlightBorder": "#00000000",
+    // 选区与查找：强调色加透明度
+    "editor.selectionBackground": "#7C86FF38",
+    "editor.selectionHighlightBackground": "#7C86FF1F",
+    "editor.inactiveSelectionBackground": "#7C86FF1F",
+    "editor.findMatchBackground": "#7C86FF52",
+    "editor.findMatchHighlightBackground": "#7C86FF29",
+    // 光标
+    "editorCursor.foreground": "#7C86FF",
+    "editorCursor.background": "#13151A",
+    // 空白与缩进线
+    "editorWhitespace.foreground": "#FFFFFF14",
+    "editorIndentGuide.background1": "#FFFFFF0D",
+    "editorIndentGuide.activeBackground1": "#FFFFFF24",
+    // 行号：规格 E.3
+    "editorLineNumber.foreground": "#4B5263",
+    "editorLineNumber.activeForeground": "#9BA1B0",
     // 括号匹配
-    "editorBracketMatch.background": "#8b5cf620",
-    "editorBracketMatch.border": "#8b5cf6",
-    // 滚动条
-    "editorOverviewRuler.border": "#0f0f12",
-    // Widget
-    "editorWidget.background": "#111114",
-    "editorWidget.border": "#1f1f23",
-    "editorSuggestWidget.background": "#111114",
-    "editorSuggestWidget.border": "#1f1f23",
-    "editorSuggestWidget.selectedBackground": "#3b82f630",
-    "editorSuggestWidget.highlightForeground": "#8b5cf6",
-    "editorHoverWidget.background": "#111114",
-    "editorHoverWidget.border": "#1f1f23",
-    // Peek View
-    "peekView.border": "#8b5cf6",
-    "peekViewEditor.background": "#0d0d10",
-    "peekViewResult.background": "#111114",
-    "peekViewTitle.background": "#111114",
+    "editorBracketMatch.background": "#7C86FF24",
+    "editorBracketMatch.border": "#7C86FF7A",
+    "editorOverviewRuler.border": "#00000000",
+    // 浮层：与 --mc-bg-overlay 一致
+    "editorWidget.background": "#1D2029",
+    "editorWidget.border": "#FFFFFF17",
+    "editorSuggestWidget.background": "#1D2029",
+    "editorSuggestWidget.border": "#FFFFFF17",
+    "editorSuggestWidget.selectedBackground": "#7C86FF2E",
+    "editorSuggestWidget.highlightForeground": "#7C86FF",
+    "editorHoverWidget.background": "#1D2029",
+    "editorHoverWidget.border": "#FFFFFF17",
+    // 窥视
+    "peekView.border": "#7C86FF7A",
+    "peekViewEditor.background": "#0F1115",
+    "peekViewResult.background": "#1D2029",
+    "peekViewTitle.background": "#1D2029",
+    // Diff
+    "diffEditor.insertedTextBackground": "#3FB95026",
+    "diffEditor.removedTextBackground": "#F8514926",
+    "diffEditor.insertedLineBackground": "#3FB95014",
+    "diffEditor.removedLineBackground": "#F8514914",
     // 滚动条
     "scrollbar.shadow": "#00000000",
-    "scrollbarSlider.background": "#ffffff12",
-    "scrollbarSlider.hoverBackground": "#ffffff20",
-    "scrollbarSlider.activeBackground": "#ffffff30",
-    // Ghost Text / Inline Completion
-    "editorGhostText.foreground": "#6366f180",
+    "scrollbarSlider.background": "#FFFFFF1A",
+    "scrollbarSlider.hoverBackground": "#FFFFFF2E",
+    "scrollbarSlider.activeBackground": "#FFFFFF3D",
+    // 行内补全
+    "editorGhostText.foreground": "#858D9F99",
     "editorGhostText.background": "#00000000",
     "editorGhostText.border": "#00000000",
-    // Minimap
-    "minimap.background": "#13151A",
-    "minimapSlider.background": "#ffffff10",
-    "minimapSlider.hoverBackground": "#ffffff18",
-    "minimapSlider.activeBackground": "#ffffff25",
+    // Minimap 滑块
+    "minimapSlider.background": "#FFFFFF10",
+    "minimapSlider.hoverBackground": "#FFFFFF18",
+    "minimapSlider.activeBackground": "#FFFFFF25",
   },
 };
