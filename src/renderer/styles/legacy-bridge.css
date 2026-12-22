@@ -139,8 +139,8 @@
   --cursor-border-strong: var(--mc-border-strong);
   --cursor-border-subtle: var(--mc-border-subtle);
   --cursor-error: var(--mc-danger);
-  --cursor-focus-ring: var(--mc-focus-ring);
-  --cursor-glow-ai: none;
+  --cursor-focus-ring: 0 0 0 1px var(--mc-border-focus), var(--mc-focus-ring);
+  --cursor-glow-ai: 0 0 #0000;
   --cursor-success-muted: var(--mc-success-bg);
   --cursor-text-muted: var(--mc-text-muted);
   --cursor-text-primary: var(--mc-text-primary);
@@ -182,10 +182,10 @@
   --premium-text-primary: var(--mc-text-primary);
   --premium-text-secondary: var(--mc-text-secondary);
   --premium-text-tertiary: var(--mc-text-muted);
-  --shadow-focus: var(--mc-focus-ring);
-  --shadow-focus-ring: var(--mc-focus-ring);
-  --shadow-glow-ai: none;
-  --shadow-glow-ai-intense: none;
+  --shadow-focus: 0 0 0 1px var(--mc-border-focus), var(--mc-focus-ring);
+  --shadow-focus-ring: 0 0 0 1px var(--mc-border-focus), var(--mc-focus-ring);
+  --shadow-glow-ai: 0 0 #0000;
+  --shadow-glow-ai-intense: 0 0 #0000;
   --space-3-5: 14px;
   --success: var(--mc-success);
   --text-disabled: var(--mc-text-muted);
@@ -259,7 +259,7 @@
   --vscode-warningForeground: var(--mc-warning);
   --vscode-widget-border: var(--mc-border-default);
   --warning: var(--mc-warning);
-  --z-contextmenu: 500;
+  --z-contextmenu: 1000;
 
   /* === 二、非颜色：保留改造前实际生效的值（间距、圆角、字号、字重、行高、时长、缓动、层级、尺寸、阴影） === */
   --chat-block-gap: 10px;

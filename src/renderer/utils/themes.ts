@@ -82,7 +82,19 @@ export const MC_THEME_KEYS: readonly string[] = [
   "--mc-accent-hover",
   "--mc-accent-subtle",
   "--mc-text-on-accent",
+  "--mc-success",
+  "--mc-success-bg",
+  "--mc-warning",
+  "--mc-warning-bg",
+  "--mc-danger",
+  "--mc-danger-bg",
 ];
+
+/** 深色底沿用 tokens.css 的语义色（有测试核对两处一致） */
+const SEMANTIC_ON_DARK = { success: "#3FB950", warning: "#D29922", danger: "#F85149" };
+/** 浅色底用深一档的语义色，保证文字对比度 */
+const SEMANTIC_ON_LIGHT = { success: "#116329", warning: "#7D4E00", danger: "#A40E26" };
+const SEMANTIC_BG_PERCENT = { success: 11, warning: 12, danger: 11 };
 
 const TEXT_ON_ACCENT_DARK = "#0B0C0E";
 const TEXT_ON_ACCENT_LIGHT = "#FFFFFF";
@@ -113,7 +125,16 @@ export function createMcTokens(
   const chrome = designTokens["--color-bg-surface"];
   const raised = designTokens["--color-bg-elevated"];
   const accent = designTokens["--color-accent-primary"];
-  const ink = type === "light" ? "0, 0, 0" : "255, 255, 255";
+  // 墨色按底色的明暗取，而不是按主题类型：高对比浅色主题的类型是 "hc"，底色却是白的
+  const lightSurface = /^#[0-9a-f]{6}$/i.test(editor)
+    ? relativeLuminance(editor) > 0.5
+    : type === "light";
+  const ink = lightSurface ? "0, 0, 0" : "255, 255, 255";
+  // 高对比主题用主题自己的实色边框，不降成半透明
+  const solidBorder = type === "hc" ? designTokens["--color-border"] : null;
+  const semantic = lightSurface ? SEMANTIC_ON_LIGHT : SEMANTIC_ON_DARK;
+  const wash = (name: keyof typeof semantic): string =>
+    `color-mix(in srgb, ${semantic[name]} ${SEMANTIC_BG_PERCENT[name]}%, transparent)`;
   const tint = (percent: number): string =>
     `color-mix(in srgb, ${accent} ${percent}%, transparent)`;
   return {
@@ -133,15 +154,21 @@ export function createMcTokens(
     "--mc-text-muted": designTokens["--color-text-tertiary"],
     "--mc-text-prose": designTokens["--color-text-primary"],
     "--mc-editor-line-number": designTokens["--color-text-tertiary"],
-    "--mc-border-faint": `rgba(${ink}, 0.045)`,
-    "--mc-border-subtle": `rgba(${ink}, 0.06)`,
-    "--mc-border-default": `rgba(${ink}, 0.09)`,
-    "--mc-border-strong": `rgba(${ink}, 0.14)`,
+    "--mc-border-faint": solidBorder ?? `rgba(${ink}, 0.045)`,
+    "--mc-border-subtle": solidBorder ?? `rgba(${ink}, 0.06)`,
+    "--mc-border-default": solidBorder ?? `rgba(${ink}, 0.09)`,
+    "--mc-border-strong": solidBorder ?? `rgba(${ink}, 0.14)`,
     "--mc-border-focus": tint(48),
     "--mc-accent": accent,
-    "--mc-accent-hover": `color-mix(in srgb, ${accent} 85%, ${type === "light" ? "black" : "white"})`,
+    "--mc-accent-hover": `color-mix(in srgb, ${accent} 85%, ${lightSurface ? "black" : "white"})`,
     "--mc-accent-subtle": tint(14),
     "--mc-text-on-accent": textOnAccent(accent),
+    "--mc-success": semantic.success,
+    "--mc-success-bg": lightSurface ? wash("success") : "rgba(63, 185, 80, 0.11)",
+    "--mc-warning": semantic.warning,
+    "--mc-warning-bg": lightSurface ? wash("warning") : "rgba(210, 153, 34, 0.12)",
+    "--mc-danger": semantic.danger,
+    "--mc-danger-bg": lightSurface ? wash("danger") : "rgba(248, 81, 73, 0.11)",
   };
 }
 
@@ -2974,26 +3001,7 @@ export function applyTheme(themeId: string): void {
   root.setAttribute("data-theme", theme.id);
   root.setAttribute("data-theme-type", theme.type);
 
-  // 应用 Monaco 编辑器主题
-  const applyMonacoTheme = () => {
-    try {
-      const monacoWin = window as unknown as {
-        monaco?: { editor: { setTheme: (name: string) => void } };
-      };
-      if (monacoWin.monaco?.editor) {
-        monacoWin.monaco.editor.setTheme(theme.editorThemeRef);
-        return;
-      }
-      import("monaco-editor")
-        .then((monaco) => monaco.editor.setTheme(theme.editorThemeRef))
-        .catch(() => {});
-    } catch (e) {
-      /* ignore */
-    }
-  };
-  applyMonacoTheme();
-
-  // 触发事件通知组件（Monaco CodeEditor 监听此事件）
+  // 通知组件。编辑器配色由 CodeEditor 在收到事件后设置，这里不直接碰 Monaco
   window.dispatchEvent(
     new CustomEvent("theme-changed", {
       detail: { themeId, editorTheme: theme.editorThemeRef, type: theme.type },

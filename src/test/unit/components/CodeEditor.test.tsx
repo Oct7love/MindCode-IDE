@@ -293,6 +293,64 @@ describe("CodeEditor M5 回调与抑制", () => {
   });
 });
 
+describe("CodeEditor 的编辑器配色", () => {
+  const root = document.documentElement;
+  const lastTheme = async (): Promise<unknown> => {
+    const monaco = await import("monaco-editor");
+    return vi.mocked(monaco.editor.setTheme).mock.calls.at(-1)?.[0];
+  };
+
+  beforeEach(async () => {
+    harness.current = null;
+    root.removeAttribute("data-theme");
+    root.removeAttribute("data-theme-type");
+    const monaco = await import("monaco-editor");
+    vi.mocked(monaco.editor.setTheme).mockClear();
+    vi.mocked(monaco.editor.defineTheme).mockClear();
+  });
+
+  it("默认主题下挂载后用 Obsidian 配色", async () => {
+    render(<CodeEditor file={{ path: "/ws/A.ts", content: "A0" }} />);
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(await lastTheme()).toBe("mindcode-dark");
+  });
+
+  it("启动时已是其他主题：挂载后就用该主题的配色，不必等下一次切换", async () => {
+    root.setAttribute("data-theme", "dracula");
+    root.setAttribute("data-theme-type", "dark");
+    render(<CodeEditor file={{ path: "/ws/A.ts", content: "A0" }} />);
+    await act(async () => {
+      await Promise.resolve();
+    });
+    const monaco = await import("monaco-editor");
+    expect(vi.mocked(monaco.editor.defineTheme).mock.calls.map((c) => c[0])).toContain(
+      "mindcode-dracula",
+    );
+    expect(await lastTheme()).toBe("mindcode-dracula");
+  });
+
+  it("切到其他主题再切回默认，最后生效的是 Obsidian 配色", async () => {
+    render(<CodeEditor file={{ path: "/ws/A.ts", content: "A0" }} />);
+    await act(async () => {
+      await Promise.resolve();
+    });
+    const change = (themeId: string, type: string): void => {
+      act(() => {
+        window.dispatchEvent(new CustomEvent("theme-changed", { detail: { themeId, type } }));
+      });
+    };
+    change("github-light", "light");
+    expect(await lastTheme()).toBe("mindcode-github-light");
+    change("mindcode-dark", "dark");
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+    expect(await lastTheme()).toBe("mindcode-dark");
+  });
+});
+
 describe("CodeEditor 行内补全开关", () => {
   beforeEach(() => {
     registerGhostText.mockClear();

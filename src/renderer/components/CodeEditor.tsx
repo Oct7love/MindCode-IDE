@@ -34,6 +34,7 @@ import cssWorker from "monaco-editor/esm/vs/language/css/css.worker?worker";
 import htmlWorker from "monaco-editor/esm/vs/language/html/html.worker?worker";
 import tsWorker from "monaco-editor/esm/vs/language/typescript/ts.worker?worker";
 import { OBSIDIAN_MONACO_THEME } from "../services/monacoObsidianTheme";
+import { DEFAULT_THEME_ID, buildMonacoTheme, monacoThemeName } from "../services/monacoTheme";
 import { countMarkers, useMarkerStore } from "../stores/useMarkerStore";
 
 self.MonacoEnvironment = {
@@ -395,49 +396,21 @@ export const CodeEditor = forwardRef<CodeEditorHandle, CodeEditorProps>(function
     const pos = editor.getPosition();
     if (pos) onCursorPositionChange?.(pos.lineNumber, pos.column);
 
-    // 监听主题变化 - 动态更新编辑器颜色
-    const handleThemeChange = (
-      event: CustomEvent<{ themeId: string; editorTheme: string; type: string }>,
-    ) => {
-      if (editorRef.current && event.detail.themeId === "mindcode-dark") {
-        monaco.editor.setTheme("mindcode-dark");
-        return;
+    // 编辑器配色由这里负责：挂载时按当前主题设置一次，之后跟随 theme-changed 事件。
+    // 默认主题用固定的 Obsidian 配色，其他主题从当前生效的 --mc-* 变量生成。
+    const applyEditorTheme = (themeId: string): void => {
+      if (themeId !== DEFAULT_THEME_ID) {
+        const style = getComputedStyle(document.documentElement);
+        monaco.editor.defineTheme(
+          monacoThemeName(themeId),
+          buildMonacoTheme((name) => style.getPropertyValue(name).trim()),
+        );
       }
-      if (editorRef.current) {
-        // 获取当前主题的 CSS 变量值来更新编辑器
-        const root = document.documentElement;
-        const getColor = (name: string) => getComputedStyle(root).getPropertyValue(name).trim();
-
-        const editorBg = getColor("--mc-bg-editor");
-        const editorFg = getColor("--vscode-editor-foreground") || getColor("--color-text-primary");
-        const isDark = event.detail.type !== "light";
-
-        // 动态定义新主题
-        const themeId = `mindcode-${event.detail.themeId}`;
-        monaco.editor.defineTheme(themeId, {
-          base: isDark ? "vs-dark" : "vs",
-          inherit: true,
-          rules: [],
-          colors: {
-            "editor.background": editorBg,
-            "editor.foreground": editorFg,
-            "editor.lineHighlightBackground": isDark ? "#ffffff08" : "#00000008",
-            "editor.selectionBackground":
-              getColor("--vscode-list-activeSelectionBackground") ||
-              (isDark ? "#264F78" : "#add6ff"),
-            "editorLineNumber.foreground":
-              getColor("--color-text-muted") || (isDark ? "#525252" : "#858585"),
-            "editorLineNumber.activeForeground":
-              getColor("--color-text-secondary") || (isDark ? "#A3A3A3" : "#333333"),
-            "editorCursor.foreground": getColor("--color-accent-primary") || "#8b5cf6",
-            "editorWidget.background":
-              getColor("--color-bg-elevated") || (isDark ? "#1A1A1A" : "#f3f3f3"),
-            "editorWidget.border": getColor("--color-border") || (isDark ? "#262626" : "#c8c8c8"),
-          },
-        });
-
-        monaco.editor.setTheme(themeId);
-      }
+      monaco.editor.setTheme(monacoThemeName(themeId));
+    };
+    applyEditorTheme(document.documentElement.getAttribute("data-theme") ?? DEFAULT_THEME_ID);
+    const handleThemeChange = (event: CustomEvent<{ themeId: string }>): void => {
+      applyEditorTheme(event.detail.themeId);
     };
     window.addEventListener("theme-changed", handleThemeChange as EventListener);
 

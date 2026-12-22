@@ -130,13 +130,6 @@ body {
   background: var(--premium-bg-deepest) !important;
 }
 
-/* Monaco 编辑器背景 */
-.monaco-editor,
-.monaco-editor .margin,
-.monaco-editor-background {
-  background: var(--premium-bg-deepest) !important;
-}
-
 /* ============================================
  * Welcome Page - 欢迎页面（现代化设计）
  * ============================================ */

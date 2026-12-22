@@ -12,7 +12,7 @@ import {
   themes,
 } from "../../../renderer/utils/themes";
 import { OBSIDIAN_MONACO_THEME } from "../../../renderer/services/monacoObsidianTheme";
-import { norm, readText, rootVars } from "../styles/css-helpers";
+import { contrast, norm, readText, rootVars } from "../styles/css-helpers";
 
 vi.mock("monaco-editor", () => ({ editor: { setTheme: vi.fn(), defineTheme: vi.fn() } }));
 
@@ -79,6 +79,21 @@ describe("applyTheme", () => {
     warn.mockRestore();
   });
 
+  it("不直接设置 Monaco 主题（由 CodeEditor 负责），只发出 theme-changed 事件", async () => {
+    const monaco = await import("monaco-editor");
+    vi.mocked(monaco.editor.setTheme).mockClear();
+    const seen: string[] = [];
+    const onChange = (e: Event): void => {
+      seen.push((e as CustomEvent<{ themeId: string }>).detail.themeId);
+    };
+    window.addEventListener("theme-changed", onChange);
+    applyTheme("dracula");
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    window.removeEventListener("theme-changed", onChange);
+    expect(seen).toEqual(["dracula"]);
+    expect(monaco.editor.setTheme).not.toHaveBeenCalled();
+  });
+
   it("浅色主题写入浅色的编辑器底色并标记类型", () => {
     applyTheme("github-light");
     expect(root.getAttribute("data-theme-type")).toBe("light");
@@ -120,6 +135,51 @@ describe("createMcTokens", () => {
     const onDark = createMcTokens({ ...base, "--color-accent-primary": "#1f3a8a" }, "dark");
     expect(norm(onLight["--mc-text-on-accent"])).toBe("#0b0c0e");
     expect(norm(onDark["--mc-text-on-accent"])).toBe("#ffffff");
+  });
+
+  it("高对比浅色主题按底色明暗取墨色：悬停底是黑色半透明", () => {
+    const hcLight = theme("hc-light");
+    const tokens = createMcTokens(hcLight.designTokens, hcLight.type);
+    expect(norm(tokens["--mc-bg-hover"])).toBe("rgba(0,0,0,0.045)");
+    expect(norm(tokens["--mc-bg-pressed"])).toBe("rgba(0,0,0,0.06)");
+  });
+
+  it("高对比主题的边框用主题自己的实色边框，不降成半透明", () => {
+    for (const id of ["hc-black", "hc-light"]) {
+      const hc = theme(id);
+      const tokens = createMcTokens(hc.designTokens, hc.type);
+      for (const name of ["--mc-border-subtle", "--mc-border-default", "--mc-border-strong"]) {
+        expect(tokens[name], `${id} ${name}`).toBe(hc.designTokens["--color-border"]);
+      }
+    }
+  });
+
+  it("浅色底的主题换用深一档的语义色，在编辑器底色上不低于 4.5:1", () => {
+    const lightThemes = themes.filter((t) => t.type === "light" || t.id === "hc-light");
+    expect(lightThemes.length).toBeGreaterThan(10);
+    for (const t of lightThemes) {
+      const tokens = createMcTokens(t.designTokens, t.type);
+      const bg = tokens["--mc-bg-editor"];
+      if (!/^#[0-9a-f]{6}$/i.test(bg)) continue;
+      for (const name of ["--mc-success", "--mc-warning", "--mc-danger"]) {
+        expect(contrast(tokens[name], bg), `${t.id} ${name}`).toBeGreaterThanOrEqual(4.5);
+      }
+    }
+  });
+
+  it("深色底的主题沿用 tokens.css 的语义色", () => {
+    const defined = rootVars(readText("src/renderer/styles/tokens.css"));
+    const tokens = createMcTokens(theme("dracula").designTokens, "dark");
+    for (const name of [
+      "--mc-success",
+      "--mc-success-bg",
+      "--mc-warning",
+      "--mc-warning-bg",
+      "--mc-danger",
+      "--mc-danger-bg",
+    ]) {
+      expect(norm(tokens[name]), name).toBe(norm(defined[name]));
+    }
   });
 
   it("MC_THEME_KEYS 里的名字都是 tokens.css 定义的", () => {
