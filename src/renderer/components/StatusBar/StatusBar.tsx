@@ -97,6 +97,8 @@ export const StatusBar: React.FC<StatusBarProps> = ({
     SUPPORTED_LANGUAGES.find((l) => l.ext === "." + activeFile?.name.split(".").pop())?.id ||
     "plaintext";
 
+  const indentLabel = `${indent.type === "spaces" ? "空格" : "制表符"}：${indent.size}`;
+
   const filteredLangs = SUPPORTED_LANGUAGES.filter(
     (l) =>
       l.name.toLowerCase().includes(langFilter.toLowerCase()) ||
@@ -149,14 +151,21 @@ export const StatusBar: React.FC<StatusBarProps> = ({
         </span>
 
         {/* 缩进设置 */}
-        <div ref={indentRef} className="status-item-wrapper">
-          <span
+        <div
+          ref={indentRef}
+          className="status-item-wrapper"
+          onKeyDown={(e) => e.key === "Escape" && setShowIndentPicker(false)}
+        >
+          <button
+            type="button"
             className="status-item status-item-clickable"
             onClick={() => setShowIndentPicker(!showIndentPicker)}
             title="更改缩进设置"
+            aria-label={`更改缩进设置，当前${indentLabel}`}
+            aria-expanded={showIndentPicker}
           >
-            {indent.type === "spaces" ? "空格" : "制表符"}：{indent.size}
-          </span>
+            {indentLabel}
+          </button>
           {showIndentPicker && (
             <div className="statusbar-picker indent-picker">
               <div className="picker-section">
@@ -201,17 +210,24 @@ export const StatusBar: React.FC<StatusBarProps> = ({
         />
 
         {/* 语言选择器 */}
-        <div ref={langRef} className="status-item-wrapper">
-          <span
+        <div
+          ref={langRef}
+          className="status-item-wrapper"
+          onKeyDown={(e) => e.key === "Escape" && setShowLangPicker(false)}
+        >
+          <button
+            type="button"
             className="status-item status-item-clickable"
             onClick={() => {
               setShowLangPicker(!showLangPicker);
               setLangFilter("");
             }}
             title="更改语言模式"
+            aria-label={`更改语言模式，当前 ${currentLang}`}
+            aria-expanded={showLangPicker}
           >
             {currentLang}
-          </span>
+          </button>
           {showLangPicker && (
             <div className="statusbar-picker lang-picker">
               <input
@@ -222,10 +238,13 @@ export const StatusBar: React.FC<StatusBarProps> = ({
                 autoFocus
                 className="picker-search"
               />
-              <div className="picker-list">
+              <div className="picker-list" role="listbox" aria-label="语言模式">
                 {filteredLangs.map((lang) => (
-                  <div
+                  <button
                     key={lang.id}
+                    type="button"
+                    role="option"
+                    aria-selected={lang.id === currentLangId}
                     className={`picker-item ${lang.id === currentLangId ? "active" : ""}`}
                     onClick={() => {
                       if (activeFile) onLanguageChange(activeFile.id, lang.id);
@@ -234,7 +253,7 @@ export const StatusBar: React.FC<StatusBarProps> = ({
                   >
                     <span className="lang-name">{lang.name}</span>
                     <span className="lang-ext">{lang.ext}</span>
-                  </div>
+                  </button>
                 ))}
               </div>
             </div>

@@ -41,7 +41,7 @@ export const ActivityBar: React.FC<ActivityBarProps> = ({ tab, onTabChange, gitC
         className={`activity-action${isActive ? " active" : ""}`}
         onClick={() => onTabChange(item.tab)}
         title={item.label}
-        aria-label={item.label}
+        aria-label={badge > 0 ? `${item.label}，${badge} 处改动` : item.label}
         aria-current={isActive ? "page" : undefined}
         data-testid={item.testId}
       >

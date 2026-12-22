@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, type RenderResult } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { VirtualFileTree } from "../../../renderer/components/VirtualFileTree";
 import { buildGitDecorations } from "../../../renderer/components/fileTree/gitDecorations";
@@ -37,7 +37,10 @@ const tree = (): TreeNode[] => [
 
 const git = buildGitDecorations([{ path: "src/a.ts", status: "modified", staged: false }], "/ws");
 
-function renderTree(props: Partial<React.ComponentProps<typeof VirtualFileTree>> = {}) {
+function renderTree(
+  props: Partial<React.ComponentProps<typeof VirtualFileTree>> = {},
+): RenderResult &
+  Record<"onSelect" | "onContextMenu" | "onLoadChildren", ReturnType<typeof vi.fn>> {
   const handlers = {
     onSelect: vi.fn(),
     onContextMenu: vi.fn(),

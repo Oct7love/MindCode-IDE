@@ -8,7 +8,7 @@ import {
 } from "../../../renderer/hooks/useGitStatus";
 
 const git = window.mindcode.git;
-const ok = <T>(data: T) => ({ success: true as const, data });
+const ok = <T>(data: T): { success: true; data: T } => ({ success: true, data });
 
 describe("summarizeGit", () => {
   it("干净的仓库", () => {

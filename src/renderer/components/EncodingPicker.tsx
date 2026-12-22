@@ -45,14 +45,21 @@ export const EncodingPicker: React.FC<EncodingPickerProps> = ({ currentEncoding,
     ENCODINGS.find((e) => e.id === currentEncoding)?.label || currentEncoding.toUpperCase();
 
   return (
-    <div ref={ref} className="encoding-picker">
-      <span
+    <div
+      ref={ref}
+      className="encoding-picker"
+      onKeyDown={(e) => e.key === "Escape" && setIsOpen(false)}
+    >
+      <button
+        type="button"
         className="status-item status-item-clickable"
         onClick={() => setIsOpen(!isOpen)}
         title="选择文件编码"
+        aria-label={`选择文件编码，当前 ${current}`}
+        aria-expanded={isOpen}
       >
         {current}
-      </span>
+      </button>
       {isOpen && (
         <div className="encoding-picker-dropdown">
           <input
@@ -63,10 +70,13 @@ export const EncodingPicker: React.FC<EncodingPickerProps> = ({ currentEncoding,
             autoFocus
             className="encoding-picker-search"
           />
-          <div className="encoding-picker-list">
+          <div className="encoding-picker-list" role="listbox" aria-label="文件编码">
             {filtered.map((enc) => (
-              <div
+              <button
                 key={enc.id}
+                type="button"
+                role="option"
+                aria-selected={enc.id === currentEncoding}
                 className={`encoding-picker-item ${enc.id === currentEncoding ? "active" : ""}`}
                 onClick={() => {
                   onSelect(enc.id);
@@ -76,7 +86,7 @@ export const EncodingPicker: React.FC<EncodingPickerProps> = ({ currentEncoding,
               >
                 {enc.label}
                 {enc.id === currentEncoding && <McIcons.Check size={14} />}
-              </div>
+              </button>
             ))}
           </div>
         </div>

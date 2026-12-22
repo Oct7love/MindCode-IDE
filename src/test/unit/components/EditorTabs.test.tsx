@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, type RenderResult } from "@testing-library/react";
 import { EditorTabs } from "../../../renderer/components/EditorTabs";
 
 const FILES = [
@@ -7,7 +7,10 @@ const FILES = [
   { id: "2", name: "README.md", path: "/ws/README.md", isDirty: true },
 ];
 
-function renderTabs(openFiles = FILES, activeFileId: string | null = "1") {
+function renderTabs(
+  openFiles = FILES,
+  activeFileId: string | null = "1",
+): RenderResult & Record<"onSwitchFile" | "onCloseFile", ReturnType<typeof vi.fn>> {
   const handlers = { onSwitchFile: vi.fn(), onCloseFile: vi.fn() };
   const utils = render(
     <EditorTabs openFiles={openFiles} activeFileId={activeFileId} {...handlers} />,

@@ -1,11 +1,12 @@
 import { describe, it, expect } from "vitest";
+import type { GitFileStatus } from "../../../shared/types/ipc";
 import {
   NO_DECORATIONS,
   buildGitDecorations,
   normalizePath,
 } from "../../../renderer/components/fileTree/gitDecorations";
 
-const file = (path: string, status: string) => ({ path, status, staged: false });
+const file = (path: string, status: string): GitFileStatus => ({ path, status, staged: false });
 
 describe("normalizePath", () => {
   it("反斜杠转正斜杠，去掉末尾斜杠", () => {

@@ -247,3 +247,27 @@
 .encoding-picker-item > svg {
   color: var(--mc-accent);
 }
+
+/* 触发器与选项是 <button>：去掉浏览器默认外观，沿用上面的样式 */
+button.status-item,
+button.picker-item,
+button.encoding-picker-item {
+  background: transparent;
+  border: 0;
+  color: inherit;
+  font: inherit;
+}
+
+button.picker-item,
+button.encoding-picker-item {
+  width: 100%;
+  text-align: left;
+}
+
+button.status-item:focus-visible,
+button.picker-item:focus-visible,
+button.encoding-picker-item:focus-visible {
+  outline: 1px solid var(--mc-border-focus);
+  outline-offset: -1px;
+  box-shadow: none;
+}

@@ -16,6 +16,20 @@ export function getPlatform(): Platform {
   return detectPlatform(typeof navigator === "undefined" ? "" : navigator.userAgent);
 }
 
+/** 系统红绿灯在窗口左上角占的宽度（设备像素），标题栏左侧要让出来 */
+const MAC_TRAFFIC_LIGHT_WIDTH = 72;
+
+/**
+ * macOS 标题栏左侧留白（CSS 像素）。红绿灯不随页面缩放变化，
+ * 页面缩小时 CSS 像素变小，留白要相应加大，否则 Logo 会钻到红绿灯下面。
+ * 缩放比例 = 窗口外宽 / 视口宽。
+ */
+export function macTrafficLightInset(outerWidth: number, innerWidth: number): number {
+  const zoom = outerWidth / innerWidth;
+  if (!Number.isFinite(zoom) || zoom <= 0) return MAC_TRAFFIC_LIGHT_WIDTH;
+  return Math.round(MAC_TRAFFIC_LIGHT_WIDTH / zoom);
+}
+
 type Modifier = "Ctrl" | "Alt" | "Shift" | "Meta";
 
 /** macOS 的书写顺序：⌃ ⌥ ⇧ ⌘ */

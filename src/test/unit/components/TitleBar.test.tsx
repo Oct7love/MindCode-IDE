@@ -11,7 +11,10 @@ const electronAPI = {
   showAppMenu: vi.fn(),
 };
 
-function setup(platform: Platform, overrides: Record<string, unknown> = {}) {
+function setup(
+  platform: Platform,
+  overrides: Record<string, unknown> = {},
+): Record<string, ReturnType<typeof vi.fn>> {
   const handlers = {
     onToggleSidebar: vi.fn(),
     onToggleBottomPanel: vi.fn(),
@@ -46,7 +49,7 @@ describe("TitleBar", () => {
     expect(screen.queryByTestId("window-controls")).toBeNull();
     expect(screen.queryByTestId("titlebar-menu")).toBeNull();
     expect(screen.getByTestId("titlebar").classList.contains("titlebar--mac")).toBe(true);
-    expect(screen.getByTestId("titlebar-search").textContent).toContain("⌘P");
+    expect(screen.getByTestId("titlebar-search").textContent).toContain("⇧⌘P");
   });
 
   it.each(["win", "linux"] as const)("%s：渲染窗口按钮和菜单按钮，不留红绿灯位置", (platform) => {
@@ -57,15 +60,29 @@ describe("TitleBar", () => {
     expect(screen.getByTestId("window-close")).toBeTruthy();
     expect(screen.getByTestId("titlebar-menu")).toBeTruthy();
     expect(screen.getByTestId("titlebar").classList.contains("titlebar--mac")).toBe(false);
-    expect(screen.getByTestId("titlebar-search").textContent).toContain("Ctrl+P");
+    expect(screen.getByTestId("titlebar-search").textContent).toContain("Ctrl+Shift+P");
   });
 
-  it("搜索入口显示工作区名，没有工作区时显示“搜索文件”", () => {
+  it("有工作区时是文件搜索（⌘P）；没有工作区时是命令面板（⇧⌘P）", () => {
     setup("mac", { workspaceName: "demo-app" });
     expect(screen.getByTestId("titlebar-search").textContent).toContain("搜索 demo-app");
+    expect(screen.getByTestId("titlebar-search").textContent).toContain("⌘P");
     cleanup();
     setup("mac");
-    expect(screen.getByTestId("titlebar-search").textContent).toContain("搜索文件");
+    expect(screen.getByTestId("titlebar-search").textContent).toContain("命令面板");
+    expect(screen.getByTestId("titlebar-search").textContent).not.toContain("搜索文件");
+  });
+
+  it("macOS 的左侧留白跟随页面缩放", () => {
+    vi.stubGlobal("outerWidth", 1440);
+    vi.stubGlobal("innerWidth", 1800);
+    setup("mac");
+    const left = screen.getByTestId("titlebar").querySelector<HTMLElement>(".titlebar-left");
+    expect(left?.style.paddingLeft).toBe("90px");
+    cleanup();
+    setup("win");
+    const winLeft = screen.getByTestId("titlebar").querySelector<HTMLElement>(".titlebar-left");
+    expect(winLeft?.style.paddingLeft).toBe("");
   });
 
   it("点击搜索入口触发回调", () => {

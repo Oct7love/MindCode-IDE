@@ -53,6 +53,9 @@ describe("ActivityBar", () => {
     expect(screen.queryByTestId("activity-git-badge")).toBeNull();
     rerender(<ActivityBar tab="files" onTabChange={vi.fn()} gitChangeCount={3} />);
     expect(screen.getByTestId("activity-git-badge").textContent).toBe("3");
+    expect(screen.getByTestId("activity-git").getAttribute("aria-label")).toBe(
+      "源代码管理，3 处改动",
+    );
     rerender(<ActivityBar tab="files" onTabChange={vi.fn()} gitChangeCount={120} />);
     expect(screen.getByTestId("activity-git-badge").textContent).toBe("99+");
   });

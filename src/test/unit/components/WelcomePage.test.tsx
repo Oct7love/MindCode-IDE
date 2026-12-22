@@ -1,5 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+  type RenderResult,
+} from "@testing-library/react";
 import { APP_VERSION, WelcomePage } from "../../../renderer/components/WelcomePage";
 import { getRecentWorkspaces } from "../../../renderer/services/recentWorkspaces";
 import type { Platform } from "../../../renderer/utils/platform";
@@ -16,7 +23,15 @@ interface Options {
   platform?: Platform;
 }
 
-function renderPage({ hasWorkspace = false, workspaceName, platform = "mac" }: Options = {}) {
+function renderPage({
+  hasWorkspace = false,
+  workspaceName,
+  platform = "mac",
+}: Options = {}): RenderResult &
+  Record<
+    "onOpenAI" | "onQuickOpen" | "onOpenTerminal" | "onOpenFolder" | "onOpenRecentFolder",
+    ReturnType<typeof vi.fn>
+  > {
   const handlers = {
     onOpenAI: vi.fn(),
     onQuickOpen: vi.fn(),

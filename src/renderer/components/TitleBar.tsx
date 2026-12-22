@@ -7,7 +7,12 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { MindCodeLogo } from "./MindCodeLogo";
 import { McIcons } from "./McIcons";
-import { formatShortcut, getPlatform, type Platform } from "../utils/platform";
+import {
+  formatShortcut,
+  getPlatform,
+  macTrafficLightInset,
+  type Platform,
+} from "../utils/platform";
 import "./TitleBar.css";
 
 interface TitleBarProps {
@@ -91,11 +96,25 @@ export const TitleBar: React.FC<TitleBarProps> = ({
     if (rect) window.electronAPI?.showAppMenu?.(Math.round(rect.left), Math.round(rect.bottom));
   }, []);
 
-  const searchShortcut = formatShortcut("Mod+P", platform);
+  // 有工作区时是文件搜索；没有工作区时没有文件可搜，入口打开的是命令列表
+  const searchLabel = workspaceName ? `搜索 ${workspaceName}` : "命令面板";
+  const searchShortcut = formatShortcut(workspaceName ? "Mod+P" : "Mod+Shift+P", platform);
+
+  // macOS：左侧给系统红绿灯留位置，随页面缩放调整
+  const [macInset, setMacInset] = useState(() =>
+    macTrafficLightInset(window.outerWidth, window.innerWidth),
+  );
+  useEffect(() => {
+    if (!isMac) return;
+    const sync = (): void =>
+      setMacInset(macTrafficLightInset(window.outerWidth, window.innerWidth));
+    window.addEventListener("resize", sync);
+    return () => window.removeEventListener("resize", sync);
+  }, [isMac]);
 
   return (
     <header className={`titlebar${isMac ? " titlebar--mac" : ""}`} data-testid="titlebar">
-      <div className="titlebar-left">
+      <div className="titlebar-left" style={isMac ? { paddingLeft: macInset } : undefined}>
         <MindCodeLogo size={17} className="titlebar-logo" />
         {!isMac && (
           <button
@@ -117,13 +136,11 @@ export const TitleBar: React.FC<TitleBarProps> = ({
         type="button"
         className="titlebar-search"
         data-testid="titlebar-search"
-        title={`搜索文件 (${searchShortcut})`}
+        title={`${workspaceName ? "搜索文件" : "命令面板"} (${searchShortcut})`}
         onClick={onSearchClick}
       >
         <McIcons.Search size={13.5} />
-        <span className="titlebar-search-label">
-          {workspaceName ? `搜索 ${workspaceName}` : "搜索文件"}
-        </span>
+        <span className="titlebar-search-label">{searchLabel}</span>
         <kbd className="titlebar-kbd">{searchShortcut}</kbd>
       </button>
 

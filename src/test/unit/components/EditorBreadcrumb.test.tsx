@@ -1,9 +1,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { cleanup, render } from "@testing-library/react";
-import {
-  EditorBreadcrumb,
-  breadcrumbSegments,
-} from "../../../renderer/components/EditorBreadcrumb";
+import { EditorBreadcrumb } from "../../../renderer/components/EditorBreadcrumb";
+import { breadcrumbSegments } from "../../../renderer/utils/breadcrumb";
 
 describe("breadcrumbSegments", () => {
   it("工作区内的文件：返回相对路径的各段", () => {

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, type RenderResult } from "@testing-library/react";
 import { StatusBar } from "../../../renderer/components/StatusBar";
 import { NO_GIT, summarizeGit, type GitSummary } from "../../../renderer/hooks/useGitStatus";
 import { useMarkerStore } from "../../../renderer/stores/useMarkerStore";
@@ -22,7 +22,9 @@ const CHANGED = summarizeGit("main", [
   { path: "c.ts", status: "??", staged: false },
 ]);
 
-function renderBar(props: { git?: GitSummary; zoomPercent?: number; file?: EditorFile } = {}) {
+function renderBar(
+  props: { git?: GitSummary; zoomPercent?: number; file?: EditorFile } = {},
+): RenderResult {
   return render(
     <StatusBar
       activeFile={"file" in props ? props.file : FILE}
@@ -97,6 +99,48 @@ describe("StatusBar", () => {
     useMarkerStore.setState({ errors: 2, warnings: 1 });
     const { container } = renderBar({ git: CHANGED, zoomPercent: 125 });
     expect(iconGlyphs(container.textContent ?? "")).toEqual([]);
+  });
+
+  it("缩进、编码、语言三个选择器是按钮，键盘可达", () => {
+    renderBar();
+    for (const name of [/^更改缩进设置/, /^选择文件编码/, /^更改语言模式/]) {
+      const trigger = screen.getByRole("button", { name });
+      expect(trigger.tagName).toBe("BUTTON");
+      expect(trigger.getAttribute("aria-expanded")).toBe("false");
+    }
+  });
+
+  it("打开语言选择器后选项是按钮，选中后回调并关闭；按 Esc 也能关闭", () => {
+    const onLanguageChange = vi.fn();
+    render(
+      <StatusBar
+        activeFile={FILE}
+        zoomPercent={100}
+        cursorPosition={{ line: 1, column: 1 }}
+        onLanguageChange={onLanguageChange}
+        git={NO_GIT}
+      />,
+    );
+    const trigger = screen.getByRole("button", { name: /^更改语言模式/ });
+    fireEvent.click(trigger);
+    expect(trigger.getAttribute("aria-expanded")).toBe("true");
+    fireEvent.click(screen.getByRole("option", { name: /^JavaScript\s*\.js$/ }));
+    expect(onLanguageChange).toHaveBeenCalledWith("a", "javascript");
+    expect(trigger.getAttribute("aria-expanded")).toBe("false");
+
+    fireEvent.click(trigger);
+    expect(trigger.getAttribute("aria-expanded")).toBe("true");
+    fireEvent.keyDown(trigger, { key: "Escape" });
+    expect(trigger.getAttribute("aria-expanded")).toBe("false");
+  });
+
+  it("编码选择器：按钮打开，选项可选，Esc 关闭", () => {
+    renderBar();
+    const trigger = screen.getByRole("button", { name: /^选择文件编码/ });
+    fireEvent.click(trigger);
+    expect(screen.getByRole("option", { name: /GB18030/ })).toBeTruthy();
+    fireEvent.keyDown(trigger, { key: "Escape" });
+    expect(screen.queryByRole("option", { name: /GB18030/ })).toBeNull();
   });
 
   it("保留 status-bar 测试标识", () => {

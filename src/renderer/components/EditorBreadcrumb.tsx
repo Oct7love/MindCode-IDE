@@ -3,24 +3,12 @@
  */
 import React from "react";
 import { McIcons } from "./McIcons";
+import { breadcrumbSegments } from "../utils/breadcrumb";
 import "./EditorTabs.css";
 
 /** 超过这个段数时折叠中间，保留第一段和最后两段 */
 const MAX_SEGMENTS = 4;
 const ELLIPSIS = "…";
-
-function toSegments(path: string): string[] {
-  return path.split(/[/\\]/).filter(Boolean);
-}
-
-/** 文件在工作区内时返回相对路径的各段，否则只返回文件名 */
-export function breadcrumbSegments(filePath: string, workspaceRoot: string | null): string[] {
-  const file = toSegments(filePath);
-  if (!workspaceRoot) return file.slice(-1);
-  const root = toSegments(workspaceRoot);
-  const inside = file.length > root.length && root.every((segment, i) => segment === file[i]);
-  return inside ? file.slice(root.length) : file.slice(-1);
-}
 
 interface EditorBreadcrumbProps {
   filePath: string;

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, type RenderResult } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { Explorer } from "../../../renderer/components/Explorer";
 import type { TreeNode } from "../../../renderer/stores";
@@ -30,7 +30,19 @@ const tree = (): TreeNode[] => [
   { name: "README.md", type: "file", path: "/ws/README.md" },
 ];
 
-function renderExplorer(overrides: Partial<React.ComponentProps<typeof Explorer>> = {}) {
+function renderExplorer(
+  overrides: Partial<React.ComponentProps<typeof Explorer>> = {},
+): RenderResult &
+  Record<
+    | "onOpenFolder"
+    | "onSelect"
+    | "onContextMenu"
+    | "onLoadChildren"
+    | "onNewFile"
+    | "onNewFolder"
+    | "onRefresh",
+    ReturnType<typeof vi.fn>
+  > {
   const handlers = {
     onOpenFolder: vi.fn(),
     onSelect: vi.fn(),
