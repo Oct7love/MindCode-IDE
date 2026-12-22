@@ -1,330 +1,171 @@
-/**
- * WelcomePage - Cursor Premium 风格欢迎页
- */
-
-.welcome-page {
+/* 欢迎页：编辑器底色上的左对齐面板。容器可纵向滚动，页脚在文档流里，矮窗口下不会压住别的内容。 */
+.welcome {
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
-  height: 100%;
-  padding: 48px 32px;
-  background: var(--cursor-bg-base, #09090b);
-  position: relative;
-  overflow: hidden;
-}
-
-/* 背景装饰 */
-.welcome-page::before {
-  content: "";
-  position: absolute;
-  top: 20%;
-  left: 50%;
-  transform: translateX(-50%);
-  width: 600px;
-  height: 400px;
-  background: radial-gradient(
-    ellipse at center,
-    rgba(139, 92, 246, 0.06) 0%,
-    rgba(59, 130, 246, 0.04) 30%,
-    transparent 60%
-  );
-  pointer-events: none;
-  z-index: 0;
-}
-
-.welcome-page::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background-image:
-    linear-gradient(rgba(255, 255, 255, 0.01) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(255, 255, 255, 0.01) 1px, transparent 1px);
-  background-size: 48px 48px;
-  mask-image: radial-gradient(ellipse 80% 50% at 50% 50%, black 30%, transparent 100%);
-  pointer-events: none;
-  z-index: 0;
-}
-
-/* 内容容器 */
-.welcome-content {
-  position: relative;
-  z-index: 1;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  max-width: 560px;
   width: 100%;
+  height: 100%;
+  padding: var(--mc-space-8) var(--mc-space-6);
+  background: var(--mc-bg-editor);
+  color: var(--mc-text-secondary);
+  font-family: var(--mc-font-sans);
+  font-size: var(--mc-fs-base);
+  overflow-y: auto;
 }
 
-/* Logo 区域 */
-.welcome-logo {
-  margin-bottom: 24px;
-  animation: float 4s ease-in-out infinite;
+/* margin: auto 在有余量时垂直居中，放不下时自动贴顶并可滚动；底部多留一点，视觉上略偏上 */
+.welcome-content {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mc-space-6);
+  width: 100%;
+  max-width: 520px;
+  margin: auto 0;
+  padding-bottom: var(--mc-space-8);
 }
 
-@keyframes float {
-  0%,
-  100% {
-    transform: translateY(0);
-  }
-  50% {
-    transform: translateY(-8px);
-  }
+.welcome-brand {
+  display: flex;
+  align-items: center;
+  gap: var(--mc-space-3);
 }
 
-/* 标题 */
+.welcome-brand-text {
+  min-width: 0;
+}
+
+.welcome-title-row {
+  display: flex;
+  align-items: center;
+  gap: var(--mc-space-2);
+}
+
 .welcome-title {
-  font-size: 32px;
+  color: var(--mc-text-primary);
+  font-size: var(--mc-fs-lg);
   font-weight: 600;
-  color: var(--cursor-text-primary, #fafafa);
-  letter-spacing: -0.02em;
-  margin-bottom: 8px;
-  text-align: center;
-  background: linear-gradient(135deg, #fafafa 0%, #a1a1aa 100%);
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
-  background-clip: text;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+}
+
+.welcome-badge {
+  padding: 1px 7px;
+  border: 1px solid var(--mc-border-default);
+  border-radius: 999px;
+  color: var(--mc-text-muted);
+  font-size: var(--mc-fs-xs);
+  line-height: 16px;
+  white-space: nowrap;
 }
 
 .welcome-subtitle {
-  font-size: 14px;
-  color: var(--cursor-text-tertiary, #71717a);
-  text-align: center;
-  margin-bottom: 48px;
+  margin-top: 3px;
+  color: var(--mc-text-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-/* 快速操作区域 */
-.welcome-actions {
+.welcome-section-title {
+  margin-bottom: var(--mc-space-1);
+  padding: 0 var(--mc-space-2);
+  color: var(--mc-text-muted);
+  font-size: var(--mc-fs-xs);
+  font-weight: 600;
+}
+
+.welcome-list {
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  width: 100%;
-  max-width: 400px;
-  margin-bottom: 48px;
+  gap: 1px;
 }
 
 .welcome-action {
   display: flex;
   align-items: center;
-  gap: 16px;
-  padding: 14px 20px;
-  background: var(--cursor-bg-surface, #0c0c0f);
-  border: 1px solid var(--cursor-border-subtle, rgba(255, 255, 255, 0.04));
-  border-radius: var(--cursor-radius-xl, 12px);
-  color: var(--cursor-text-secondary, #a1a1aa);
-  font-size: 14px;
+  gap: var(--mc-space-2);
+  width: 100%;
+  height: 36px;
+  padding: 0 var(--mc-space-2);
+  background: transparent;
+  border: 0;
+  border-radius: 7px;
+  color: var(--mc-text-secondary);
+  font: inherit;
+  text-align: left;
   cursor: pointer;
-  transition: all var(--cursor-duration-normal, 150ms) var(--cursor-ease-out);
+  transition:
+    background var(--mc-duration-fast) var(--mc-ease),
+    color var(--mc-duration-fast) var(--mc-ease);
 }
 
 .welcome-action:hover {
-  background: var(--cursor-bg-elevated, #111114);
-  border-color: var(--cursor-border-default, rgba(255, 255, 255, 0.06));
-  color: var(--cursor-text-primary, #fafafa);
-  transform: translateY(-2px);
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+  background: var(--mc-bg-elevated);
+  color: var(--mc-text-primary);
 }
 
-.welcome-action-icon {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 40px;
-  height: 40px;
-  background: var(--cursor-bg-muted, rgba(255, 255, 255, 0.02));
-  border-radius: var(--cursor-radius-lg, 8px);
-  color: var(--cursor-text-muted, #52525b);
-  transition: all var(--cursor-duration-fast, 100ms) var(--cursor-ease-out);
+.welcome-action:focus-visible {
+  outline: 1px solid var(--mc-border-focus);
+  outline-offset: -1px;
+  box-shadow: none;
 }
 
-.welcome-action:hover .welcome-action-icon {
-  background: var(--cursor-bg-active, rgba(255, 255, 255, 0.07));
-  color: var(--cursor-accent, #3b82f6);
+.welcome-action > svg {
+  flex-shrink: 0;
+  color: var(--mc-text-muted);
 }
 
-.welcome-action-icon svg {
-  width: 20px;
-  height: 20px;
-}
-
-.welcome-action-content {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.welcome-action-title {
-  font-weight: 500;
-  color: var(--cursor-text-primary, #fafafa);
-}
-
-.welcome-action-desc {
-  font-size: 12px;
-  color: var(--cursor-text-muted, #52525b);
-}
-
-.welcome-action-shortcut {
-  padding: 4px 8px;
-  background: var(--cursor-bg-muted, rgba(255, 255, 255, 0.02));
-  border: 1px solid var(--cursor-border-subtle, rgba(255, 255, 255, 0.04));
-  border-radius: var(--cursor-radius-sm, 4px);
-  font-size: 11px;
-  font-family: var(--cursor-font-mono);
-  color: var(--cursor-text-muted, #52525b);
-}
-
-/* 最近文件列表 */
-.welcome-recent {
-  width: 100%;
-  max-width: 400px;
-}
-
-.welcome-recent-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: 16px;
-}
-
-.welcome-recent-title {
-  font-size: 12px;
-  font-weight: 500;
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
-  color: var(--cursor-text-muted, #52525b);
-}
-
-.welcome-recent-clear {
-  padding: 4px 8px;
-  background: transparent;
-  border: none;
-  border-radius: var(--cursor-radius-sm, 4px);
-  font-size: 11px;
-  color: var(--cursor-text-muted, #52525b);
-  cursor: pointer;
-  transition: all var(--cursor-duration-fast, 100ms) var(--cursor-ease-out);
-}
-
-.welcome-recent-clear:hover {
-  background: var(--cursor-bg-hover, rgba(255, 255, 255, 0.04));
-  color: var(--cursor-text-secondary, #a1a1aa);
-}
-
-.welcome-recent-list {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.welcome-recent-item {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 10px 14px;
-  background: transparent;
-  border: 1px solid transparent;
-  border-radius: var(--cursor-radius-lg, 8px);
-  cursor: pointer;
-  transition: all var(--cursor-duration-fast, 100ms) var(--cursor-ease-out);
-}
-
-.welcome-recent-item:hover {
-  background: var(--cursor-bg-surface, #0c0c0f);
-  border-color: var(--cursor-border-subtle, rgba(255, 255, 255, 0.04));
-}
-
-.welcome-recent-item-icon {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 32px;
-  height: 32px;
-  background: var(--cursor-bg-muted, rgba(255, 255, 255, 0.02));
-  border-radius: var(--cursor-radius-md, 6px);
-  color: var(--cursor-text-muted, #52525b);
-}
-
-.welcome-recent-item-icon svg {
-  width: 16px;
-  height: 16px;
-}
-
-.welcome-recent-item-content {
+.welcome-action-label {
   flex: 1;
   min-width: 0;
+  color: var(--mc-text-primary);
 }
 
-.welcome-recent-item-name {
-  font-size: 13px;
-  font-weight: 500;
-  color: var(--cursor-text-secondary, #a1a1aa);
-  white-space: nowrap;
+.welcome-recent-name {
+  flex-shrink: 0;
+  max-width: 40%;
+  color: var(--mc-text-primary);
   overflow: hidden;
   text-overflow: ellipsis;
-}
-
-.welcome-recent-item:hover .welcome-recent-item-name {
-  color: var(--cursor-text-primary, #fafafa);
-}
-
-.welcome-recent-item-path {
-  font-size: 11px;
-  color: var(--cursor-text-muted, #52525b);
   white-space: nowrap;
+}
+
+.welcome-recent-path {
+  flex: 1;
+  min-width: 0;
+  color: var(--mc-text-muted);
+  font-size: var(--mc-fs-sm);
   overflow: hidden;
   text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-/* 底部信息 */
+.welcome-recent-time {
+  flex-shrink: 0;
+  color: var(--mc-text-muted);
+  font-size: var(--mc-fs-xs);
+  font-variant-numeric: tabular-nums;
+}
+
 .welcome-footer {
-  position: absolute;
-  bottom: 24px;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 24px;
-  font-size: 11px;
-  color: var(--cursor-text-muted, #52525b);
-  z-index: 1;
+  gap: var(--mc-space-2) var(--mc-space-4);
+  padding: var(--mc-space-3) var(--mc-space-2) 0;
+  border-top: 1px solid var(--mc-border-subtle);
+  color: var(--mc-text-muted);
+  font-size: var(--mc-fs-xs);
 }
 
-.welcome-footer a {
-  color: var(--cursor-text-tertiary, #71717a);
-  text-decoration: none;
-  transition: color var(--cursor-duration-fast, 100ms) var(--cursor-ease-out);
+.welcome-hint {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--mc-space-1-5);
+  white-space: nowrap;
 }
 
-.welcome-footer a:hover {
-  color: var(--cursor-text-secondary, #a1a1aa);
-}
-
-.welcome-footer-divider {
-  width: 1px;
-  height: 12px;
-  background: var(--cursor-border-subtle, rgba(255, 255, 255, 0.04));
-}
-
-/* 响应式 */
-@media (max-width: 640px) {
-  .welcome-page {
-    padding: 32px 16px;
-  }
-
-  .welcome-title {
-    font-size: 24px;
-  }
-
-  .welcome-actions {
-    max-width: 100%;
-  }
-
-  .welcome-action {
-    padding: 12px 16px;
-  }
-
-  .welcome-action-icon {
-    width: 36px;
-    height: 36px;
-  }
+.welcome-version {
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
 }

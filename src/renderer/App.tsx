@@ -651,8 +651,13 @@ const App: React.FC = () => {
               </EditorErrorBoundary>
             ) : (
               <WelcomePage
+                hasWorkspace={Boolean(workspace.workspaceRoot)}
+                workspaceName={workspace.workspaceRoot ? workspace.workspaceName : undefined}
                 onOpenAI={() => layout.setShowAI(true)}
-                onQuickOpen={() => setShowCommandPalette(true)}
+                onQuickOpen={() => {
+                  setCommandPaletteMode("files");
+                  setShowCommandPalette(true);
+                }}
                 onOpenTerminal={() => {
                   layout.setShowBottomPanel(true);
                   layout.setBottomPanelTab("terminal");
