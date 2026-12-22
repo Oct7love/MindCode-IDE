@@ -147,10 +147,3 @@
 .context-chip:hover {
   background: var(--mc-bg-hover);
 }
-
-/* 对话历史面板 */
-.conv-list-panel {
-  background: var(--mc-bg-elevated);
-  border-left: 1px solid var(--mc-border-default);
-  box-shadow: var(--mc-shadow-overlay);
-}

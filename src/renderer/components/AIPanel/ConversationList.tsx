@@ -1,4 +1,5 @@
 import React, { useState, useRef, useEffect, useCallback, memo } from "react";
+import { McIcons } from "../McIcons";
 import type { Conversation } from "../../stores";
 import { useAIStore } from "../../stores";
 import "./ConversationList.css";
@@ -71,7 +72,7 @@ const ConversationItem: React.FC<ConversationItemProps> = memo(
 
     return (
       <div className={`conv-item ${isActive ? "active" : ""}`} onClick={onSelect}>
-        <div className="conv-item-icon">💬</div>
+        <McIcons.Message size={14} className="conv-item-icon" />
         <div className="conv-item-content">
           {isEditing ? (
             <input
@@ -202,7 +203,7 @@ export const ConversationList: React.FC<ConversationListProps> = memo(({ isOpen,
         <div className="conv-list-body">
           {conversations.length === 0 ? (
             <div className="conv-list-empty">
-              <span className="conv-list-empty-icon">💬</span>
+              <McIcons.Message size={18} className="conv-list-empty-icon" />
               <span>没有历史对话</span>
             </div>
           ) : (

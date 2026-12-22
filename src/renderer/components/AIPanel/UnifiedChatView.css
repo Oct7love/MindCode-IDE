@@ -134,81 +134,70 @@
   }
 }
 
-/* 确认对话框 */
+/* === 工具执行确认 === */
 .unified-confirm-overlay {
-  position: fixed;
+  position: absolute;
   inset: 0;
+  z-index: var(--z-modal);
+  display: grid;
+  place-items: center;
+  padding: var(--mc-space-3);
   background: var(--mc-bg-scrim);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  z-index: 9999;
 }
+
 .unified-confirm-dialog {
-  background: var(--mc-bg-elevated);
-  border: 1px solid var(--mc-border-default);
-  border-radius: var(--mc-radius-lg);
-  box-shadow: var(--mc-shadow-overlay);
-  width: 90%;
-  max-width: 440px;
-  max-height: 60vh;
-  overflow: hidden;
   display: flex;
   flex-direction: column;
+  width: 100%;
+  max-width: 420px;
+  max-height: 60vh;
+  background: var(--mc-bg-overlay);
+  border-radius: var(--mc-radius-xl);
+  box-shadow: var(--mc-shadow-overlay);
+  overflow: hidden;
 }
+
 .unified-confirm-title {
-  padding: 12px;
-  font-size: 13px;
-  font-weight: 600;
+  display: flex;
+  align-items: center;
+  gap: var(--mc-space-2);
+  padding: var(--mc-space-3) var(--mc-space-3) var(--mc-space-1);
   color: var(--mc-text-primary);
-  border-bottom: 1px solid var(--mc-border-subtle);
+  font-size: var(--mc-fs-md);
+  font-weight: 600;
 }
+
+.unified-confirm-title > svg {
+  flex-shrink: 0;
+  color: var(--mc-warning);
+}
+
 .unified-confirm-tool {
-  padding: 8px 12px;
-  font-size: 12px;
-  color: var(--mc-accent);
-  background: var(--mc-bg-elevated);
+  padding: 0 var(--mc-space-3) var(--mc-space-2);
+  color: var(--mc-text-secondary);
+  font-size: var(--mc-fs-sm);
 }
+
 .unified-confirm-args {
   flex: 1;
-  overflow-y: auto;
-  margin: 0;
-  padding: 10px 12px;
-  font-family: var(--mc-font-mono);
-  font-size: 11px;
-  line-height: 1.5;
-  color: var(--mc-text-secondary);
-  background: var(--mc-bg-sidebar);
-  white-space: pre-wrap;
-  word-break: break-all;
+  min-height: 0;
   max-height: 200px;
+  margin: 0 var(--mc-space-3);
+  padding: var(--mc-space-2);
+  background: var(--mc-bg-app);
+  border-radius: var(--mc-radius-md);
+  color: var(--mc-text-secondary);
+  font-family: var(--mc-font-mono);
+  font-size: var(--mc-fs-xs);
+  line-height: 1.5;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
+
 .unified-confirm-actions {
   display: flex;
   justify-content: flex-end;
-  gap: 6px;
-  padding: 10px 12px;
-  border-top: 1px solid var(--mc-border-subtle);
-}
-.unified-confirm-actions button {
-  padding: 5px 12px;
-  font-size: 12px;
-  border-radius: var(--mc-radius-sm);
-  cursor: pointer;
-}
-.unified-confirm-actions button:first-child {
-  background: transparent;
-  border: 1px solid var(--mc-border-default);
-  color: var(--mc-text-secondary);
-}
-.unified-confirm-actions button:first-child:hover {
-  background: var(--mc-bg-hover);
-}
-.unified-confirm-actions button.primary {
-  background: var(--mc-accent);
-  border: none;
-  color: white;
-}
-.unified-confirm-actions button.primary:hover {
-  background: var(--mc-accent-hover);
+  gap: var(--mc-space-2);
+  padding: var(--mc-space-3);
 }

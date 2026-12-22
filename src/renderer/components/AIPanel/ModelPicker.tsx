@@ -1,36 +1,28 @@
 import React, { useState, useRef, useEffect, useCallback, memo } from "react";
 import ReactDOM from "react-dom";
 import "./ModelPicker.css";
-import { MODEL_CATALOG, PROVIDER_NAMES } from "@shared/models/catalog";
+import { MODEL_CATALOG, PROVIDER_NAMES, type ModelFamily } from "@shared/models/catalog";
+import { McIcons } from "../McIcons";
+import { ModelGlyph } from "./ModelGlyph";
 
 export interface ModelInfo {
   id: string;
   name: string;
-  icon: string;
+  /** 模型家族，决定名称前的几何标记 */
+  family: ModelFamily;
   desc: string;
   provider: string;
   toolCapable?: boolean;
 }
 
-/** 按型号名里的关键词选图标（不写死模型 ID，目录变了这里不用改） */
-function iconFor(label: string): string {
-  const icons: [string, string][] = [
-    ["Fable", "✨"],
-    ["Opus", "🧠"],
-    ["Sonnet", "💡"],
-    ["Haiku", "⚡"],
-    ["Astra", "🌟"],
-    ["Sol", "☀️"],
-    ["Luna", "🌙"],
-  ];
-  return icons.find(([key]) => label.includes(key))?.[1] ?? "🤖";
-}
+/** 下拉层的宽度（规格：240–268px） */
+const DROPDOWN_WIDTH = 268;
 
-// 模型清单来自统一的模型目录（src/shared/models/catalog.ts），这里只补上界面用的图标
+// 模型清单来自统一的模型目录（src/shared/models/catalog.ts）
 export const MODELS: ModelInfo[] = MODEL_CATALOG.map((m) => ({
   id: m.id,
   name: m.label,
-  icon: iconFor(m.label),
+  family: m.family,
   desc: m.desc,
   provider: PROVIDER_NAMES[m.family],
   toolCapable: m.capabilities.tools,
@@ -44,6 +36,7 @@ interface ModelPickerProps {
   onModelChange: (model: string) => void;
   whitelist?: string[];
   disabled?: boolean;
+  /** 已不起作用：触发器总是显示完整型号名，太长时省略 */
   compact?: boolean;
   isResizing?: boolean;
 }
@@ -91,7 +84,7 @@ const Dropdown: React.FC<DropdownProps> = ({ anchorRef, models, current, onSelec
   const getStyle = (): React.CSSProperties => {
     if (!anchorRef.current) return {};
     const rect = anchorRef.current.getBoundingClientRect();
-    const dropdownWidth = 320;
+    const dropdownWidth = DROPDOWN_WIDTH;
     const overflowRight = rect.left + dropdownWidth > window.innerWidth;
     return {
       position: "fixed",
@@ -111,16 +104,12 @@ const Dropdown: React.FC<DropdownProps> = ({ anchorRef, models, current, onSelec
           role="option"
           aria-selected={m.id === current}
         >
-          <span className="ai-model-option-icon">{m.icon}</span>
+          <ModelGlyph family={m.family} />
           <div className="ai-model-option-info">
             <span className="ai-model-option-name">{m.name}</span>
             <span className="ai-model-option-desc">{m.desc}</span>
           </div>
-          {m.id === current && (
-            <svg viewBox="0 0 16 16" width="14" height="14" fill="currentColor">
-              <path d="M13.78 4.22a.75.75 0 010 1.06l-7.25 7.25a.75.75 0 01-1.06 0L2.22 9.28a.75.75 0 011.06-1.06L6 10.94l6.72-6.72a.75.75 0 011.06 0z" />
-            </svg>
-          )}
+          {m.id === current && <McIcons.Check size={13} className="ai-model-option-check" />}
         </button>
       ))}
     </div>,
@@ -129,7 +118,7 @@ const Dropdown: React.FC<DropdownProps> = ({ anchorRef, models, current, onSelec
 };
 
 export const ModelPicker: React.FC<ModelPickerProps> = memo(
-  ({ model, onModelChange, whitelist, disabled, compact, isResizing }) => {
+  ({ model, onModelChange, whitelist, disabled, isResizing }) => {
     const [open, setOpen] = useState(false);
     const btnRef = useRef<HTMLButtonElement>(null);
     const models = whitelist ? MODELS.filter((m) => whitelist.includes(m.id)) : MODELS;
@@ -170,22 +159,13 @@ export const ModelPicker: React.FC<ModelPickerProps> = memo(
           onClick={handleToggle}
           disabled={disabled}
           type="button"
+          title={`模型：${current.name}`}
           aria-expanded={open}
           aria-haspopup="listbox"
         >
-          <span className="ai-model-icon">{current.icon}</span>
-          <span className="ai-model-name">
-            {compact ? current.name.split(" ")[0] : current.name}
-          </span>
-          <svg
-            className={`ai-model-chevron ${open ? "open" : ""}`}
-            viewBox="0 0 16 16"
-            width="12"
-            height="12"
-            fill="currentColor"
-          >
-            <path d="M4 6l4 4 4-4z" />
-          </svg>
+          <ModelGlyph family={current.family} size={13} />
+          <span className="ai-model-name">{current.name}</span>
+          <McIcons.ChevronDown size={11} className={`ai-model-chevron${open ? " open" : ""}`} />
         </button>
         {open && (
           <Dropdown

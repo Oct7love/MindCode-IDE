@@ -138,24 +138,6 @@ body {
   color: var(--color-accent-primary);
 }
 
-/* 模型选择器 */
-.model-picker,
-.ai-model-select {
-  background: var(--color-bg-base);
-  border-color: var(--color-border);
-  color: var(--color-text-secondary);
-}
-
-.model-picker:hover,
-.ai-model-select:hover {
-  border-color: var(--color-border-strong);
-}
-
-.model-picker:focus,
-.ai-model-select:focus {
-  border-color: var(--color-accent-primary);
-}
-
 /* ============================================
  * 滚动条主题同步
  * ============================================ */

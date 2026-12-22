@@ -307,34 +307,6 @@ body {
   color: #a78bfa !important;
 }
 
-/* 模型选择器 */
-.model-picker,
-.ai-model-select {
-  height: 28px !important;
-  padding: 0 10px !important;
-  background: var(--premium-bg-deep) !important;
-  border: 1px solid var(--premium-border) !important;
-  border-radius: 6px !important;
-  color: var(--premium-text-secondary) !important;
-  font-size: 12px !important;
-  font-weight: 500 !important;
-  cursor: pointer !important;
-  transition: all 0.15s !important;
-}
-
-.model-picker:hover,
-.ai-model-select:hover {
-  border-color: var(--premium-border-hover) !important;
-  background: var(--premium-bg-elevated) !important;
-}
-
-.model-picker:focus,
-.ai-model-select:focus {
-  border-color: var(--premium-accent) !important;
-  box-shadow: 0 0 0 2px rgba(139, 92, 246, 0.1) !important;
-  outline: none !important;
-}
-
 /* ============================================
  * 滚动条 - 超窄极简风格
  * ============================================ */
@@ -590,14 +562,6 @@ body {
 /* 模式按钮紧凑 */
 .mode-button,
 .context-button {
-  height: 24px !important;
-  padding: 0 8px !important;
-  font-size: 11px !important;
-  border-radius: 5px !important;
-}
-
-.model-picker,
-.ai-model-select {
   height: 24px !important;
   padding: 0 8px !important;
   font-size: 11px !important;
