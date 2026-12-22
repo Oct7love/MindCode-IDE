@@ -3,8 +3,16 @@
  * 简易实现，支持基本的命令执行
  */
 
-import React, { useState, useRef, useEffect, useCallback } from "react";
+import React, {
+  useState,
+  useRef,
+  useEffect,
+  useCallback,
+  forwardRef,
+  useImperativeHandle,
+} from "react";
 import { getRawErrorMessage } from "../../shared/utils/errors";
+import "./Terminal.css";
 
 interface TerminalLine {
   id: string;
@@ -16,18 +24,19 @@ interface TerminalLine {
 interface TerminalProps {
   workspacePath: string | null;
   isVisible: boolean;
-  onClose: () => void;
 }
 
-export const Terminal: React.FC<TerminalProps> = ({ workspacePath, isVisible, onClose }) => {
-  const [lines, setLines] = useState<TerminalLine[]>([
-    {
-      id: "1",
-      type: "system",
-      content: "MindCode Terminal - 输入命令开始使用",
-      timestamp: new Date(),
-    },
-  ]);
+/** 供底部面板的“清空”按钮调用 */
+export interface TerminalHandle {
+  clear: () => void;
+}
+
+export const Terminal = forwardRef<TerminalHandle, TerminalProps>(function Terminal(
+  { workspacePath, isVisible },
+  ref,
+) {
+  const [lines, setLines] = useState<TerminalLine[]>([]);
+  useImperativeHandle(ref, () => ({ clear: () => setLines([]) }), []);
   const [input, setInput] = useState("");
   const [history, setHistory] = useState<string[]>([]);
   const [historyIndex, setHistoryIndex] = useState(-1);
@@ -87,14 +96,7 @@ export const Terminal: React.FC<TerminalProps> = ({ workspacePath, isVisible, on
 
       // clear / cls 命令
       if (trimmedCmd === "clear" || trimmedCmd === "cls") {
-        setLines([
-          {
-            id: Date.now().toString(),
-            type: "system",
-            content: "Terminal cleared",
-            timestamp: new Date(),
-          },
-        ]);
+        setLines([]);
         setIsExecuting(false);
         return;
       }
@@ -191,14 +193,7 @@ export const Terminal: React.FC<TerminalProps> = ({ workspacePath, isVisible, on
       } else if (e.key === "l" && e.ctrlKey) {
         // Ctrl+L 清屏
         e.preventDefault();
-        setLines([
-          {
-            id: Date.now().toString(),
-            type: "system",
-            content: "Terminal cleared",
-            timestamp: new Date(),
-          },
-        ]);
+        setLines([]);
       }
     },
     [input, history, historyIndex, isExecuting, executeCommand, addLine],
@@ -211,46 +206,6 @@ export const Terminal: React.FC<TerminalProps> = ({ workspacePath, isVisible, on
 
   return (
     <div className="terminal-panel">
-      <div className="terminal-header">
-        <div className="terminal-tabs">
-          <div className="terminal-tab active">
-            <span className="terminal-tab-icon">
-              <svg viewBox="0 0 16 16" fill="currentColor" width="14" height="14">
-                <path d="M14.5 2h-13l-.5.5v11l.5.5h13l.5-.5v-11l-.5-.5zM14 13H2V3h12v10z" />
-                <path d="M4 5l4 3-4 3v-6z" />
-                <path d="M8 11h4v1H8z" />
-              </svg>
-            </span>
-            <span className="terminal-tab-label">终端</span>
-          </div>
-        </div>
-        <div className="terminal-actions">
-          <button
-            className="terminal-action-btn"
-            onClick={() =>
-              setLines([
-                {
-                  id: Date.now().toString(),
-                  type: "system",
-                  content: "Terminal cleared",
-                  timestamp: new Date(),
-                },
-              ])
-            }
-            title="清空终端"
-          >
-            <svg viewBox="0 0 16 16" fill="currentColor" width="14" height="14">
-              <path d="M10 3h3v1h-1v9l-1 1H5l-1-1V4H3V3h3V2a1 1 0 0 1 1-1h2a1 1 0 0 1 1 1v1zM9 2H7v1h2V2zM5 4v9h6V4H5z" />
-            </svg>
-          </button>
-          <button className="terminal-action-btn" onClick={onClose} title="关闭终端">
-            <svg viewBox="0 0 16 16" fill="currentColor" width="14" height="14">
-              <path d="M8 8.707l3.646 3.647.708-.707L8.707 8l3.647-3.646-.707-.708L8 7.293 4.354 3.646l-.707.708L7.293 8l-3.646 3.646.707.708L8 8.707z" />
-            </svg>
-          </button>
-        </div>
-      </div>
-
       <div className="terminal-content" ref={scrollRef} onClick={() => inputRef.current?.focus()}>
         {lines.map((line) => (
           <div key={line.id} className={`terminal-line terminal-line-${line.type}`}>
@@ -281,6 +236,6 @@ export const Terminal: React.FC<TerminalProps> = ({ workspacePath, isVisible, on
       </div>
     </div>
   );
-};
+});
 
 export default Terminal;

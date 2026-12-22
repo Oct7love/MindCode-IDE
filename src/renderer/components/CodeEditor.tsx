@@ -35,7 +35,7 @@ import htmlWorker from "monaco-editor/esm/vs/language/html/html.worker?worker";
 import tsWorker from "monaco-editor/esm/vs/language/typescript/ts.worker?worker";
 import { OBSIDIAN_MONACO_THEME } from "../services/monacoObsidianTheme";
 import { DEFAULT_THEME_ID, buildMonacoTheme, monacoThemeName } from "../services/monacoTheme";
-import { countMarkers, useMarkerStore } from "../stores/useMarkerStore";
+import { toProblems, useMarkerStore } from "../stores/useMarkerStore";
 
 self.MonacoEnvironment = {
   getWorker: function (_moduleId: string, label: string) {
@@ -415,9 +415,18 @@ export const CodeEditor = forwardRef<CodeEditorHandle, CodeEditorProps>(function
     };
     window.addEventListener("theme-changed", handleThemeChange as EventListener);
 
-    // 诊断计数：供状态栏显示错误 / 警告数
+    // 诊断：供状态栏显示错误 / 警告数、“问题”面板列出明细。
+    // 模型没有文件地址（inmemory://），用 modelsRef 把模型换回文件路径。
+    const pathOfModel = (uri: string): string | undefined => {
+      for (const [path, model] of modelsRef.current) {
+        if (!model.isDisposed() && model.uri.toString() === uri) return path;
+      }
+      return undefined;
+    };
     const publishMarkers = (): void =>
-      useMarkerStore.getState().setCounts(countMarkers(monaco.editor.getModelMarkers({})));
+      useMarkerStore
+        .getState()
+        .setProblems(toProblems(monaco.editor.getModelMarkers({}), pathOfModel));
     publishMarkers();
     const markerSubscription = monaco.editor.onDidChangeMarkers(publishMarkers);
 
@@ -537,7 +546,7 @@ export const CodeEditor = forwardRef<CodeEditorHandle, CodeEditorProps>(function
       editor.dispose();
       window.removeEventListener("theme-changed", handleThemeChange as EventListener);
       markerSubscription.dispose();
-      useMarkerStore.getState().setCounts({ errors: 0, warnings: 0 });
+      useMarkerStore.getState().setProblems([]);
     };
   }, []);
 
