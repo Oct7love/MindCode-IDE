@@ -36,7 +36,7 @@ const baseColors = {
 
 export const themes: EditorTheme[] = [
   {
-    name: "MindCode Dark",
+    name: "MindCode Obsidian",
     base: "vs-dark",
     colors: {
       ...baseColors.dark,

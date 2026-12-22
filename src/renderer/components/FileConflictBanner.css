@@ -1,0 +1,29 @@
+/* 文件冲突提示条：横在编辑器上方 */
+.file-conflict-banner {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--mc-space-2);
+  min-height: 34px;
+  padding: var(--mc-space-1) var(--mc-space-3);
+  background: var(--mc-warning-bg);
+  border-bottom: 1px solid var(--mc-border-subtle);
+  color: var(--mc-text-primary);
+  font-size: var(--mc-fs-sm);
+}
+
+.file-conflict-banner > svg {
+  flex-shrink: 0;
+  color: var(--mc-warning);
+}
+
+.file-conflict-text {
+  flex: 1;
+  min-width: 160px;
+}
+
+.file-conflict-banner .mc-button {
+  height: 22px;
+  padding: 0 var(--mc-space-2);
+}

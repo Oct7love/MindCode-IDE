@@ -28,6 +28,7 @@ import {
 import { startPeriodicCleanup } from "./services/bugFixes";
 import { blockUnloadIfUnsaved } from "./services/unsavedChanges";
 import { SearchPanel } from "./components/SearchPanel";
+import { FileConflictBanner } from "./components/FileConflictBanner";
 import { SettingsView } from "./components/SettingsView";
 
 // Layout Components
@@ -625,51 +626,21 @@ const App: React.FC = () => {
             {activeFile ? (
               <EditorErrorBoundary>
                 {activeFile.conflictDiskContent !== undefined && (
-                  <div
-                    data-testid="file-conflict-banner"
-                    style={{
-                      display: "flex",
-                      gap: 8,
-                      alignItems: "center",
-                      padding: "6px 10px",
-                      background: "var(--color-bg-hover)",
-                      borderBottom: "1px solid var(--color-border)",
-                      fontSize: 12,
-                    }}
-                  >
-                    <span>磁盘文件已被外部修改，本地有未保存更改。</span>
-                    <button
-                      type="button"
-                      data-testid="file-conflict-reload"
-                      onClick={() =>
-                        useFileStore
-                          .getState()
-                          .reloadFromDisk(activeFile.id, activeFile.conflictDiskContent!)
-                      }
-                    >
-                      Reload
-                    </button>
-                    <button
-                      type="button"
-                      data-testid="file-conflict-keep"
-                      onClick={() => useFileStore.getState().clearConflict(activeFile.id)}
-                    >
-                      Keep local
-                    </button>
-                    <button
-                      type="button"
-                      data-testid="file-conflict-compare"
-                      onClick={() =>
-                        layout.openDiffPanel?.({
-                          path: activeFile.path,
-                          originalContent: activeFile.conflictDiskContent!,
-                          modifiedContent: activeFile.content,
-                        })
-                      }
-                    >
-                      Compare
-                    </button>
-                  </div>
+                  <FileConflictBanner
+                    onReload={() =>
+                      useFileStore
+                        .getState()
+                        .reloadFromDisk(activeFile.id, activeFile.conflictDiskContent!)
+                    }
+                    onKeep={() => useFileStore.getState().clearConflict(activeFile.id)}
+                    onCompare={() =>
+                      layout.openDiffPanel?.({
+                        path: activeFile.path,
+                        originalContent: activeFile.conflictDiskContent!,
+                        modifiedContent: activeFile.content,
+                      })
+                    }
+                  />
                 )}
                 <CodeEditor
                   ref={editor.editorRef}
