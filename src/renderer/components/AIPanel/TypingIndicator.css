@@ -31,14 +31,7 @@
 }
 
 .typing-dot {
-  background: var(
-    --gradient-ai,
-    linear-gradient(
-      135deg,
-      var(--color-accent-ai, #8b5cf6) 0%,
-      var(--color-accent-primary, #3b82f6) 100%
-    )
-  );
+  background: var(--mc-accent);
   border-radius: 50%;
   animation: typingBounce 1.4s ease-in-out infinite;
 }
@@ -74,7 +67,7 @@
 .typing-pulse-ring {
   position: absolute;
   inset: 0;
-  border: 2px solid rgba(139, 92, 246, 0.3);
+  border: 2px solid var(--mc-accent-subtle);
   border-radius: 50%;
   animation: typingPulseRing 1.5s ease-out infinite;
 }
@@ -86,14 +79,7 @@
   width: 8px;
   height: 8px;
   margin: -4px 0 0 -4px;
-  background: var(
-    --gradient-ai,
-    linear-gradient(
-      135deg,
-      var(--color-accent-ai, #8b5cf6) 0%,
-      var(--color-accent-primary, #3b82f6) 100%
-    )
-  );
+  background: var(--mc-accent);
   border-radius: 50%;
   animation: typingPulseDot 1.5s ease-in-out infinite;
 }
@@ -147,7 +133,7 @@
 }
 
 .typing-cursor-block {
-  color: var(--color-accent-ai, #8b5cf6);
+  color: var(--mc-accent);
   animation: typingCursorBlink 1s step-end infinite;
 }
 
@@ -176,7 +162,7 @@
 /* Label */
 .typing-label {
   font-size: var(--font-size-sm, 12px);
-  color: var(--color-text-muted, #71717a);
+  color: var(--mc-text-muted);
   margin-left: var(--space-2, 8px);
 }
 

@@ -86,12 +86,12 @@ export const CopyMenu: React.FC<CopyMenuProps> = memo(
     const menuItems: MenuItem[] = [
       {
         id: "plaintext",
-        label: "Copy as Plain Text",
+        label: "复制为纯文本",
         icon: <TextIcon />,
         action: async () => {
           const result = await copyMessage(content, "plaintext");
           if (result.success) {
-            onCopySuccess?.("Plain Text");
+            onCopySuccess?.("纯文本");
           } else {
             onCopyError?.(result.error || "Failed");
           }
@@ -99,7 +99,7 @@ export const CopyMenu: React.FC<CopyMenuProps> = memo(
       },
       {
         id: "markdown",
-        label: "Copy as Markdown",
+        label: "复制为 Markdown",
         icon: <MarkdownIcon />,
         action: async () => {
           const result = await copyMessage(content, "markdown");
@@ -112,14 +112,14 @@ export const CopyMenu: React.FC<CopyMenuProps> = memo(
       },
       {
         id: "code",
-        label: `Copy Code Blocks (${codeBlocks.length})`,
+        label: `复制代码块（${codeBlocks.length}）`,
         icon: <CodeIcon />,
         disabled: !hasCodeBlocks,
         action: async () => {
           if (!hasCodeBlocks) return;
           const result = await copyAllCodeBlocks(content);
           if (result.success) {
-            onCopySuccess?.("Code Blocks");
+            onCopySuccess?.("代码块");
           } else {
             onCopyError?.(result.error || "Failed");
           }
@@ -227,8 +227,8 @@ export const CopyMenu: React.FC<CopyMenuProps> = memo(
           onClick={toggleMenu}
           aria-haspopup="menu"
           aria-expanded={isOpen}
-          aria-label="More copy options"
-          title="More copy options"
+          aria-label="更多复制方式"
+          title="更多复制方式"
         >
           <MoreIcon />
         </button>

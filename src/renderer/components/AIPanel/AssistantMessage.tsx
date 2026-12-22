@@ -336,7 +336,7 @@ export const AssistantMessage: React.FC<AssistantMessageProps> = memo(
             const format = e.shiftKey ? "plaintext" : "markdown";
             copyMessage(message.content, format).then((result) => {
               if (result.success) {
-                handleCopySuccess(e.shiftKey ? "Plain Text" : "Markdown");
+                handleCopySuccess(e.shiftKey ? "纯文本" : "Markdown");
               } else {
                 handleCopyError(result.error || "Copy failed");
               }

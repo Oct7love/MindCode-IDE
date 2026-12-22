@@ -8,6 +8,7 @@
  * - 点击外部自动关闭
  */
 import React, { useState, useCallback, useRef, useEffect, memo } from "react";
+import { formatShortcut } from "../../utils/platform";
 import { copyMessage, copyAllCodeBlocks, extractCodeBlocks } from "./utils/copyService";
 import "./MessageContextMenu.css";
 
@@ -78,15 +79,6 @@ const CodeIcon = () => (
 // 辅助函数
 // ============================================
 
-const isMac = typeof navigator !== "undefined" && /Mac|iPod|iPhone|iPad/.test(navigator.platform);
-
-function formatShortcut(shortcut: string): string {
-  if (isMac) {
-    return shortcut.replace("Ctrl", "⌘").replace("Shift", "⇧").replace("Alt", "⌥");
-  }
-  return shortcut;
-}
-
 // ============================================
 // 主组件
 // ============================================
@@ -105,8 +97,8 @@ export const MessageContextMenu: React.FC<MessageContextMenuProps> = memo(
     const menuItems: MenuItem[] = [
       {
         id: "copy",
-        label: "Copy",
-        shortcut: "Ctrl+C",
+        label: "复制",
+        shortcut: "Mod+C",
         icon: <CopyIcon />,
         action: async () => {
           const result = await copyMessage(content, "markdown");
@@ -119,13 +111,13 @@ export const MessageContextMenu: React.FC<MessageContextMenuProps> = memo(
       },
       {
         id: "plaintext",
-        label: "Copy as Plain Text",
-        shortcut: "Ctrl+Shift+C",
+        label: "复制为纯文本",
+        shortcut: "Mod+Shift+C",
         icon: <TextIcon />,
         action: async () => {
           const result = await copyMessage(content, "plaintext");
           if (result.success) {
-            onCopySuccess?.("Plain Text");
+            onCopySuccess?.("纯文本");
           } else {
             onCopyError?.(result.error || "Failed");
           }
@@ -133,7 +125,7 @@ export const MessageContextMenu: React.FC<MessageContextMenuProps> = memo(
       },
       {
         id: "markdown",
-        label: "Copy as Markdown",
+        label: "复制为 Markdown",
         icon: <MarkdownIcon />,
         dividerAfter: hasCodeBlocks,
         action: async () => {
@@ -149,12 +141,12 @@ export const MessageContextMenu: React.FC<MessageContextMenuProps> = memo(
         ? [
             {
               id: "code",
-              label: `Copy All Code Blocks (${codeBlocks.length})`,
+              label: `复制全部代码块（${codeBlocks.length}）`,
               icon: <CodeIcon />,
               action: async () => {
                 const result = await copyAllCodeBlocks(content);
                 if (result.success) {
-                  onCopySuccess?.("Code Blocks");
+                  onCopySuccess?.("代码块");
                 } else {
                   onCopyError?.(result.error || "Failed");
                 }
