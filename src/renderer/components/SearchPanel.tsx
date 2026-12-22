@@ -1,76 +1,129 @@
-import React, { useState, useCallback, useRef, useEffect } from "react";
+/**
+ * 搜索面板（侧栏）：在工作区文件里搜索文字，可以整批替换。
+ * fs:searchInFiles 返回的 file 是绝对路径，relativePath 是相对工作区的路径；主进程的搜索不分大小写，
+ * “区分大小写”在这里对结果再筛一遍。
+ */
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import type { SearchMatch } from "../../shared/types/ipc";
+import { McIcons } from "./McIcons";
+import "./SearchPanel.css";
 
-interface SearchMatch {
-  line: number;
-  text: string;
-  column: number;
-}
-interface SearchResult {
+const MAX_RESULTS = 200;
+/** 默认展开前几个文件的结果 */
+const EXPANDED_BY_DEFAULT = 5;
+
+interface FileResult {
   filePath: string;
+  name: string;
+  dir: string;
   matches: SearchMatch[];
 }
+
 interface Props {
   workspacePath: string | null;
-  onOpenFile: (path: string, name: string) => void;
+  onOpenFile: (path: string, name: string, position?: { line: number; column: number }) => void;
+}
+
+function toRegExp(query: string, caseSensitive: boolean, capture = false): RegExp {
+  const escaped = query.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  return new RegExp(capture ? `(${escaped})` : escaped, caseSensitive ? "g" : "gi");
+}
+
+function highlight(text: string, query: string, caseSensitive: boolean): React.ReactNode {
+  if (!query) return text;
+  // 按带捕获组的正则拆分后，奇数位就是命中的片段
+  return text.split(toRegExp(query, caseSensitive, true)).map((part, i) =>
+    i % 2 === 1 ? (
+      <mark key={i} className="search-hit">
+        {part}
+      </mark>
+    ) : (
+      part
+    ),
+  );
+}
+
+function groupByFile(hits: SearchMatch[]): FileResult[] {
+  const map = new Map<string, FileResult>();
+  for (const hit of hits) {
+    if (!hit.file) continue;
+    let entry = map.get(hit.file);
+    if (!entry) {
+      const rel = (hit.relativePath || hit.file).replace(/\\/g, "/");
+      const cut = rel.lastIndexOf("/");
+      entry = {
+        filePath: hit.file,
+        name: rel.slice(cut + 1),
+        dir: cut > 0 ? rel.slice(0, cut) : "",
+        matches: [],
+      };
+      map.set(hit.file, entry);
+    }
+    entry.matches.push(hit);
+  }
+  return Array.from(map.values());
 }
 
 export const SearchPanel: React.FC<Props> = ({ workspacePath, onOpenFile }) => {
   const [query, setQuery] = useState("");
-  const [results, setResults] = useState<SearchResult[]>([]);
+  /** 当前结果对应的关键词：高亮、筛选和替换都以它为准，而不是输入框里还没搜的文字 */
+  const [searchedQuery, setSearchedQuery] = useState("");
+  const [hits, setHits] = useState<SearchMatch[]>([]);
   const [searching, setSearching] = useState(false);
-  const [totalMatches, setTotalMatches] = useState(0);
+  const [error, setError] = useState<string | null>(null);
   const [caseSensitive, setCaseSensitive] = useState(false);
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
   const [showReplace, setShowReplace] = useState(false);
   const [replaceText, setReplaceText] = useState("");
   const [replacing, setReplacing] = useState(false);
+  const [replaceFailures, setReplaceFailures] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const requestRef = useRef(0);
 
   useEffect(() => {
     inputRef.current?.focus();
+    return () => {
+      if (timerRef.current) clearTimeout(timerRef.current);
+    };
   }, []);
 
   const doSearch = useCallback(
     async (q: string) => {
+      const request = ++requestRef.current;
       if (!q.trim() || !workspacePath || !window.mindcode?.fs?.searchInFiles) {
-        setResults([]);
-        setTotalMatches(0);
+        setHits([]);
+        setSearchedQuery("");
+        setError(null);
+        setSearching(false);
         return;
       }
       setSearching(true);
+      let found: SearchMatch[] = [];
+      let failure: string | null = null;
       try {
         const res = await window.mindcode.fs.searchInFiles({
           workspacePath,
           query: q,
-          maxResults: 200,
+          maxResults: MAX_RESULTS,
         });
-        if (res?.success && res.data) {
-          const map = new Map<string, SearchResult>();
-          // fs:searchInFiles 的契约就是 SearchMatch[]，原先的 .results 回退与
-          // it.filePath / it.lineContent 都是永远走不到的分支
-          const items = res.data;
-          for (const it of items) {
-            const fp = it.file;
-            if (!fp) continue;
-            if (!map.has(fp)) map.set(fp, { filePath: fp, matches: [] });
-            map.get(fp)!.matches.push({
-              line: it.line || 0,
-              text: it.text,
-              column: it.column || 0,
-            });
-          }
-          const arr = Array.from(map.values());
-          setResults(arr);
-          setTotalMatches(items.length);
-          setExpanded(new Set(arr.slice(0, 5).map((r) => r.filePath)));
-        } else {
-          setResults([]);
-          setTotalMatches(0);
-        }
-      } catch {
-        setResults([]);
+        if (res?.success && res.data) found = res.data;
+        else failure = res?.error || "未知错误";
+      } catch (err) {
+        failure = err instanceof Error ? err.message : String(err);
       }
+      // 更晚发出的搜索已经在路上或已经回来：这次的结果作废
+      if (request !== requestRef.current) return;
+      setHits(found);
+      setSearchedQuery(q);
+      setError(failure);
+      setExpanded(
+        new Set(
+          groupByFile(found)
+            .slice(0, EXPANDED_BY_DEFAULT)
+            .map((r) => r.filePath),
+        ),
+      );
       setSearching(false);
     },
     [workspacePath],
@@ -85,7 +138,19 @@ export const SearchPanel: React.FC<Props> = ({ workspacePath, onOpenFile }) => {
     [doSearch],
   );
 
-  const toggle = (fp: string) =>
+  const searchNow = (): void => {
+    if (timerRef.current) clearTimeout(timerRef.current);
+    void doSearch(query);
+  };
+
+  const results = useMemo(
+    () =>
+      groupByFile(caseSensitive ? hits.filter((hit) => hit.text.includes(searchedQuery)) : hits),
+    [hits, caseSensitive, searchedQuery],
+  );
+  const total = results.reduce((sum, file) => sum + file.matches.length, 0);
+
+  const toggle = (fp: string): void =>
     setExpanded((p) => {
       const n = new Set(p);
       if (n.has(fp)) n.delete(fp);
@@ -93,218 +158,163 @@ export const SearchPanel: React.FC<Props> = ({ workspacePath, onOpenFile }) => {
       return n;
     });
 
-  const open = (fp: string) => {
-    const name = fp.split(/[/\\]/).pop() || "file";
-    onOpenFile(workspacePath ? (workspacePath + "/" + fp).replace(/\\/g, "/") : fp, name);
+  const open = (file: FileResult, match: SearchMatch): void => {
+    onOpenFile(file.filePath.replace(/\\/g, "/"), file.name, {
+      line: match.line,
+      column: match.column,
+    });
   };
 
-  const hl = (t: string, q: string) => {
-    if (!q) return t;
-    try {
-      const e = q.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-      const r = new RegExp("(" + e + ")", caseSensitive ? "g" : "gi");
-      return t.split(r).map((p, i) =>
-        r.test(p) ? (
-          <span key={i} style={{ background: "rgba(255,200,0,0.3)", color: "#fff" }}>
-            {p}
-          </span>
-        ) : (
-          p
-        ),
-      );
-    } catch {
-      return t;
-    }
-  };
-
-  // Replace in a single file
+  /** 替换一个文件；读不到或写不进去返回 false */
   const replaceInFile = useCallback(
-    async (filePath: string) => {
-      if (!workspacePath || !query || !window.mindcode?.fs) return;
-      const fullPath = (workspacePath + "/" + filePath).replace(/\\/g, "/");
-      const readRes = await window.mindcode.fs.readFile(fullPath);
-      if (!readRes?.success || !readRes.data) return;
-      const content = readRes.data as string;
-      const esc = query.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-      const re = new RegExp(esc, caseSensitive ? "g" : "gi");
-      const newContent = content.replace(re, replaceText);
-      if (newContent !== content) {
-        await window.mindcode.fs.writeFile(fullPath, newContent);
-      }
+    async (filePath: string): Promise<boolean> => {
+      const fs = window.mindcode?.fs;
+      if (!fs) return false;
+      const readRes = await fs.readFile(filePath);
+      if (!readRes?.success || typeof readRes.data !== "string") return false;
+      // 用函数给出替换内容：替换文字里的 $& 之类不会被当成特殊记号
+      const next = readRes.data.replace(toRegExp(searchedQuery, caseSensitive), () => replaceText);
+      if (next === readRes.data) return true;
+      const writeRes = await fs.writeFile(filePath, next);
+      return Boolean(writeRes?.success);
     },
-    [workspacePath, query, replaceText, caseSensitive],
+    [searchedQuery, replaceText, caseSensitive],
   );
 
-  // Replace all
   const replaceAll = useCallback(async () => {
-    if (!query || results.length === 0) return;
+    if (!searchedQuery || results.length === 0) return;
     setReplacing(true);
-    for (const fr of results) {
-      await replaceInFile(fr.filePath);
+    let failures = 0;
+    for (const file of results) {
+      const ok = await replaceInFile(file.filePath).catch(() => false);
+      if (!ok) failures++;
     }
+    setReplaceFailures(failures);
     setReplacing(false);
-    doSearch(query); // Refresh results
-  }, [query, results, replaceInFile, doSearch]);
+    void doSearch(searchedQuery);
+  }, [searchedQuery, results, replaceInFile, doSearch]);
 
-  if (!workspacePath)
-    return (
-      <div style={{ padding: 12, fontSize: 12, color: "#888", textAlign: "center" }}>
-        Open a folder first
-      </div>
-    );
+  if (!workspacePath) {
+    return <div className="search-panel search-panel-empty">先打开一个文件夹，再在其中搜索</div>;
+  }
 
-  const inputStyle: React.CSSProperties = {
-    width: "100%",
-    boxSizing: "border-box" as const,
-    background: "var(--vscode-input-background, #1e1e1e)",
-    color: "var(--vscode-input-foreground, #ccc)",
-    border: "1px solid var(--vscode-input-border, #3a3a3a)",
-    borderRadius: 3,
-    padding: "4px 8px",
-    fontSize: 12,
-    outline: "none",
-  };
+  let summary: string;
+  if (error) summary = `搜索失败：${error}`;
+  else if (searching) summary = "正在搜索…";
+  else if (!searchedQuery) summary = "输入关键词开始搜索";
+  else if (total === 0) summary = "没有结果";
+  else {
+    const truncated = hits.length >= MAX_RESULTS ? `（只显示前 ${MAX_RESULTS} 个）` : "";
+    summary = `${total} 个结果，${results.length} 个文件${truncated}`;
+  }
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", height: "100%" }}>
-      <div style={{ padding: "8px 8px 4px" }}>
-        <input
-          ref={inputRef}
-          type="text"
-          value={query}
-          onChange={(e) => onChange(e.target.value)}
-          onKeyDown={(e) => e.key === "Enter" && doSearch(query)}
-          placeholder="Search in files..."
-          style={inputStyle}
-        />
-        {showReplace && (
-          <div style={{ display: "flex", gap: 4, marginTop: 4, alignItems: "center" }}>
+    <div className="search-panel">
+      <div className="search-inputs">
+        <button
+          type="button"
+          className={`mc-icon-button search-replace-toggle${showReplace ? " open" : ""}`}
+          aria-label="替换"
+          aria-expanded={showReplace}
+          title={showReplace ? "收起替换" : "展开替换"}
+          onClick={() => setShowReplace(!showReplace)}
+        >
+          <McIcons.ChevronRight size={14} />
+        </button>
+        <div className="search-fields">
+          <div className="search-field">
             <input
+              ref={inputRef}
               type="text"
-              value={replaceText}
-              onChange={(e) => setReplaceText(e.target.value)}
-              placeholder="Replace with..."
-              style={{ ...inputStyle, flex: 1 }}
+              className="search-input"
+              value={query}
+              placeholder="在文件中搜索"
+              aria-label="在文件中搜索"
+              onChange={(e) => onChange(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && !e.nativeEvent.isComposing) searchNow();
+              }}
             />
             <button
-              onClick={replaceAll}
-              disabled={replacing || results.length === 0}
-              title="Replace All"
-              style={{
-                background: "#0078d4",
-                color: "#fff",
-                border: "none",
-                borderRadius: 2,
-                padding: "3px 8px",
-                fontSize: 11,
-                cursor: "pointer",
-                opacity: results.length === 0 ? 0.5 : 1,
-              }}
+              type="button"
+              className="search-option"
+              aria-pressed={caseSensitive}
+              aria-label="区分大小写"
+              title="区分大小写"
+              onClick={() => setCaseSensitive(!caseSensitive)}
             >
-              {replacing ? "..." : "All"}
+              Aa
             </button>
           </div>
-        )}
-        <div style={{ display: "flex", gap: 4, marginTop: 4, alignItems: "center" }}>
-          <button
-            onClick={() => setShowReplace(!showReplace)}
-            title="Toggle Replace"
-            style={{
-              background: showReplace ? "#0078d4" : "transparent",
-              color: showReplace ? "#fff" : "#888",
-              border: "1px solid #3a3a3a",
-              borderRadius: 2,
-              padding: "1px 6px",
-              fontSize: 11,
-              cursor: "pointer",
-            }}
-          >
-            {showReplace ? "\u25B2" : "\u25BC"} Replace
-          </button>
-          <button
-            onClick={() => setCaseSensitive(!caseSensitive)}
-            title="Match Case"
-            style={{
-              background: caseSensitive ? "#0078d4" : "transparent",
-              color: caseSensitive ? "#fff" : "#888",
-              border: "1px solid #3a3a3a",
-              borderRadius: 2,
-              padding: "1px 6px",
-              fontSize: 11,
-              cursor: "pointer",
-              fontWeight: 600,
-            }}
-          >
-            Aa
-          </button>
-          {totalMatches > 0 && (
-            <span style={{ marginLeft: "auto", fontSize: 11, color: "#888" }}>
-              {totalMatches} results in {results.length} files
-            </span>
+          {showReplace && (
+            <div className="search-field">
+              <input
+                type="text"
+                className="search-input"
+                value={replaceText}
+                placeholder="替换为"
+                aria-label="替换为"
+                onChange={(e) => setReplaceText(e.target.value)}
+              />
+            </div>
           )}
         </div>
       </div>
-      {searching && (
-        <div style={{ padding: 8, fontSize: 12, color: "#888", textAlign: "center" }}>
-          Searching...
-        </div>
-      )}
-      <div style={{ flex: 1, overflow: "auto", fontSize: 12 }}>
-        {!searching && query && results.length === 0 && (
-          <div style={{ padding: 12, color: "#888", textAlign: "center" }}>No results found</div>
+
+      <div className="search-summary">
+        <span className={error ? "search-error" : undefined} role="status">
+          {summary}
+        </span>
+        {showReplace && (
+          <button
+            type="button"
+            className="mc-button search-replace-all"
+            onClick={replaceAll}
+            disabled={replacing || results.length === 0}
+          >
+            {replacing ? "正在替换…" : "全部替换"}
+          </button>
         )}
-        {results.map((fr) => (
-          <div key={fr.filePath}>
-            <div
-              onClick={() => toggle(fr.filePath)}
-              style={{
-                display: "flex",
-                alignItems: "center",
-                gap: 4,
-                padding: "3px 8px",
-                cursor: "pointer",
-                color: "#ccc",
-                fontWeight: 500,
-              }}
-            >
-              <span style={{ fontSize: 10, opacity: 0.6 }}>
-                {expanded.has(fr.filePath) ? "\u25BC" : "\u25B6"}
-              </span>
-              <span
-                style={{
-                  overflow: "hidden",
-                  textOverflow: "ellipsis",
-                  whiteSpace: "nowrap",
-                  flex: 1,
-                }}
+      </div>
+      {replaceFailures > 0 && (
+        <div className="search-summary search-error">有 {replaceFailures} 个文件没有替换成功</div>
+      )}
+
+      <div className="search-results">
+        {results.map((file) => {
+          const isOpen = expanded.has(file.filePath);
+          return (
+            <div key={file.filePath}>
+              <button
+                type="button"
+                className="search-file"
+                aria-expanded={isOpen}
+                title={file.dir ? `${file.dir}/${file.name}` : file.name}
+                onClick={() => toggle(file.filePath)}
               >
-                {fr.filePath.split(/[/\\]/).pop()}
-              </span>
-              <span style={{ color: "#666", fontSize: 10 }}>{fr.matches.length}</span>
+                {isOpen ? <McIcons.ChevronDown size={12} /> : <McIcons.ChevronRight size={12} />}
+                <span className="search-file-name">{file.name}</span>
+                {file.dir && <span className="search-file-dir">{file.dir}</span>}
+                <span className="search-file-count">{file.matches.length}</span>
+              </button>
+              {isOpen &&
+                file.matches.map((m, i) => (
+                  <button
+                    type="button"
+                    key={i}
+                    className="search-match"
+                    title={`第 ${m.line} 行`}
+                    onClick={() => open(file, m)}
+                  >
+                    <span className="search-match-line">{m.line}</span>
+                    <span className="search-match-text">
+                      {highlight(m.text.trim().slice(0, 120), searchedQuery, caseSensitive)}
+                    </span>
+                  </button>
+                ))}
             </div>
-            {expanded.has(fr.filePath) &&
-              fr.matches.map((m, i) => (
-                <div
-                  key={i}
-                  onClick={() => open(fr.filePath)}
-                  title={fr.filePath + ":" + m.line}
-                  style={{
-                    padding: "2px 8px 2px 24px",
-                    cursor: "pointer",
-                    fontFamily: "monospace",
-                    fontSize: 11,
-                    color: "#aaa",
-                    overflow: "hidden",
-                    textOverflow: "ellipsis",
-                    whiteSpace: "nowrap",
-                  }}
-                >
-                  <span style={{ color: "#666", marginRight: 6, fontSize: 10 }}>{m.line}</span>
-                  {hl(m.text.trim().slice(0, 120), query)}
-                </div>
-              ))}
-          </div>
-        ))}
+          );
+        })}
       </div>
     </div>
   );

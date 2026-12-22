@@ -577,7 +577,7 @@ const App: React.FC = () => {
               )}
               {tab === "git" && <GitPanel workspacePath={workspace.workspaceRoot} />}
               {tab === "search" && (
-                <SearchPanel workspacePath={workspace.workspaceRoot} onOpenFile={editor.openFile} />
+                <SearchPanel workspacePath={workspace.workspaceRoot} onOpenFile={openFileAt} />
               )}
               {tab === "debug" && <DebugPanel />}
               {tab === "ext" && <ExtensionsPanel />}
