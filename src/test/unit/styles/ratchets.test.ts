@@ -23,6 +23,12 @@ describe("棘轮", () => {
     expect(total).toBeLessThanOrEqual(IMPORTANT_BASELINE);
   });
 
+  it("编辑器样式表不再强压 Monaco 的配色：只剩撑满宽度那一条 !important，没有颜色字面量", () => {
+    const css = stripComments(readText("src/renderer/styles/editor.css"));
+    expect((css.match(/!important/g) ?? []).length).toBeLessThanOrEqual(1);
+    expect(css.match(/#[0-9a-fA-F]{3,8}\b|rgba?\(|hsla?\(/g) ?? []).toEqual([]);
+  });
+
   it("图标字形不超过基线", () => {
     let total = 0;
     for (const file of reachableFiles()) {

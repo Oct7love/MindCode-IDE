@@ -39,6 +39,56 @@ describe("Obsidian 编辑器配色", () => {
     same("peekViewEditor.background", "--mc-bg-sidebar");
   });
 
+  it("各种浮层（补全、悬停、查找、右键菜单、快速输入、窥视）的底色都是 --mc-bg-overlay，文字是主文字色", () => {
+    for (const key of [
+      "editorWidget.background",
+      "editorSuggestWidget.background",
+      "editorHoverWidget.background",
+      "menu.background",
+      "quickInput.background",
+      "peekViewResult.background",
+      "peekViewTitle.background",
+    ]) {
+      same(key, "--mc-bg-overlay");
+    }
+    for (const key of [
+      "editorWidget.foreground",
+      "editorSuggestWidget.foreground",
+      "editorHoverWidget.foreground",
+      "menu.foreground",
+      "quickInput.foreground",
+      "input.foreground",
+    ]) {
+      same(key, "--mc-text-primary");
+    }
+    same("input.background", "--mc-bg-input");
+    same("input.placeholderForeground", "--mc-text-muted");
+  });
+
+  it("浮层里的当前项用强调色的淡底，命中的字用强调色；焦点边框是焦点色", () => {
+    for (const key of [
+      "editorSuggestWidget.selectedBackground",
+      "list.activeSelectionBackground",
+      "list.focusBackground",
+      "menu.selectionBackground",
+      "quickInputList.focusBackground",
+      "inputOption.activeBackground",
+    ]) {
+      expect(norm(colors[key]), key).toBe("#7c86ff21");
+    }
+    for (const key of ["editorSuggestWidget.highlightForeground", "list.highlightForeground"]) {
+      same(key, "--mc-accent");
+    }
+    expect(norm(colors.focusBorder)).toBe("#7c86ff7a");
+    expect(norm(colors["list.hoverBackground"])).toBe("#ffffff0b");
+  });
+
+  it("错误与警告的波浪线用语义色，不靠样式表里的图片", () => {
+    same("editorError.foreground", "--mc-danger");
+    same("editorWarning.foreground", "--mc-warning");
+    same("editorInfo.foreground", "--mc-accent");
+  });
+
   it("Diff 红绿与滚动条滑块", () => {
     expect(norm(colors["diffEditor.insertedTextBackground"])).toBe("#3fb95026");
     expect(norm(colors["diffEditor.removedTextBackground"])).toBe("#f8514926");

@@ -2,8 +2,10 @@ import { describe, it, expect } from "vitest";
 import {
   buildMonacoTheme,
   monacoThemeName,
+  overlayColors,
   toMonacoHex,
 } from "../../../renderer/services/monacoTheme";
+import { OBSIDIAN_PALETTE } from "../../../renderer/services/monacoObsidianTheme";
 
 const HEX = /^#[0-9a-f]{6}([0-9a-f]{2})?$/i;
 
@@ -73,6 +75,47 @@ describe("buildMonacoTheme", () => {
       expect(value, key).toMatch(HEX);
     }
     expect(theme.colors["editorWidget.border"]).toBe("#ffffff17");
+  });
+
+  it("浮层的键与默认主题是同一组：其他主题下补全、悬停、菜单不会退回 Monaco 自带的配色", () => {
+    const light = {
+      "--mc-bg-editor": "#ffffff",
+      "--mc-bg-overlay": "#f6f8fa",
+      "--mc-bg-input": "#ffffff",
+      "--mc-bg-hover": "rgba(0, 0, 0, 0.045)",
+      "--mc-text-primary": "#24292f",
+      "--mc-text-secondary": "#57606a",
+      "--mc-text-muted": "#6e7781",
+      "--mc-accent": "#0969da",
+      "--mc-border-default": "rgba(0, 0, 0, 0.09)",
+      "--mc-border-subtle": "rgba(0, 0, 0, 0.06)",
+      "--mc-border-focus": "rgba(9, 105, 218, 0.48)",
+      "--mc-danger": "#cf222e",
+      "--mc-warning": "#9a6700",
+      "--mc-success": "#1a7f37",
+      "--mc-success-bg": "rgba(26, 127, 55, 0.11)",
+      "--mc-danger-bg": "rgba(207, 34, 46, 0.11)",
+      // 取到的是没解析的写法：选区与当前项的底色要能从强调色自己算出来
+      "--mc-bg-active": "color-mix(in srgb, #0969da 13%, transparent)",
+      "--mc-bg-selection": "color-mix(in srgb, #0969da 22%, transparent)",
+    };
+    const theme = buildMonacoTheme(read(light));
+    const overlayKeys = Object.keys(overlayColors(OBSIDIAN_PALETTE));
+    expect(overlayKeys.length).toBeGreaterThan(40);
+    for (const key of overlayKeys) expect(theme.colors[key], key).toMatch(HEX);
+    for (const key of [
+      "editorWidget.background",
+      "editorSuggestWidget.background",
+      "editorHoverWidget.background",
+      "menu.background",
+      "quickInput.background",
+    ]) {
+      expect(theme.colors[key], key).toBe("#f6f8fa");
+    }
+    expect(theme.colors["editorSuggestWidget.foreground"]).toBe("#24292f");
+    expect(theme.colors["editorSuggestWidget.selectedBackground"]).toBe("#0969da21");
+    expect(theme.colors["editor.selectionBackground"]).toBe("#0969da38");
+    expect(theme.colors["editorError.foreground"]).toBe("#cf222e");
   });
 
   it("读不到底色时退回默认的深色底，不抛错", () => {

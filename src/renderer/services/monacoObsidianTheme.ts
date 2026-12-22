@@ -3,12 +3,32 @@
  * 不导入 monaco-editor，方便测试直接读取；由 CodeEditor 注册为 "mindcode-dark"。
  * 底色必须等于 tokens.css 的 --mc-bg-editor（有守卫测试）。
  */
+import { overlayColors, type OverlayPalette } from "./monacoTheme";
+
 export interface MonacoThemeData {
   base: "vs-dark";
   inherit: true;
   rules: { token: string; foreground: string; fontStyle?: string }[];
   colors: Record<string, string>;
 }
+
+/** tokens.css 里对应变量的十六进制写法（有守卫测试核对） */
+export const OBSIDIAN_PALETTE: OverlayPalette = {
+  overlay: "#1D2029", // --mc-bg-overlay
+  input: "#14171F", // --mc-bg-input
+  border: "#FFFFFF17", // --mc-border-default
+  borderSubtle: "#FFFFFF0F", // --mc-border-subtle
+  focus: "#7C86FF7A", // --mc-border-focus
+  text: "#ECEEF4", // --mc-text-primary
+  textSecondary: "#A6ADBC", // --mc-text-secondary
+  textMuted: "#858D9F", // --mc-text-muted
+  accent: "#7C86FF", // --mc-accent
+  hover: "#FFFFFF0B", // --mc-bg-hover
+  active: "#7C86FF21", // --mc-bg-active
+  danger: "#F85149", // --mc-danger
+  warning: "#D29922", // --mc-warning
+  shadow: "#00000080",
+};
 
 export const OBSIDIAN_MONACO_THEME: MonacoThemeData = {
   base: "vs-dark",
@@ -34,6 +54,8 @@ export const OBSIDIAN_MONACO_THEME: MonacoThemeData = {
     { token: "attribute.value", foreground: "CE9178" },
   ],
   colors: {
+    // 浮层、菜单、输入框、波浪线：与其他主题同一组键
+    ...overlayColors(OBSIDIAN_PALETTE),
     // 画布：与 --mc-bg-editor 一致（有测试核对）
     "editor.background": "#13151A",
     "editorGutter.background": "#13151A",
@@ -61,20 +83,8 @@ export const OBSIDIAN_MONACO_THEME: MonacoThemeData = {
     "editorBracketMatch.background": "#7C86FF24",
     "editorBracketMatch.border": "#7C86FF7A",
     "editorOverviewRuler.border": "#00000000",
-    // 浮层：与 --mc-bg-overlay 一致
-    "editorWidget.background": "#1D2029",
-    "editorWidget.border": "#FFFFFF17",
-    "editorSuggestWidget.background": "#1D2029",
-    "editorSuggestWidget.border": "#FFFFFF17",
-    "editorSuggestWidget.selectedBackground": "#7C86FF2E",
-    "editorSuggestWidget.highlightForeground": "#7C86FF",
-    "editorHoverWidget.background": "#1D2029",
-    "editorHoverWidget.border": "#FFFFFF17",
-    // 窥视
-    "peekView.border": "#7C86FF7A",
+    // 窥视里的编辑器比浮层暗一级
     "peekViewEditor.background": "#0F1115",
-    "peekViewResult.background": "#1D2029",
-    "peekViewTitle.background": "#1D2029",
     // Diff
     "diffEditor.insertedTextBackground": "#3FB95026",
     "diffEditor.removedTextBackground": "#F8514926",

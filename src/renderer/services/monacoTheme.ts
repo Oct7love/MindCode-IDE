@@ -41,6 +41,127 @@ export function toMonacoHex(color: string): string | null {
   return alpha >= 1 ? base : base + byteHex(alpha * 255);
 }
 
+/** 给 #rrggbb 加上透明度；不是六位十六进制时返回 null */
+export function withAlpha(hex: string | null, alpha: number): string | null {
+  return hex && /^#[0-9a-f]{6}$/i.test(hex) ? hex + byteHex(alpha * 255) : null;
+}
+
+/** 浮层配色用到的几种颜色（都已是 Monaco 能用的十六进制；取不到的为 null） */
+export interface OverlayPalette {
+  overlay: string | null;
+  input: string | null;
+  border: string | null;
+  borderSubtle: string | null;
+  focus: string | null;
+  text: string | null;
+  textSecondary: string | null;
+  textMuted: string | null;
+  accent: string | null;
+  hover: string | null;
+  active: string | null;
+  danger: string | null;
+  warning: string | null;
+  /** 浮层投影 */
+  shadow: string;
+}
+
+/**
+ * 补全、悬停、查找、右键菜单、快速输入、窥视等浮层，以及波浪线的配色。
+ * 默认主题与其他主题都从这里取同一组键，所以换主题时不会有哪个浮层退回 Monaco 自带的颜色。
+ */
+export function overlayColors(p: OverlayPalette): Record<string, string> {
+  const entries: [string, string | null][] = [
+    ["foreground", p.text],
+    ["descriptionForeground", p.textSecondary],
+    ["icon.foreground", p.textSecondary],
+    ["focusBorder", p.focus],
+    ["widget.shadow", p.shadow],
+    ["widget.border", p.border],
+    ["toolbar.hoverBackground", p.hover],
+    // 通用小部件：查找栏、重命名框等
+    ["editorWidget.background", p.overlay],
+    ["editorWidget.foreground", p.text],
+    ["editorWidget.border", p.border],
+    ["editorWidget.resizeBorder", p.focus],
+    // 补全
+    ["editorSuggestWidget.background", p.overlay],
+    ["editorSuggestWidget.foreground", p.text],
+    ["editorSuggestWidget.border", p.border],
+    ["editorSuggestWidget.selectedBackground", p.active],
+    ["editorSuggestWidget.selectedForeground", p.text],
+    ["editorSuggestWidget.highlightForeground", p.accent],
+    ["editorSuggestWidget.focusHighlightForeground", p.accent],
+    ["editorSuggestWidgetStatus.foreground", p.textMuted],
+    // 悬停
+    ["editorHoverWidget.background", p.overlay],
+    ["editorHoverWidget.foreground", p.text],
+    ["editorHoverWidget.border", p.border],
+    ["editorHoverWidget.statusBarBackground", p.input],
+    // 输入框与里面的开关
+    ["input.background", p.input],
+    ["input.foreground", p.text],
+    ["input.border", p.border],
+    ["input.placeholderForeground", p.textMuted],
+    ["inputOption.activeBackground", p.active],
+    ["inputOption.activeForeground", p.text],
+    ["inputOption.activeBorder", "#00000000"],
+    ["inputOption.hoverBackground", p.hover],
+    // 列表（补全、快速输入、窥视结果都用它）
+    ["list.hoverBackground", p.hover],
+    ["list.hoverForeground", p.text],
+    ["list.activeSelectionBackground", p.active],
+    ["list.activeSelectionForeground", p.text],
+    ["list.inactiveSelectionBackground", p.active],
+    ["list.focusBackground", p.active],
+    ["list.focusForeground", p.text],
+    ["list.highlightForeground", p.accent],
+    ["list.focusHighlightForeground", p.accent],
+    // 右键菜单
+    ["menu.background", p.overlay],
+    ["menu.foreground", p.text],
+    ["menu.selectionBackground", p.active],
+    ["menu.selectionForeground", p.text],
+    ["menu.separatorBackground", p.borderSubtle],
+    ["menu.border", p.border],
+    // 快速输入（F1）
+    ["quickInput.background", p.overlay],
+    ["quickInput.foreground", p.text],
+    ["quickInputTitle.background", p.overlay],
+    ["quickInputList.focusBackground", p.active],
+    ["quickInputList.focusForeground", p.text],
+    ["pickerGroup.foreground", p.textMuted],
+    ["pickerGroup.border", p.borderSubtle],
+    ["keybindingLabel.background", p.hover],
+    ["keybindingLabel.foreground", p.textSecondary],
+    ["keybindingLabel.border", p.border],
+    ["keybindingLabel.bottomBorder", p.border],
+    // 窥视
+    ["peekView.border", p.focus],
+    ["peekViewEditor.background", p.input],
+    ["peekViewResult.background", p.overlay],
+    ["peekViewResult.selectionBackground", p.active],
+    ["peekViewTitle.background", p.overlay],
+    ["peekViewTitleLabel.foreground", p.text],
+    ["peekViewTitleDescription.foreground", p.textMuted],
+    // 其他
+    ["editorCodeLens.foreground", p.textMuted],
+    ["editorLink.activeForeground", p.accent],
+    ["textLink.foreground", p.accent],
+    ["textLink.activeForeground", p.accent],
+    ["textCodeBlock.background", p.input],
+    // 波浪线
+    ["editorError.foreground", p.danger],
+    ["editorWarning.foreground", p.warning],
+    ["editorInfo.foreground", p.accent],
+    ["editorHint.foreground", p.textMuted],
+  ];
+  const colors: Record<string, string> = {};
+  for (const [key, value] of entries) {
+    if (value) colors[key] = value;
+  }
+  return colors;
+}
+
 function isLight(hex: string): boolean {
   const channel = (i: number): number => {
     const v = parseInt(hex.slice(i, i + 2), 16) / 255;
@@ -55,25 +176,52 @@ export function buildMonacoTheme(read: (name: string) => string): DerivedMonacoT
   const background = hex("--mc-bg-editor") ?? "#1e1e1e";
   const light = isLight(background);
 
+  // 取到的可能是没解析的 color-mix(...)：当前项与选区的底色转不了时，从强调色自己算
+  const accent = hex("--mc-accent");
+  const active = hex("--mc-bg-active") ?? withAlpha(accent, 0.13);
+  const selection = hex("--mc-bg-selection") ?? withAlpha(accent, 0.22);
+  const ink = light ? "#000000" : "#ffffff";
+
   const entries: [string, string | null][] = [
     ["editor.background", background],
     ["editorGutter.background", background],
     ["minimap.background", background],
     ["editor.foreground", hex("--mc-text-primary")],
-    ["editor.lineHighlightBackground", light ? "#00000008" : "#ffffff08"],
+    ["editor.lineHighlightBackground", withAlpha(ink, 0.03)],
     ["editor.lineHighlightBorder", "#00000000"],
+    ["editor.selectionBackground", selection],
+    ["editor.inactiveSelectionBackground", active],
     ["editorLineNumber.foreground", hex("--mc-editor-line-number")],
     ["editorLineNumber.activeForeground", hex("--mc-text-secondary")],
-    ["editorCursor.foreground", hex("--mc-accent")],
-    ["editorWidget.background", hex("--mc-bg-overlay")],
-    ["editorWidget.border", hex("--mc-border-default")],
-    ["editorSuggestWidget.background", hex("--mc-bg-overlay")],
-    ["editorSuggestWidget.border", hex("--mc-border-default")],
-    ["editorHoverWidget.background", hex("--mc-bg-overlay")],
-    ["editorHoverWidget.border", hex("--mc-border-default")],
+    ["editorCursor.foreground", accent],
+    ["editorBracketMatch.background", active],
+    ["editorBracketMatch.border", hex("--mc-border-focus")],
+    ["diffEditor.insertedTextBackground", hex("--mc-success-bg")],
+    ["diffEditor.insertedLineBackground", hex("--mc-success-bg")],
+    ["diffEditor.removedTextBackground", hex("--mc-danger-bg")],
+    ["diffEditor.removedLineBackground", hex("--mc-danger-bg")],
+    ["scrollbar.shadow", "#00000000"],
+    ["scrollbarSlider.background", withAlpha(ink, 0.1)],
+    ["scrollbarSlider.hoverBackground", withAlpha(ink, 0.18)],
+    ["scrollbarSlider.activeBackground", withAlpha(ink, 0.24)],
   ];
 
-  const colors: Record<string, string> = {};
+  const colors: Record<string, string> = overlayColors({
+    overlay: hex("--mc-bg-overlay"),
+    input: hex("--mc-bg-input"),
+    border: hex("--mc-border-default"),
+    borderSubtle: hex("--mc-border-subtle"),
+    focus: hex("--mc-border-focus"),
+    text: hex("--mc-text-primary"),
+    textSecondary: hex("--mc-text-secondary"),
+    textMuted: hex("--mc-text-muted"),
+    accent,
+    hover: hex("--mc-bg-hover") ?? withAlpha(ink, 0.045),
+    active,
+    danger: hex("--mc-danger"),
+    warning: hex("--mc-warning"),
+    shadow: light ? "#00000029" : "#00000080",
+  });
   for (const [key, value] of entries) {
     if (value) colors[key] = value;
   }
