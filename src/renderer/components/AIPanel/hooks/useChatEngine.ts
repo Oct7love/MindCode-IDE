@@ -5,6 +5,7 @@
  * 支持智能模型路由（自动选择 Haiku/Sonnet/Opus）
  */
 import { useCallback, useRef, useEffect } from "react";
+import { contextRefs } from "../contextRefs";
 import { createNamedLogger } from "../../../utils/logger";
 import type {
   AIMode,
@@ -733,6 +734,7 @@ ${thinkingProtocol}`;
         role: "user",
         content: userContent || "(图片)",
         mode,
+        contexts: contextRefs(contexts),
         images: images && images.length > 0 ? images : undefined,
       });
       setLoading(true);
@@ -891,7 +893,12 @@ ${thinkingProtocol}`;
         const nextMsg = dequeueMessage();
         if (nextMsg) {
           setTimeout(() => {
-            addMessage({ role: "user", content: nextMsg.content, mode: nextMsg.mode });
+            addMessage({
+              role: "user",
+              content: nextMsg.content,
+              mode: nextMsg.mode,
+              contexts: contextRefs(nextMsg.contexts),
+            });
             setLoading(true);
             setStreamingText("");
             abortRef.current = false;

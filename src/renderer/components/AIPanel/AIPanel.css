@@ -138,23 +138,6 @@
   color: var(--mc-danger);
 }
 
-/* === 消息覆盖 === */
-.unified-messages {
-  background: var(--mc-bg-sidebar);
-}
-
-/* 用户消息 — 轻背景行，不做气泡 */
-.unified-msg-user .unified-msg-content {
-  background: var(--mc-bg-elevated);
-  border: 1px solid var(--mc-border-default);
-  border-radius: var(--mc-radius-md);
-}
-
-/* AI 头像 */
-.unified-msg-assistant .unified-msg-avatar {
-  background: linear-gradient(135deg, var(--mc-accent), var(--mc-accent));
-}
-
 /* 代码块 */
 .code-block {
   background: #1a1a1a;

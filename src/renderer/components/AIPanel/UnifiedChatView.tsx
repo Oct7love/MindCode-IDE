@@ -4,16 +4,16 @@
  * 逻辑已提取至 hooks/useChatEngine, useComposerState, useScrollAnchor
  */
 import React, { useState, useCallback, memo } from "react";
-import type { ToolCallStatus, ImageAttachment } from "../../stores";
+import type { ToolCallStatus } from "../../stores";
 import { useAIStore } from "../../stores";
 import { useChatEngine, useComposerState, useImageAttachments, useScrollAnchor } from "./hooks";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { EmptyState } from "./EmptyState";
 import { ContextPicker } from "./ContextPicker";
 import { ChatComposer } from "./ChatComposer";
-import { ImagePreview } from "./ImagePreview";
+import { UserMessageBlock } from "./UserMessageBlock";
 import { TOOL_CAPABLE_MODELS } from "./ModelPicker";
-import { MarkdownRenderer } from "../MarkdownRenderer";
+import { McIcons } from "../McIcons";
 import { TypingIndicator } from "./TypingIndicator";
 import { useCopyFeedback } from "./CopyFeedback";
 import { AssistantMessage } from "./AssistantMessage";
@@ -161,48 +161,30 @@ export const UnifiedChatView: React.FC<UnifiedChatViewProps> = memo(({ isResizin
             }}
           />
         )}
-        {displayMessages.slice(1).map((msg, idx) =>
-          msg.role === "assistant" ? (
-            <AssistantMessage
-              key={msg.id}
-              message={msg}
-              isLast={idx === displayMessages.length - 2}
-              thinkingText={msg.isStreaming ? thinkingText : undefined}
-              isThinking={msg.isStreaming ? isThinking : false}
-              streamingThinkingUI={
-                msg.isStreaming && useThinkingUIMode ? thinkingUIData || undefined : undefined
-              }
-              thinkingUIStartTime={
-                msg.isStreaming && useThinkingUIMode ? thinkingUIStartTime : undefined
-              }
-              onCopy={(content) => copy(content, "消息已复制")}
-              onCopyTool={handleCopyTool}
-              onCopySuccess={(format) => copy(msg.content, `${format} 已复制`)}
-            />
-          ) : (
-            <div key={msg.id} className="unified-msg unified-msg-user">
-              <div className="unified-msg-role">You</div>
-              <div className="unified-msg-body">
-                {msg.images && msg.images.length > 0 && (
-                  <div className="unified-msg-images">
-                    {msg.images.map((img: ImageAttachment) => (
-                      <div key={img.id} className="unified-msg-image">
-                        <ImagePreview
-                          src={img.data}
-                          blobUrl={img.blobUrl}
-                          alt={img.name || "图片"}
-                        />
-                      </div>
-                    ))}
-                  </div>
-                )}
-                <div className="unified-msg-content">
-                  <MarkdownRenderer content={msg.content} />
-                </div>
-              </div>
-            </div>
-          ),
-        )}
+        {displayMessages
+          .slice(1)
+          .map((msg, idx) =>
+            msg.role === "assistant" ? (
+              <AssistantMessage
+                key={msg.id}
+                message={msg}
+                isLast={idx === displayMessages.length - 2}
+                thinkingText={msg.isStreaming ? thinkingText : undefined}
+                isThinking={msg.isStreaming ? isThinking : false}
+                streamingThinkingUI={
+                  msg.isStreaming && useThinkingUIMode ? thinkingUIData || undefined : undefined
+                }
+                thinkingUIStartTime={
+                  msg.isStreaming && useThinkingUIMode ? thinkingUIStartTime : undefined
+                }
+                onCopy={(content) => copy(content, "消息已复制")}
+                onCopyTool={handleCopyTool}
+                onCopySuccess={(format) => copy(msg.content, `${format} 已复制`)}
+              />
+            ) : (
+              <UserMessageBlock key={msg.id} message={msg} />
+            ),
+          )}
         {isLoading && !streamingText && !thinkingText && (
           <div className="unified-loading-wrapper">
             <TypingIndicator variant="dots" size="md" />
@@ -215,7 +197,8 @@ export const UnifiedChatView: React.FC<UnifiedChatViewProps> = memo(({ isResizin
             onClick={() => scrollToBottom()}
             aria-label="回到底部"
           >
-            ↓ {isLoading && <span>输出中</span>}
+            <McIcons.ArrowDown size={13} />
+            {isLoading && <span>输出中</span>}
           </button>
         )}
       </div>

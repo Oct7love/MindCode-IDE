@@ -25,8 +25,13 @@ import { CopyFeedback } from "./CopyFeedback";
 import type { ThinkingUIData, AIMode } from "../../stores";
 import { useFileStore } from "../../stores";
 import { cleanCodeForApply, detectFilePath, getExtensionForLanguage } from "./utils/applyService";
+import { McIcons } from "../McIcons";
+import { getPlatform } from "../../utils/platform";
 import "./AssistantMessage.css";
 import "./MessageContextMenu.css";
+
+/** 用户中途停止时，引擎追加在正文末尾的标记 */
+const INTERRUPTED_MARK = "[已停止]";
 
 interface Message {
   id: string;
@@ -103,8 +108,13 @@ export const AssistantMessage: React.FC<AssistantMessageProps> = memo(
       openPreviewFile,
     } = useFileStore();
 
-    const hasError = message.content.startsWith("错误:") || message.content.startsWith("Error:");
-    const wasInterrupted = message.content.includes("[已停止]");
+    const errorMatch = /^(?:错误|Error)[:：]\s*/.exec(message.content);
+    const hasError = errorMatch !== null;
+    const wasInterrupted = message.content.includes(INTERRUPTED_MARK);
+    /** 正文：去掉“错误:”前缀和“[已停止]”标记，它们各有自己的呈现方式 */
+    const bodyText = (hasError ? message.content.slice(errorMatch[0].length) : message.content)
+      .replace(INTERRUPTED_MARK, "")
+      .trimEnd();
 
     // Apply 代码回调 - 流式输出中也可应用（超越 Cursor 的体验）
     const handleApplyCode = useCallback(
@@ -316,8 +326,7 @@ export const AssistantMessage: React.FC<AssistantMessageProps> = memo(
         // 如果是流式输出中，不响应
         if (message.isStreaming) return;
 
-        const isMac = navigator.platform.toUpperCase().indexOf("MAC") >= 0;
-        const modKey = isMac ? e.metaKey : e.ctrlKey;
+        const modKey = getPlatform() === "mac" ? e.metaKey : e.ctrlKey;
 
         // Ctrl/Cmd + C
         if (modKey && e.key === "c") {
@@ -365,11 +374,6 @@ export const AssistantMessage: React.FC<AssistantMessageProps> = memo(
         role="article"
         aria-label="AI 消息"
       >
-        {/* 角色标签 */}
-        <div className="message-role-label">
-          <span className="message-role-ai">✦ Assistant</span>
-        </div>
-
         {/* 消息体 */}
         <div className="message-body">
           {/* Thinking UI 模式：使用结构化 UI */}
@@ -398,18 +402,25 @@ export const AssistantMessage: React.FC<AssistantMessageProps> = memo(
                 />
               )}
 
-              {/* 内容卡片 */}
-              <div className="message-card">
-                <div className="message-content">
-                  <MarkdownRenderer
-                    content={message.content}
-                    onOpenInEditor={handleOpenInEditor}
-                    onApplyCode={handleApplyCode}
-                    onPreviewCode={handlePreviewCode}
-                  />
-                  {message.isStreaming && <span className="streaming-cursor" />}
+              {hasError ? (
+                <div className="message-error" role="alert">
+                  <McIcons.Warning size={14} />
+                  <span className="message-error-text">{bodyText}</span>
                 </div>
-              </div>
+              ) : (
+                <div className="message-card">
+                  <div className="message-content">
+                    <MarkdownRenderer
+                      content={bodyText}
+                      onOpenInEditor={handleOpenInEditor}
+                      onApplyCode={handleApplyCode}
+                      onPreviewCode={handlePreviewCode}
+                    />
+                    {message.isStreaming && <span className="streaming-cursor" />}
+                  </div>
+                </div>
+              )}
+              {wasInterrupted && <div className="message-interrupted">已停止</div>}
             </>
           )}
 
@@ -448,18 +459,18 @@ export const AssistantMessage: React.FC<AssistantMessageProps> = memo(
           {message.plan && (
             <div className="message-plan">
               <div className="plan-header">
-                <span className="plan-icon">📋</span>
+                <McIcons.ListChecks size={14} />
                 <span className="plan-title">{message.plan.title}</span>
               </div>
               <div className="plan-tasks">
                 {message.plan.tasks.slice(0, 4).map((t: { id: string; label: string }) => (
                   <div key={t.id} className="plan-task">
-                    <span className="task-bullet">○</span>
+                    <McIcons.Dot size={10} className="task-bullet" />
                     <span className="task-label">{t.label}</span>
                   </div>
                 ))}
                 {message.plan.tasks.length > 4 && (
-                  <div className="plan-more">+{message.plan.tasks.length - 4} 更多任务</div>
+                  <div className="plan-more">还有 {message.plan.tasks.length - 4} 项</div>
                 )}
               </div>
             </div>
