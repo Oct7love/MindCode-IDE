@@ -545,10 +545,3 @@ body {
   font-size: 11px !important;
   border-radius: 5px !important;
 }
-
-/* Extension icon image */
-.ext-icon-img {
-  width: 18px;
-  height: 18px;
-  border-radius: 2px;
-}

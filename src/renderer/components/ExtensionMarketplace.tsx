@@ -2,8 +2,10 @@
  * 扩展市场组件 - 浏览/搜索/安装/权限确认
  */
 
-import React, { useState, useEffect, useCallback } from "react";
+import React, { useState, useEffect, useCallback, useRef } from "react";
 import { marketplaceService, type ExtensionInfo } from "../../core/plugins/marketplace";
+import { extensionMeta, visibleTags } from "../utils/extensionMeta";
+import { McIcons } from "./McIcons";
 import "./ExtensionMarketplace.css";
 
 /** 权限描述映射 */
@@ -35,21 +37,25 @@ const PermissionConfirmDialog: React.FC<{
 
   return (
     <div className="ext-confirm-overlay" onClick={onCancel}>
-      <div className="ext-confirm-dialog" onClick={(e) => e.stopPropagation()}>
-        <h3>🔒 权限确认</h3>
+      <div
+        className="ext-confirm-dialog"
+        role="alertdialog"
+        aria-modal="true"
+        aria-label="权限确认"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <h3>权限确认</h3>
         <p className="ext-confirm-name">
-          安装 <strong>{ext.displayName}</strong> (v{ext.version}) by {ext.author}
+          安装 <strong>{ext.displayName}</strong>（v{ext.version}，作者 {ext.author}）
         </p>
         <div className="ext-confirm-perms">
-          <p>此扩展请求以下权限：</p>
+          <p>这个扩展请求以下权限：</p>
           <ul>
             {permissions.map((p) => {
               const info = PERMISSION_LABELS[p] || { label: p, risk: "low" };
               return (
                 <li key={p} className={`ext-perm-item risk-${info.risk}`}>
-                  <span className="ext-perm-icon">
-                    {info.risk === "high" ? "⚠️" : info.risk === "medium" ? "🔶" : "✅"}
-                  </span>
+                  <span className="ext-perm-dot" aria-hidden="true" />
                   <span>{info.label}</span>
                   {info.risk === "high" && <span className="ext-perm-warn">高风险</span>}
                 </li>
@@ -59,14 +65,15 @@ const PermissionConfirmDialog: React.FC<{
         </div>
         {hasHighRisk && (
           <div className="ext-confirm-warning">
-            ⚠️ 此扩展请求了高风险权限，请确认你信任此扩展的来源。
+            <McIcons.Warning size={14} />
+            <span>这个扩展请求了高风险权限，请确认你信任它的来源。</span>
           </div>
         )}
         <div className="ext-confirm-actions">
-          <button className="ext-btn cancel" onClick={onCancel}>
+          <button type="button" className="mc-button" onClick={onCancel}>
             取消
           </button>
-          <button className="ext-btn install" onClick={onConfirm}>
+          <button type="button" className="mc-button mc-button--primary" onClick={onConfirm}>
             确认安装
           </button>
         </div>
@@ -85,10 +92,14 @@ export const ExtensionMarketplace: React.FC<ExtensionMarketplaceProps> = ({ isOp
   const [isLoading, setIsLoading] = useState(false);
   const [confirmExt, setConfirmExt] = useState<ExtensionInfo | null>(null);
   const [updates, setUpdates] = useState<Map<string, string>>(new Map());
+  const [failedId, setFailedId] = useState<string | null>(null);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const dialogRef = useRef<HTMLDivElement>(null);
   const categories = marketplaceService.getCategories();
 
   const loadExtensions = useCallback(async () => {
     setIsLoading(true);
+    setLoadFailed(false);
     try {
       const list = search
         ? await marketplaceService.search(search, category)
@@ -97,6 +108,7 @@ export const ExtensionMarketplace: React.FC<ExtensionMarketplaceProps> = ({ isOp
       setInstalled(marketplaceService.getInstalled());
     } catch (err) {
       console.error("[Marketplace] 加载失败:", err);
+      setLoadFailed(true);
     }
     setIsLoading(false);
   }, [search, category]);
@@ -128,7 +140,9 @@ export const ExtensionMarketplace: React.FC<ExtensionMarketplaceProps> = ({ isOp
     if (!confirmExt) return;
     setConfirmExt(null);
     setLoading(confirmExt.id);
-    await marketplaceService.install(confirmExt.id);
+    setFailedId(null);
+    const ok = await marketplaceService.install(confirmExt.id);
+    if (!ok) setFailedId(confirmExt.id);
     loadExtensions();
     setLoading(null);
   };
@@ -159,13 +173,34 @@ export const ExtensionMarketplace: React.FC<ExtensionMarketplaceProps> = ({ isOp
     });
   };
 
+  // 打开时把焦点放进弹层，Escape 才能关掉它
+  useEffect(() => {
+    if (isOpen) dialogRef.current?.focus();
+  }, [isOpen]);
+
   if (!isOpen) return null;
 
   const displayList = tab === "installed" ? installed : extensions;
 
+  const handleKeyDown = (e: React.KeyboardEvent): void => {
+    if (e.key !== "Escape") return;
+    e.stopPropagation();
+    if (confirmExt) setConfirmExt(null);
+    else onClose();
+  };
+
   return (
     <div className="ext-marketplace-overlay" onClick={onClose}>
-      <div className="ext-marketplace" onClick={(e) => e.stopPropagation()}>
+      <div
+        ref={dialogRef}
+        className="ext-marketplace"
+        role="dialog"
+        aria-modal="true"
+        aria-label="扩展市场"
+        tabIndex={-1}
+        onClick={(e) => e.stopPropagation()}
+        onKeyDown={handleKeyDown}
+      >
         {/* 权限确认弹窗 */}
         {confirmExt && (
           <PermissionConfirmDialog
@@ -177,25 +212,31 @@ export const ExtensionMarketplace: React.FC<ExtensionMarketplaceProps> = ({ isOp
 
         {/* 头部 */}
         <div className="ext-header">
-          <h2>🧩 扩展市场</h2>
-          <button className="ext-close" onClick={onClose}>
-            ×
+          <h2>扩展市场</h2>
+          <button type="button" className="mc-icon-button" aria-label="关闭" onClick={onClose}>
+            <McIcons.Close size={14} />
           </button>
         </div>
 
         {/* 标签切换 */}
-        <div className="ext-tabs">
+        <div className="ext-tabs" role="tablist">
           <button
+            type="button"
+            role="tab"
+            aria-selected={tab === "marketplace"}
             className={`ext-tab ${tab === "marketplace" ? "active" : ""}`}
             onClick={() => setTab("marketplace")}
           >
-            🏪 市场
+            市场
           </button>
           <button
+            type="button"
+            role="tab"
+            aria-selected={tab === "installed"}
             className={`ext-tab ${tab === "installed" ? "active" : ""}`}
             onClick={() => setTab("installed")}
           >
-            📦 已安装 ({installed.length})
+            已安装（{installed.length}）
           </button>
         </div>
 
@@ -203,19 +244,23 @@ export const ExtensionMarketplace: React.FC<ExtensionMarketplaceProps> = ({ isOp
         {tab === "marketplace" && (
           <div className="ext-filters">
             <input
+              type="search"
               className="ext-search"
-              placeholder="🔍 搜索扩展..."
+              placeholder="搜索扩展"
+              aria-label="搜索扩展"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
             />
             <div className="ext-categories">
               {categories.map((cat) => (
                 <button
+                  type="button"
                   key={cat.id}
+                  aria-pressed={category === cat.id}
                   className={`ext-category ${category === cat.id ? "active" : ""}`}
                   onClick={() => setCategory(cat.id)}
                 >
-                  {cat.icon} {cat.name}
+                  {cat.name}
                 </button>
               ))}
             </div>
@@ -237,22 +282,25 @@ export const ExtensionMarketplace: React.FC<ExtensionMarketplaceProps> = ({ isOp
                 </div>
               ))}
             </div>
+          ) : loadFailed && tab === "marketplace" ? (
+            <div className="ext-empty ext-load-failed">
+              <span>扩展列表加载失败</span>
+              <button type="button" className="mc-button" onClick={loadExtensions}>
+                重试
+              </button>
+            </div>
           ) : displayList.length === 0 ? (
             <div className="ext-empty">
-              {tab === "installed" ? "暂无已安装扩展" : "未找到匹配的扩展"}
+              {tab === "installed" ? "还没有安装扩展" : "没有找到匹配的扩展"}
             </div>
           ) : (
             displayList.map((ext) => (
               <div key={ext.id} className="ext-card">
                 <div className="ext-icon">
                   {ext.iconUrl ? (
-                    <img
-                      src={ext.iconUrl}
-                      alt=""
-                      style={{ width: 36, height: 36, borderRadius: 4 }}
-                    />
+                    <img src={ext.iconUrl} alt="" />
                   ) : (
-                    "📦"
+                    <McIcons.Extensions size={20} />
                   )}
                 </div>
                 <div className="ext-info">
@@ -264,13 +312,16 @@ export const ExtensionMarketplace: React.FC<ExtensionMarketplaceProps> = ({ isOp
                       <span className="ext-update-badge">有更新 v{updates.get(ext.id)}</span>
                     )}
                   </div>
-                  <div className="ext-author">by {ext.author}</div>
+                  <div className="ext-author">{ext.author}</div>
                   <div className="ext-desc">{ext.description}</div>
                   <div className="ext-meta">
-                    <span>⬇️ {(ext.downloads / 1000).toFixed(0)}k</span>
-                    <span>⭐ {ext.rating}</span>
+                    {failedId === ext.id ? (
+                      <span className="ext-meta-error">安装失败</span>
+                    ) : (
+                      <span>{extensionMeta(ext)}</span>
+                    )}
                     <span className="ext-tags">
-                      {ext.tags.slice(0, 3).map((t) => (
+                      {visibleTags(ext.tags).map((t) => (
                         <span key={t} className="ext-tag">
                           {t}
                         </span>
@@ -283,22 +334,27 @@ export const ExtensionMarketplace: React.FC<ExtensionMarketplaceProps> = ({ isOp
                     <>
                       {updates.has(ext.id) && (
                         <button
-                          className="ext-btn update"
+                          type="button"
+                          className="mc-button"
                           onClick={() => handleUpdate(ext)}
                           disabled={loading === ext.id}
                         >
-                          {loading === ext.id ? "更新中..." : "更新"}
+                          {loading === ext.id ? "更新中…" : "更新"}
                         </button>
                       )}
                       <button
-                        className={`ext-btn ${ext.enabled ? "enabled" : "disabled"}`}
+                        type="button"
+                        className="mc-button"
+                        aria-pressed={Boolean(ext.enabled)}
                         onClick={() => handleToggle(ext)}
                         disabled={loading === ext.id}
                       >
-                        {ext.enabled ? "✓ 已启用" : "○ 已禁用"}
+                        {ext.enabled && <McIcons.Check size={12} />}
+                        {ext.enabled ? "已启用" : "已停用"}
                       </button>
                       <button
-                        className="ext-btn uninstall"
+                        type="button"
+                        className="mc-button ext-uninstall"
                         onClick={() => handleUninstall(ext)}
                         disabled={loading === ext.id}
                       >
@@ -307,11 +363,13 @@ export const ExtensionMarketplace: React.FC<ExtensionMarketplaceProps> = ({ isOp
                     </>
                   ) : (
                     <button
-                      className="ext-btn install"
+                      type="button"
+                      className="mc-button"
+                      aria-label={`安装 ${ext.displayName}`}
                       onClick={() => handleInstallClick(ext)}
                       disabled={loading === ext.id}
                     >
-                      {loading === ext.id ? "安装中..." : "安装"}
+                      {loading === ext.id ? "安装中…" : "安装"}
                     </button>
                   )}
                 </div>
@@ -321,7 +379,7 @@ export const ExtensionMarketplace: React.FC<ExtensionMarketplaceProps> = ({ isOp
         </div>
 
         {/* 底部提示 */}
-        <div className="ext-footer">💡 提示：安装扩展前请确认权限需求，高风险权限需要特别注意</div>
+        <div className="ext-footer">安装前请确认扩展请求的权限，高风险权限需要特别留意。</div>
       </div>
     </div>
   );
