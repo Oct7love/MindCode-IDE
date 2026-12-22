@@ -5,6 +5,7 @@ import {
   MODEL_CATALOG,
   isInlineCompletionAvailable,
 } from "../../shared/models/catalog";
+import "./SettingsView.css";
 
 interface SettingItem {
   id: string;
@@ -16,19 +17,27 @@ interface SettingItem {
   opts?: { label: string; value: string }[];
 }
 
+/** 分类的显示名；设置键名与分类键保持英文，只有显示用中文 */
+const CATEGORY_LABELS: Record<string, string> = {
+  AI: "AI",
+  Editor: "编辑器",
+  Indexing: "索引",
+  Git: "Git",
+};
+
 const ITEMS: SettingItem[] = [
   {
     id: "completion.enabled",
-    label: "Code Completion",
-    desc: "Enable AI inline code completion (Ghost Text)",
+    label: "代码补全",
+    desc: "输入时由 AI 给出行内补全建议",
     type: "toggle",
     cat: "AI",
     value: false,
   },
   {
     id: "completion.model",
-    label: "Completion Model",
-    desc: "Model used for code completion",
+    label: "补全模型",
+    desc: "用于行内补全的模型",
     type: "select",
     cat: "AI",
     value: DEFAULT_FAST_MODEL,
@@ -36,64 +45,64 @@ const ITEMS: SettingItem[] = [
   },
   {
     id: "completion.debounceMs",
-    label: "Completion Delay (ms)",
-    desc: "Delay before triggering completion request",
+    label: "补全延迟（毫秒）",
+    desc: "停止输入多久后请求补全",
     type: "number",
     cat: "AI",
     value: 150,
   },
   {
     id: "editor.fontSize",
-    label: "Font Size",
-    desc: "Editor font size in pixels",
+    label: "字号",
+    desc: "编辑器字号，单位为像素",
     type: "number",
     cat: "Editor",
     value: 14,
   },
   {
     id: "editor.tabSize",
-    label: "Tab Size",
-    desc: "Number of spaces per tab",
+    label: "Tab 宽度",
+    desc: "一个 Tab 相当于几个空格",
     type: "number",
     cat: "Editor",
     value: 2,
   },
   {
     id: "editor.wordWrap",
-    label: "Word Wrap",
-    desc: "Enable word wrapping in the editor",
+    label: "自动换行",
+    desc: "长行在编辑器边缘折行显示",
     type: "toggle",
     cat: "Editor",
     value: false,
   },
   {
     id: "editor.minimap",
-    label: "Minimap",
-    desc: "Show minimap in editor gutter",
+    label: "小地图",
+    desc: "在编辑器右侧显示代码缩略图",
     type: "toggle",
     cat: "Editor",
     value: true,
   },
   {
     id: "editor.lineNumbers",
-    label: "Line Numbers",
-    desc: "Show line numbers",
+    label: "行号",
+    desc: "在编辑器左侧显示行号",
     type: "toggle",
     cat: "Editor",
     value: true,
   },
   {
     id: "index.autoIndex",
-    label: "Auto Index",
-    desc: "Automatically index workspace on open",
+    label: "自动索引",
+    desc: "打开工作区时自动建立代码索引",
     type: "toggle",
     cat: "Indexing",
     value: true,
   },
   {
     id: "review.autoReview",
-    label: "Auto Review",
-    desc: "Run AI code review before commit",
+    label: "自动审查",
+    desc: "提交前先由 AI 审查改动",
     type: "toggle",
     cat: "Git",
     value: false,
@@ -143,37 +152,22 @@ export const SettingsView: React.FC<{ workspacePath?: string | null }> = () => {
   });
 
   return (
-    <div
-      style={{
-        display: "flex",
-        flexDirection: "column",
-        height: "100%",
-        color: "var(--vscode-foreground, #ccc)",
-      }}
-    >
+    <div className="settings-view">
       <input
-        type="text"
+        type="search"
+        className="settings-search"
         value={filter}
-        placeholder="Search settings..."
+        placeholder="搜索设置"
+        aria-label="搜索设置"
         onChange={(e) => {
           setFilter(e.target.value);
           setActiveCat("");
         }}
-        style={{
-          margin: 8,
-          padding: "6px 10px",
-          background: "var(--vscode-input-background, #1e1e1e)",
-          color: "var(--vscode-input-foreground, #ccc)",
-          border: "1px solid var(--vscode-input-border, #3a3a3a)",
-          borderRadius: 4,
-          fontSize: 12,
-          outline: "none",
-        }}
       />
 
-      <div style={{ display: "flex", gap: 4, padding: "0 8px 8px", flexWrap: "wrap" }}>
+      <div className="settings-cats" role="group" aria-label="分类">
         <CatBtn
-          label="All"
+          label="全部"
           active={!activeCat && !filter}
           onClick={() => {
             setActiveCat("");
@@ -183,7 +177,7 @@ export const SettingsView: React.FC<{ workspacePath?: string | null }> = () => {
         {cats.map((c) => (
           <CatBtn
             key={c}
-            label={c}
+            label={CATEGORY_LABELS[c] ?? c}
             active={activeCat === c}
             onClick={() => {
               setActiveCat(c);
@@ -193,25 +187,16 @@ export const SettingsView: React.FC<{ workspacePath?: string | null }> = () => {
         ))}
       </div>
 
-      <div style={{ flex: 1, overflow: "auto", padding: "0 8px" }}>
+      <div className="settings-list">
+        {shown.length === 0 && <div className="settings-empty">没有匹配的设置</div>}
         {shown.map((s) => (
-          <div
-            key={s.id}
-            style={{
-              padding: "10px 8px",
-              borderBottom: "1px solid var(--vscode-panel-border, #2a2a2a)",
-            }}
-          >
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-              <div>
-                <div style={{ fontSize: 12, fontWeight: 600, marginBottom: 2 }}>{s.label}</div>
-                <div style={{ fontSize: 11, color: "var(--vscode-descriptionForeground, #888)" }}>
-                  {s.desc}
-                </div>
-              </div>
-              <SettingControl item={s} onSave={save} />
+          <div key={s.id} className="settings-item">
+            <div className="settings-item-text">
+              <div className="settings-item-label">{s.label}</div>
+              <div className="settings-item-desc">{s.desc}</div>
+              <div className="settings-item-key">{s.id}</div>
             </div>
-            <div style={{ fontSize: 10, color: "#555", marginTop: 2 }}>{s.id}</div>
+            <SettingControl item={s} onSave={save} />
           </div>
         ))}
       </div>
@@ -224,18 +209,7 @@ const CatBtn: React.FC<{ label: string; active: boolean; onClick: () => void }> 
   active,
   onClick,
 }) => (
-  <button
-    onClick={onClick}
-    style={{
-      background: active ? "var(--vscode-button-background, #0078d4)" : "transparent",
-      color: active ? "#fff" : "var(--vscode-descriptionForeground, #888)",
-      border: "1px solid var(--vscode-input-border, #3a3a3a)",
-      borderRadius: 12,
-      padding: "2px 10px",
-      fontSize: 11,
-      cursor: "pointer",
-    }}
-  >
+  <button type="button" className="settings-cat" aria-pressed={active} onClick={onClick}>
     {label}
   </button>
 );
@@ -247,47 +221,23 @@ const SettingControl: React.FC<{
   if (item.type === "toggle") {
     return (
       <button
+        type="button"
+        role="switch"
+        className="mc-switch"
+        aria-checked={Boolean(item.value)}
+        aria-label={item.label}
         onClick={() => onSave(item.id, !item.value)}
-        style={{
-          width: 36,
-          height: 20,
-          borderRadius: 10,
-          border: "none",
-          background: item.value ? "var(--vscode-button-background, #0078d4)" : "#555",
-          cursor: "pointer",
-          position: "relative",
-        }}
-      >
-        <div
-          style={{
-            width: 16,
-            height: 16,
-            borderRadius: 8,
-            background: "#fff",
-            position: "absolute",
-            top: 2,
-            left: item.value ? 18 : 2,
-            transition: "left 0.2s",
-          }}
-        />
-      </button>
+      />
     );
   }
 
   if (item.type === "select") {
     return (
       <select
+        className="settings-select"
+        aria-label={item.label}
         value={String(item.value ?? "")}
         onChange={(e) => onSave(item.id, e.target.value)}
-        style={{
-          background: "var(--vscode-input-background, #1e1e1e)",
-          color: "var(--vscode-input-foreground, #ccc)",
-          border: "1px solid var(--vscode-input-border, #3a3a3a)",
-          borderRadius: 3,
-          padding: "3px 6px",
-          fontSize: 12,
-          outline: "none",
-        }}
       >
         {(item.opts || []).map((o) => (
           <option key={o.value} value={o.value}>
@@ -301,18 +251,10 @@ const SettingControl: React.FC<{
   return (
     <input
       type="number"
+      className="settings-number"
+      aria-label={item.label}
       value={String(item.value ?? "")}
       onChange={(e) => onSave(item.id, parseInt(e.target.value) || 0)}
-      style={{
-        background: "var(--vscode-input-background, #1e1e1e)",
-        color: "var(--vscode-input-foreground, #ccc)",
-        border: "1px solid var(--vscode-input-border, #3a3a3a)",
-        borderRadius: 3,
-        padding: "3px 6px",
-        fontSize: 12,
-        width: 60,
-        outline: "none",
-      }}
     />
   );
 };

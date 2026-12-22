@@ -1,0 +1,121 @@
+/* 设置面板（侧栏）。开关、输入框的外观来自 controls.css */
+.settings-view {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-width: 0;
+  color: var(--mc-text-primary);
+}
+
+.settings-search {
+  flex-shrink: 0;
+  height: 26px;
+  margin: var(--mc-space-2) var(--mc-space-3);
+  padding: 0 var(--mc-space-2);
+  font-size: var(--mc-fs-sm);
+}
+
+.settings-cats {
+  flex-shrink: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--mc-space-1);
+  padding: 0 var(--mc-space-3) var(--mc-space-2);
+}
+
+.settings-cat {
+  height: 22px;
+  padding: 0 var(--mc-space-2);
+  background: transparent;
+  border: 0;
+  border-radius: var(--mc-radius-md);
+  color: var(--mc-text-secondary);
+  font-family: var(--mc-font-sans);
+  font-size: var(--mc-fs-sm);
+  cursor: pointer;
+  transition:
+    background var(--mc-duration-fast) var(--mc-ease),
+    color var(--mc-duration-fast) var(--mc-ease);
+}
+
+.settings-cat:hover {
+  background: var(--mc-bg-hover);
+  color: var(--mc-text-primary);
+}
+
+.settings-cat[aria-pressed="true"] {
+  background: var(--mc-bg-active);
+  color: var(--mc-text-primary);
+}
+
+.settings-list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 0 var(--mc-space-3) var(--mc-space-3);
+}
+
+.settings-item {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--mc-space-3);
+  padding: var(--mc-space-2) 0;
+  border-bottom: 1px solid var(--mc-border-subtle);
+}
+
+.settings-item:last-child {
+  border-bottom: 0;
+}
+
+.settings-item-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.settings-item-label {
+  font-size: var(--mc-fs-base);
+  font-weight: 500;
+  line-height: 18px;
+}
+
+.settings-item-desc {
+  margin-top: 2px;
+  color: var(--mc-text-secondary);
+  font-size: var(--mc-fs-sm);
+  line-height: 1.45;
+}
+
+.settings-item-key {
+  margin-top: 2px;
+  overflow: hidden;
+  color: var(--mc-text-muted);
+  font-family: var(--mc-font-mono);
+  font-size: var(--mc-fs-xs);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.settings-item .mc-switch {
+  margin-top: 1px;
+}
+
+.settings-number {
+  flex-shrink: 0;
+  width: 56px;
+  height: 24px;
+  padding: 0 var(--mc-space-2);
+  font-family: var(--mc-font-mono);
+  font-size: var(--mc-fs-sm);
+}
+
+.settings-select {
+  flex-shrink: 0;
+  max-width: 50%;
+}
+
+.settings-empty {
+  padding: var(--mc-space-4) 0;
+  color: var(--mc-text-muted);
+  font-size: var(--mc-fs-sm);
+}

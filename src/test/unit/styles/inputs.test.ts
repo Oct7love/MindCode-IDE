@@ -8,7 +8,7 @@ import { describe, expect, it } from "vitest";
 import { norm, readText, reachableCss, topLevelBlocks } from "./css-helpers";
 
 const TEXT_INPUT =
-  /^(input(\[type=["']?(text|search)["']?\])?|textarea)(:{1,2}[\w-]+(\([^)]*\))?)*$/;
+  /^(input(\[type=["']?(text|search|number)["']?\])?|textarea|select)(:{1,2}[\w-]+(\([^)]*\))?)*$/;
 
 /** 按顶层逗号拆分选择器列表；:where(a, b) 这类括号里的逗号不拆 */
 function splitSelectors(list: string): string[] {
@@ -48,7 +48,10 @@ describe("文本输入的全局规则", () => {
     const blocks = topLevelBlocks(readText("src/renderer/styles/controls.css"));
     const base = blocks.find(
       (b) =>
-        norm(b.selector) === norm(':where(input[type="text"], input[type="search"], textarea)'),
+        norm(b.selector) ===
+        norm(
+          ':where(input[type="text"], input[type="search"], input[type="number"], select, textarea)',
+        ),
     );
     expect(base).toBeDefined();
     const body = norm(base?.body);
@@ -62,7 +65,7 @@ describe("文本输入的全局规则", () => {
       (b) =>
         norm(b.selector) ===
         norm(
-          ':where(input[type="text"]:focus-visible, input[type="search"]:focus-visible, textarea:focus-visible)',
+          ':where(input[type="text"]:focus-visible, input[type="search"]:focus-visible, input[type="number"]:focus-visible, select:focus-visible, textarea:focus-visible)',
         ),
     );
     expect(norm(focus?.body)).toContain("border-color:var(--mc-border-focus)");

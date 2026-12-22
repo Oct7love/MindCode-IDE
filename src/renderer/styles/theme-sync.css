@@ -150,16 +150,6 @@ body {
   background: var(--color-scrollbar-hover, var(--vscode-scrollbarSlider-hoverBackground));
 }
 
-select {
-  background: var(--color-bg-elevated);
-  border-color: var(--color-border);
-  color: var(--color-text-secondary);
-}
-
-select:focus {
-  border-color: var(--color-accent-primary);
-}
-
 /* ============================================
  * 按钮主题同步
  * ============================================ */

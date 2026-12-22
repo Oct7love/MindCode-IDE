@@ -89,11 +89,52 @@
   white-space: nowrap;
 }
 
+/* 开关：轨道 28×16，圆点 12×12。圆点用 left 定位、轨道不参与收缩，窄栏里圆点也不会跑出轨道 */
+.mc-switch {
+  position: relative;
+  flex-shrink: 0;
+  width: 28px;
+  height: 16px;
+  padding: 0;
+  background: var(--mc-border-strong);
+  border: 0;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: background var(--mc-duration-normal) var(--mc-ease);
+}
+
+.mc-switch::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 12px;
+  height: 12px;
+  background: var(--mc-text-primary);
+  border-radius: 50%;
+  transition: left var(--mc-duration-normal) var(--mc-ease);
+}
+
+.mc-switch[aria-checked="true"] {
+  background: var(--mc-accent);
+}
+
+.mc-switch[aria-checked="true"]::after {
+  left: 14px;
+  background: var(--mc-text-on-accent);
+}
+
+.mc-switch:focus-visible {
+  outline: 1px solid var(--mc-border-focus);
+  outline-offset: 2px;
+  box-shadow: none;
+}
+
 /*
- * 文本输入的默认外观。:where() 让这几条规则的优先级为 0：
+ * 文本输入、数字输入与下拉框的默认外观。:where() 让这几条规则的优先级为 0：
  * 组件用自己的一个类就能改掉底色和边框（例如终端和命令面板的输入行没有边框），不需要 !important。
  */
-:where(input[type="text"], input[type="search"], textarea) {
+:where(input[type="text"], input[type="search"], input[type="number"], select, textarea) {
   background: var(--mc-bg-input);
   border: 1px solid var(--mc-border-default);
   border-radius: var(--mc-radius-md);
@@ -108,9 +149,19 @@
 :where(
   input[type="text"]:focus-visible,
   input[type="search"]:focus-visible,
+  input[type="number"]:focus-visible,
+  select:focus-visible,
   textarea:focus-visible
 ) {
   border-color: var(--mc-border-focus);
+}
+
+/* 下拉框比文本输入多一点：固定高度、左右留白、字号 */
+:where(select) {
+  height: 24px;
+  padding: 0 var(--mc-space-2);
+  font-family: var(--mc-font-sans);
+  font-size: var(--mc-fs-sm);
 }
 
 :where(input, textarea)::placeholder {
