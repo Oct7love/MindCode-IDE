@@ -6,9 +6,9 @@ import { describe, it, expect } from "vitest";
 import { iconGlyphs, readText, reachableCss, reachableFiles, stripComments } from "./css-helpers";
 
 /** 可达 CSS 里 !important 的总数 */
-const IMPORTANT_BASELINE = 440;
+const IMPORTANT_BASELINE = 365;
 /** 可达源文件里充当图标的 Emoji / 符号字形总数 */
-const ICON_GLYPH_BASELINE = 209;
+const ICON_GLYPH_BASELINE = 83;
 
 function stripCodeComments(source: string): string {
   return source.replace(/\/\*[\s\S]*?\*\//g, "").replace(/(^|[^:"'`])\/\/[^\n]*/g, "$1");

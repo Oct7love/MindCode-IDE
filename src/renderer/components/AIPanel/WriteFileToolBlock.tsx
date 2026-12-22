@@ -7,7 +7,16 @@ import { DiffBlock } from "./DiffBlock";
 import { toolIcon, toolLabel } from "./aiIcons";
 import { StatusMark } from "./StatusMark";
 import { useFileStore } from "../../stores";
+import { agentToolService } from "../../services/agentToolService";
 import { getRawErrorMessage } from "../../../shared/utils/errors";
+
+/** 相对路径按工作区根解析；绝对路径（含 Windows 盘符）原样返回 */
+function resolveWorkspacePath(filePath: string, workspaceRoot: string | null): string {
+  if (!workspaceRoot || filePath.startsWith("/") || /^[a-zA-Z]:[/\\]/.test(filePath)) {
+    return filePath;
+  }
+  return `${workspaceRoot}/${filePath}`.replace(/\\/g, "/");
+}
 
 const WriteIcon = toolIcon("workspace_writeFile");
 const WRITE_LABEL = toolLabel("workspace_writeFile");
@@ -30,14 +39,26 @@ export const WriteFileToolBlock: React.FC<WriteFileToolBlockProps> = memo(
     const [isRejected, setIsRejected] = useState(false);
     const [_applyError, setApplyError] = useState<string | null>(null);
 
-    const { openFiles, updateFileContent, markFileSaved } = useFileStore();
+    const { openFiles, updateFileContent, markFileSaved, workspaceRoot } = useFileStore();
+
+    // 模型给的常是相对路径，读写前按工作区根解析（规则与 agentToolService 一致）
+    const fullPath = resolveWorkspacePath(filePath, workspaceRoot);
 
     // 读取原文件内容
     useEffect(() => {
       const loadOriginalContent = async () => {
         setIsLoading(true);
         try {
-          const result = await window.mindcode?.fs?.readFile?.(filePath);
+          // 这个文件如果已经被 Agent 写过，磁盘上已是新内容；真正的原内容在最早的检查点里
+          const checkpoint = agentToolService
+            .getCheckpoints()
+            .filter((cp) => cp.filePath === fullPath)
+            .sort((a, b) => a.timestamp - b.timestamp)[0];
+          if (checkpoint) {
+            setOldContent(checkpoint.originalContent);
+            return;
+          }
+          const result = await window.mindcode?.fs?.readFile?.(fullPath);
           if (result?.success && result.data) {
             setOldContent(result.data);
           } else {
@@ -53,7 +74,7 @@ export const WriteFileToolBlock: React.FC<WriteFileToolBlockProps> = memo(
       };
 
       loadOriginalContent();
-    }, [filePath]);
+    }, [fullPath]);
 
     // 如果工具调用成功完成，自动标记为已应用
     useEffect(() => {
@@ -68,12 +89,12 @@ export const WriteFileToolBlock: React.FC<WriteFileToolBlockProps> = memo(
       setApplyError(null);
 
       try {
-        const result = await window.mindcode?.fs?.writeFile?.(filePath, newContent);
+        const result = await window.mindcode?.fs?.writeFile?.(fullPath, newContent);
         if (result?.success) {
           setIsApplied(true);
 
           // 如果文件已在编辑器中打开，同步更新内容
-          const openFile = openFiles.find((f) => f.path === filePath);
+          const openFile = openFiles.find((f) => f.path === fullPath);
           if (openFile) {
             updateFileContent(openFile.id, newContent);
             markFileSaved(openFile.id);
@@ -86,7 +107,7 @@ export const WriteFileToolBlock: React.FC<WriteFileToolBlockProps> = memo(
       } finally {
         setIsApplying(false);
       }
-    }, [filePath, newContent, openFiles, updateFileContent, markFileSaved]);
+    }, [fullPath, newContent, openFiles, updateFileContent, markFileSaved]);
 
     // Reject 逻辑
     const handleReject = useCallback(() => {
