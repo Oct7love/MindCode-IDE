@@ -1,8 +1,8 @@
 /* MindCode - 统一主题系统 */
 
+/* margin / padding 的清零由 Tailwind 的 preflight（@layer base）负责；
+   这里不能再写一遍，否则会压过 p-*、m-* 等工具类 */
 * {
-  margin: 0;
-  padding: 0;
   box-sizing: border-box;
 }
 

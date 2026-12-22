@@ -48,11 +48,10 @@
  * CSS Reset & Base
  * ============================================ */
 
+/* margin / padding 的清零由上面引入的 Tailwind preflight（@layer base）负责 */
 *,
 *::before,
 *::after {
-  margin: 0;
-  padding: 0;
   box-sizing: border-box;
 }
 

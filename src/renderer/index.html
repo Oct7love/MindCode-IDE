@@ -20,13 +20,13 @@
       font-display: swap;
     }
     
-    * { 
-      margin: 0; 
-      padding: 0; 
-      box-sizing: border-box; 
+    /* margin / padding 的清零交给样式表里的 Tailwind preflight（分层）；这里不分层，写了会压过 p-*、m-* 工具类 */
+    * {
+      box-sizing: border-box;
     }
     
     body {
+      margin: 0;
       font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', 'Geist', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif;
       background: #0B0C0E;
       color: #ECEEF4;
