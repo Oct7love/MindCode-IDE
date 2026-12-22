@@ -34,26 +34,6 @@ body {
   }
 }
 
-/* ============================================
- * AI Panel - AI 面板（Cursor 风格）
- * ============================================ */
-
-.ai-panel {
-  border-left: 1px solid var(--premium-border) !important;
-}
-
-/* 顶部微光线 */
-.ai-panel::before {
-  content: "";
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  height: 1px;
-  background: linear-gradient(90deg, transparent 0%, rgba(139, 92, 246, 0.3) 50%, transparent 100%);
-  z-index: 10;
-}
-
 /* AI 面板顶部 */
 .ai-header {
   background: transparent !important;
@@ -298,7 +278,6 @@ body {
 }
 
 /* 模式选择按钮 */
-.ai-ctx-btn,
 .mode-button,
 .context-button {
   height: 28px !important;
@@ -315,7 +294,6 @@ body {
   gap: 4px !important;
 }
 
-.ai-ctx-btn:hover,
 .mode-button:hover,
 .context-button:hover {
   background: var(--premium-bg-elevated) !important;
@@ -323,7 +301,6 @@ body {
   color: var(--premium-text-secondary) !important;
 }
 
-.ai-ctx-btn.active,
 .mode-button.active,
 .context-button.active {
   background: rgba(139, 92, 246, 0.1) !important;
@@ -697,7 +674,6 @@ body {
 }
 
 /* 模式按钮紧凑 */
-.ai-ctx-btn,
 .mode-button,
 .context-button {
   height: 24px !important;

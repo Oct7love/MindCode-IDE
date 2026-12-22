@@ -1,6 +1,6 @@
-/* AIPanel — IDE 工具窗格风格 */
-
+/* AI 面板：容器与 34px 面板头 */
 .ai-panel {
+  position: relative;
   display: flex;
   flex-direction: column;
   height: 100%;
@@ -11,76 +11,131 @@
   overflow: hidden;
 }
 
-/* === Context Bar (顶部工具条) === */
 .ai-ctx-bar {
+  flex-shrink: 0;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  height: 35px;
-  min-height: 35px;
-  padding: 0 4px 0 10px;
-  background: var(--mc-bg-elevated);
+  gap: var(--mc-space-2);
+  height: 34px;
+  padding: 0 var(--mc-space-1-5) 0 var(--mc-space-2);
   border-bottom: 1px solid var(--mc-border-subtle);
-  flex-shrink: 0;
   user-select: none;
 }
 
-.ai-ctx-bar-left {
+/* 对话标题：点击开合历史列表 */
+.ai-ctx-title {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--mc-space-1);
   min-width: 0;
+  height: 24px;
+  padding: 0 var(--mc-space-1-5);
+  background: transparent;
+  border: 0;
+  border-radius: var(--mc-radius-md);
+  color: var(--mc-text-primary);
+  font-family: var(--mc-font-sans);
+  font-size: var(--mc-fs-sm);
+  font-weight: 500;
+  cursor: pointer;
+  transition: background var(--mc-duration-fast) var(--mc-ease);
 }
 
-.ai-ctx-bar-icon {
-  color: var(--mc-accent);
+.ai-ctx-title:hover,
+.ai-ctx-title[aria-expanded="true"] {
+  background: var(--mc-bg-hover);
+}
+
+.ai-ctx-title:focus-visible {
+  outline: 1px solid var(--mc-border-focus);
+  outline-offset: -1px;
+  box-shadow: none;
+}
+
+.ai-ctx-title-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ai-ctx-title > svg {
   flex-shrink: 0;
+  color: var(--mc-text-muted);
 }
 
-.ai-ctx-bar-label {
-  font-size: var(--mc-fs-xs);
-  font-weight: 600;
-  color: var(--mc-text-secondary);
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
+.ai-ctx-title-input {
+  flex: 1;
+  min-width: 0;
+  height: 24px;
+  padding: 0 var(--mc-space-1-5);
+  font-family: var(--mc-font-sans);
+  font-size: var(--mc-fs-sm);
 }
 
 .ai-ctx-bar-actions {
+  flex-shrink: 0;
   display: flex;
   align-items: center;
-  gap: 1px;
-  flex-shrink: 0;
+  gap: var(--mc-space-0-5);
 }
 
+/* 24×24 的无底色图标按钮（外观来自 .mc-icon-button） */
 .ai-ctx-btn {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 26px;
-  height: 26px;
-  background: transparent;
-  border: none;
-  border-radius: var(--mc-radius-sm);
-  color: var(--mc-text-muted);
-  cursor: pointer;
-  transition: all var(--mc-duration-fast);
-  padding: 0;
-  flex-shrink: 0;
-}
-
-.ai-ctx-btn:hover {
-  background: var(--mc-bg-hover);
-  color: var(--mc-text-primary);
+  width: 24px;
+  height: 24px;
 }
 
 .ai-ctx-btn.active {
-  color: var(--mc-accent);
+  background: var(--mc-bg-pressed);
+  color: var(--mc-text-primary);
 }
 
-.ai-panel.collapsed {
-  width: 0;
-  min-width: 0;
-  border-left: none;
+.ai-ctx-more {
+  position: relative;
+  display: flex;
+}
+
+.ai-ctx-menu {
+  position: absolute;
+  top: calc(100% + var(--mc-space-1));
+  right: 0;
+  z-index: var(--z-dropdown);
+  min-width: 132px;
+  padding: var(--mc-space-1);
+  background: var(--mc-bg-overlay);
+  border-radius: var(--mc-radius-lg);
+  box-shadow: var(--mc-shadow-overlay);
+}
+
+.ai-ctx-menu-item {
+  display: block;
+  width: 100%;
+  height: 26px;
+  padding: 0 var(--mc-space-2);
+  background: transparent;
+  border: 0;
+  border-radius: var(--mc-radius-sm);
+  color: var(--mc-text-secondary);
+  font-family: var(--mc-font-sans);
+  font-size: var(--mc-fs-sm);
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.ai-ctx-menu-item:hover,
+.ai-ctx-menu-item:focus-visible {
+  background: var(--mc-bg-hover);
+  color: var(--mc-text-primary);
+  outline: none;
+  box-shadow: none;
+}
+
+.ai-ctx-menu-item.confirming {
+  background: var(--mc-danger-bg);
+  color: var(--mc-danger);
 }
 
 /* === 消息覆盖 === */

@@ -5,6 +5,7 @@
 
 import React, { useMemo, useState } from "react";
 import { McIcons, type McIconProps } from "../McIcons";
+import { splitPath } from "../../utils/paths";
 import { useMarkerStore, type Problem, type ProblemSeverity } from "../../stores/useMarkerStore";
 import "./DiagnosticsPanel.css";
 
@@ -29,15 +30,6 @@ const SEVERITY_ICON: Record<ProblemSeverity, React.FC<McIconProps>> = {
   warning: McIcons.Warning,
   info: McIcons.Info,
 };
-
-function splitPath(path: string, root?: string): { name: string; dir: string } {
-  const parts = path.split(/[/\\]/);
-  const name = parts.pop() || path;
-  const rootParts = root ? root.split(/[/\\]/).filter(Boolean) : [];
-  const dirParts = parts.filter(Boolean);
-  const inside = rootParts.length > 0 && rootParts.every((part, i) => dirParts[i] === part);
-  return { name, dir: inside ? dirParts.slice(rootParts.length).join("/") : parts.join("/") };
-}
 
 export const DiagnosticsPanel: React.FC<DiagnosticsPanelProps> = ({
   workspaceRoot,

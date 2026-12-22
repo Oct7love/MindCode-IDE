@@ -1,8 +1,12 @@
-import React, { useState, useCallback } from "react";
+/**
+ * AI 面板：面板头（对话标题、新建、历史、更多、关闭）+ 待确认的修改 + 对话视图。
+ */
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { UnifiedChatView } from "./UnifiedChatView";
 import { ConversationList } from "./ConversationList";
+import { PendingChanges } from "./PendingChanges";
 import { useAIStore } from "../../stores";
-import { agentToolService } from "../../services/agentToolService";
+import { McIcons } from "../McIcons";
 import "./AIPanel.css";
 
 interface AIPanelProps {
@@ -11,152 +15,187 @@ interface AIPanelProps {
   isResizing?: boolean;
 }
 
+/** “更多操作”里需要再点一次确认的两项 */
+type Confirming = "clear" | "delete" | null;
+
 export const AIPanel: React.FC<AIPanelProps> = ({ onClose, width, isResizing }) => {
+  const conversations = useAIStore((state) => state.conversations);
+  const activeConversationId = useAIStore((state) => state.activeConversationId);
+  const createConversation = useAIStore((state) => state.createConversation);
+  const renameConversation = useAIStore((state) => state.renameConversation);
+  const clearConversation = useAIStore((state) => state.clearConversation);
+  const deleteConversation = useAIStore((state) => state.deleteConversation);
+
   const [showHistory, setShowHistory] = useState(false);
-  const { createConversation, mode } = useAIStore();
-  const [checkpointCount, setCheckpointCount] = useState(0);
-  const [rollingBack, setRollingBack] = useState(false);
+  const [showMenu, setShowMenu] = useState(false);
+  const [confirming, setConfirming] = useState<Confirming>(null);
+  const [draftTitle, setDraftTitle] = useState<string | null>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
+  const titleInputRef = useRef<HTMLInputElement>(null);
 
-  // 定期检查检查点数量
-  React.useEffect(() => {
-    const timer = setInterval(() => {
-      setCheckpointCount(agentToolService.getCheckpoints().length);
-    }, 2000);
-    return () => clearInterval(timer);
+  const conversation = conversations.find((c) => c.id === activeConversationId);
+  const title = conversation?.title || "新对话";
+
+  const closeMenu = useCallback((): void => {
+    setShowMenu(false);
+    setConfirming(null);
   }, []);
 
-  const handleRollbackAll = useCallback(async () => {
-    setRollingBack(true);
-    const results = await agentToolService.rollbackAll();
-    const succeeded = results.filter((r) => r.success).length;
-    setCheckpointCount(0);
-    setRollingBack(false);
-    if (succeeded > 0 && import.meta.env.DEV) {
-      console.log(`[Agent] 回滚了 ${succeeded} 个文件修改`);
+  // 点菜单外面或按 Esc 关闭
+  useEffect(() => {
+    if (!showMenu) return;
+    const onMouseDown = (e: MouseEvent): void => {
+      if (menuRef.current && !menuRef.current.contains(e.target as Node)) closeMenu();
+    };
+    const onKeyDown = (e: KeyboardEvent): void => {
+      if (e.key === "Escape") closeMenu();
+    };
+    document.addEventListener("mousedown", onMouseDown);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", onMouseDown);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [showMenu, closeMenu]);
+
+  useEffect(() => {
+    if (draftTitle === null) return;
+    titleInputRef.current?.focus();
+    titleInputRef.current?.select();
+    // 只在进入重命名时聚焦一次
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [draftTitle === null]);
+
+  const commitRename = (): void => {
+    const next = (draftTitle ?? "").trim();
+    if (conversation && next && next !== conversation.title) {
+      renameConversation(conversation.id, next);
     }
-  }, []);
+    setDraftTitle(null);
+  };
+
+  const runConfirmed = (kind: Exclude<Confirming, null>): void => {
+    if (confirming !== kind) {
+      setConfirming(kind);
+      return;
+    }
+    if (conversation) {
+      if (kind === "clear") clearConversation(conversation.id);
+      else deleteConversation(conversation.id);
+    }
+    closeMenu();
+  };
 
   return (
     <div className="ai-panel" style={{ width }}>
-      {/* Context Bar */}
       <div className="ai-ctx-bar">
-        <div className="ai-ctx-bar-left">
-          <svg
-            className="ai-ctx-bar-icon"
-            viewBox="0 0 16 16"
-            width="14"
-            height="14"
-            fill="currentColor"
-          >
-            <path d="M8 1L9.3 5.7 14 7l-4.7 1.3L8 13l-1.3-4.7L2 7l4.7-1.3L8 1z" />
-          </svg>
-          <span className="ai-ctx-bar-label">AI</span>
-        </div>
-        <div className="ai-ctx-bar-actions">
-          <button className="ai-ctx-btn" title="新建对话" onClick={createConversation}>
-            <svg
-              viewBox="0 0 16 16"
-              width="14"
-              height="14"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.6"
-              strokeLinecap="round"
-            >
-              <line x1="8" y1="3.5" x2="8" y2="12.5" />
-              <line x1="3.5" y1="8" x2="12.5" y2="8" />
-            </svg>
-          </button>
+        {draftTitle !== null ? (
+          <input
+            ref={titleInputRef}
+            type="text"
+            className="ai-ctx-title-input"
+            aria-label="对话标题"
+            value={draftTitle}
+            maxLength={80}
+            onChange={(e) => setDraftTitle(e.target.value)}
+            onBlur={commitRename}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") commitRename();
+              if (e.key === "Escape") setDraftTitle(null);
+            }}
+          />
+        ) : (
           <button
-            className={`ai-ctx-btn ${showHistory ? "active" : ""}`}
-            title="历史对话"
+            type="button"
+            className="ai-ctx-title"
+            data-testid="ai-title"
+            aria-expanded={showHistory}
+            title={`${title}（点击查看历史对话）`}
             onClick={() => setShowHistory(!showHistory)}
           >
-            <svg
-              viewBox="0 0 16 16"
-              width="14"
-              height="14"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.6"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            >
-              <circle cx="8" cy="8" r="5" />
-              <polyline points="8,5 8,8 10.5,9.5" />
-            </svg>
+            <span className="ai-ctx-title-text">{title}</span>
+            <McIcons.ChevronDown size={12} />
           </button>
-          <button className="ai-ctx-btn" title="关闭面板" onClick={onClose}>
-            <svg
-              viewBox="0 0 16 16"
-              width="14"
-              height="14"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.6"
-              strokeLinecap="round"
+        )}
+
+        <div className="ai-ctx-bar-actions">
+          <button
+            type="button"
+            className="ai-ctx-btn mc-icon-button"
+            title="新建对话"
+            aria-label="新建对话"
+            onClick={createConversation}
+          >
+            <McIcons.Plus size={15} />
+          </button>
+          <button
+            type="button"
+            className={`ai-ctx-btn mc-icon-button${showHistory ? " active" : ""}`}
+            title="历史对话"
+            aria-label="历史对话"
+            aria-pressed={showHistory}
+            onClick={() => setShowHistory(!showHistory)}
+          >
+            <McIcons.History size={15} />
+          </button>
+          <div className="ai-ctx-more" ref={menuRef}>
+            <button
+              type="button"
+              className={`ai-ctx-btn mc-icon-button${showMenu ? " active" : ""}`}
+              data-testid="ai-more"
+              title="更多操作"
+              aria-label="更多操作"
+              aria-haspopup="menu"
+              aria-expanded={showMenu}
+              onClick={() => (showMenu ? closeMenu() : setShowMenu(true))}
             >
-              <line x1="4.5" y1="4.5" x2="11.5" y2="11.5" />
-              <line x1="11.5" y1="4.5" x2="4.5" y2="11.5" />
-            </svg>
+              <McIcons.More size={15} />
+            </button>
+            {showMenu && (
+              <div className="ai-ctx-menu" role="menu">
+                <button
+                  type="button"
+                  role="menuitem"
+                  className="ai-ctx-menu-item"
+                  onClick={() => {
+                    closeMenu();
+                    setDraftTitle(title);
+                  }}
+                >
+                  重命名
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  className={`ai-ctx-menu-item${confirming === "clear" ? " confirming" : ""}`}
+                  onClick={() => runConfirmed("clear")}
+                >
+                  {confirming === "clear" ? "确认清空" : "清空对话"}
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  className={`ai-ctx-menu-item${confirming === "delete" ? " confirming" : ""}`}
+                  onClick={() => runConfirmed("delete")}
+                >
+                  {confirming === "delete" ? "确认删除" : "删除对话"}
+                </button>
+              </div>
+            )}
+          </div>
+          <button
+            type="button"
+            className="ai-ctx-btn mc-icon-button"
+            title="关闭面板"
+            aria-label="关闭面板"
+            onClick={onClose}
+          >
+            <McIcons.Close size={15} />
           </button>
         </div>
       </div>
 
-      {/* Agent 检查点回滚指示器 */}
-      {mode === "agent" && checkpointCount > 0 && (
-        <div
-          style={{
-            display: "flex",
-            alignItems: "center",
-            gap: 8,
-            padding: "4px 12px",
-            background: "var(--vscode-editorWarning-background, rgba(255,200,0,0.08))",
-            borderBottom: "1px solid var(--vscode-panel-border, #333)",
-            fontSize: 11,
-          }}
-        >
-          <span style={{ color: "var(--vscode-editorWarning-foreground, #cca700)" }}>
-            ⚡ {checkpointCount} 个文件修改可回滚
-          </span>
-          <button
-            onClick={handleRollbackAll}
-            disabled={rollingBack}
-            style={{
-              marginLeft: "auto",
-              background: "transparent",
-              border: "1px solid var(--vscode-editorWarning-foreground, #cca700)",
-              color: "var(--vscode-editorWarning-foreground, #cca700)",
-              padding: "1px 8px",
-              borderRadius: 3,
-              fontSize: 10,
-              cursor: rollingBack ? "wait" : "pointer",
-            }}
-          >
-            {rollingBack ? "回滚中..." : "全部回滚"}
-          </button>
-          <button
-            onClick={() => {
-              agentToolService
-                .getCheckpoints()
-                .forEach((cp) => agentToolService.confirmCheckpoint(cp.id));
-              setCheckpointCount(0);
-            }}
-            style={{
-              background: "transparent",
-              border: "1px solid var(--vscode-foreground, #666)",
-              color: "var(--vscode-foreground, #888)",
-              padding: "1px 8px",
-              borderRadius: 3,
-              fontSize: 10,
-              cursor: "pointer",
-            }}
-          >
-            确认全部
-          </button>
-        </div>
-      )}
-
+      <PendingChanges />
       <UnifiedChatView isResizing={isResizing} />
       <ConversationList isOpen={showHistory} onClose={() => setShowHistory(false)} />
     </div>
