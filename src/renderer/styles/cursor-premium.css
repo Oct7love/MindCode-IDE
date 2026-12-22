@@ -562,32 +562,6 @@ body {
 }
 
 /* ============================================
- * 输入框通用样式
- * ============================================ */
-
-input[type="text"],
-input[type="search"],
-textarea {
-  background: var(--premium-bg-deep) !important;
-  border: 1px solid var(--premium-border) !important;
-  border-radius: 8px !important;
-  color: var(--premium-text-primary) !important;
-  transition: all 0.15s !important;
-}
-
-input[type="text"]:focus,
-input[type="search"]:focus,
-textarea:focus {
-  border-color: var(--premium-accent) !important;
-  box-shadow: 0 0 0 3px rgba(139, 92, 246, 0.12) !important;
-}
-
-input::placeholder,
-textarea::placeholder {
-  color: var(--premium-text-muted) !important;
-}
-
-/* ============================================
  * 选择下拉框
  * ============================================ */
 

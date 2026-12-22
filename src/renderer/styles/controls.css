@@ -88,3 +88,27 @@
   line-height: 14px;
   white-space: nowrap;
 }
+
+/*
+ * 文本输入的默认外观。:where() 让这几条规则的优先级为 0：
+ * 组件用自己的一个类就能改掉底色和边框（例如终端和命令面板的输入行没有边框），不需要 !important。
+ */
+:where(input[type="text"], input[type="search"], textarea) {
+  background: var(--mc-bg-input);
+  border: 1px solid var(--mc-border-default);
+  border-radius: var(--mc-radius-md);
+  color: var(--mc-text-primary);
+  transition:
+    border-color var(--mc-duration-fast) var(--mc-ease),
+    box-shadow var(--mc-duration-fast) var(--mc-ease);
+}
+
+:where(input[type="text"], input[type="search"], textarea):focus-visible {
+  border-color: var(--mc-border-focus);
+  outline: none;
+  box-shadow: var(--mc-focus-ring);
+}
+
+:where(input, textarea)::placeholder {
+  color: var(--mc-text-muted);
+}

@@ -230,24 +230,6 @@ body {
   background: var(--color-scrollbar-hover, var(--vscode-scrollbarSlider-hoverBackground));
 }
 
-/* ============================================
- * 输入框通用主题同步
- * ============================================ */
-
-input[type="text"],
-input[type="search"],
-textarea {
-  background: var(--vscode-input-background, var(--color-bg-base));
-  border-color: var(--vscode-input-border, var(--color-border));
-  color: var(--vscode-input-foreground, var(--color-text-primary));
-}
-
-input[type="text"]:focus,
-input[type="search"]:focus,
-textarea:focus {
-  border-color: var(--vscode-focusBorder, var(--color-accent-primary));
-}
-
 select {
   background: var(--color-bg-elevated);
   border-color: var(--color-border);
