@@ -31,7 +31,8 @@ import "./AssistantMessage.css";
 import "./MessageContextMenu.css";
 
 /** 用户中途停止时，引擎追加在正文末尾的标记 */
-const INTERRUPTED_MARK = "[已停止]";
+/** 用户按下停止时，引擎在回复末尾写入的标记；只认结尾处的，正文里提到这几个字不算 */
+const INTERRUPTED_TAIL = /\n*\[已停止\]\s*$/;
 
 interface Message {
   id: string;
@@ -48,6 +49,8 @@ interface Message {
   }[];
   plan?: { title: string; tasks: { id: string; label: string; status?: string }[] };
   isStreaming?: boolean;
+  /** 引擎标记的报错；旧消息没有这个字段 */
+  isError?: boolean;
   thinkingUI?: ThinkingUIData; // Thinking UI 结构化数据
 }
 
@@ -108,12 +111,16 @@ export const AssistantMessage: React.FC<AssistantMessageProps> = memo(
       openPreviewFile,
     } = useFileStore();
 
-    const errorMatch = /^(?:错误|Error)[:：]\s*/.exec(message.content);
-    const hasError = errorMatch !== null;
-    const wasInterrupted = message.content.includes(INTERRUPTED_MARK);
-    /** 正文：去掉“错误:”前缀和“[已停止]”标记，它们各有自己的呈现方式 */
-    const bodyText = (hasError ? message.content.slice(errorMatch[0].length) : message.content)
-      .replace(INTERRUPTED_MARK, "")
+    // 是不是报错由引擎标记（message.isError）。正常回复也可能以“Error:”开头，不能靠前缀猜；
+    // 只有以前保存的、没有这个字段的消息才退回按前缀判断。
+    const errorPrefix = /^(?:错误|Error)[:：]\s*/.exec(message.content);
+    const hasError = message.isError ?? errorPrefix !== null;
+    const wasInterrupted = INTERRUPTED_TAIL.test(message.content);
+    /** 正文：去掉“错误:”前缀和末尾的“[已停止]”标记，它们各有自己的呈现方式 */
+    const bodyText = (
+      hasError && errorPrefix ? message.content.slice(errorPrefix[0].length) : message.content
+    )
+      .replace(INTERRUPTED_TAIL, "")
       .trimEnd();
 
     // Apply 代码回调 - 流式输出中也可应用（超越 Cursor 的体验）
@@ -328,8 +335,8 @@ export const AssistantMessage: React.FC<AssistantMessageProps> = memo(
 
         const modKey = getPlatform() === "mac" ? e.metaKey : e.ctrlKey;
 
-        // Ctrl/Cmd + C
-        if (modKey && e.key === "c") {
+        // Ctrl/Cmd + C；按住 Shift 时键值是大写的 C
+        if (modKey && e.key.toLowerCase() === "c") {
           e.preventDefault();
           // 导入并使用 copyService
           import("./utils/copyService").then(({ copyMessage }) => {
@@ -448,7 +455,10 @@ export const AssistantMessage: React.FC<AssistantMessageProps> = memo(
               content={message.content}
               onCopySuccess={handleCopySuccess}
               onCopyError={handleCopyError}
-              onRetry={hasError || wasInterrupted ? () => onRetry?.(message.id) : undefined}
+              onRetry={
+                // 没有接重试处理时不显示这个按钮：点了没有反应的入口不该出现
+                onRetry && (hasError || wasInterrupted) ? () => onRetry(message.id) : undefined
+              }
               position="inline"
               showCopyMenu={true}
               compact={true}

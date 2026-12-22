@@ -214,4 +214,31 @@ describe("ChatComposer", () => {
     });
     expect(iconGlyphs(container.textContent ?? "")).toEqual([]);
   });
+
+  it("回复生成中又附了图片：说明图片要等回复结束再发（排队只支持文字）", () => {
+    renderComposer({ isLoading: true, attachments: attachmentsWith({ images: [IMAGE] }) });
+    expect(screen.getByRole("status").textContent).toBe("带图片的消息要等这条回复结束后才能发送");
+    cleanup();
+    renderComposer({ isLoading: false, attachments: attachmentsWith({ images: [IMAGE] }) });
+    expect(screen.queryByText("带图片的消息要等这条回复结束后才能发送")).toBeNull();
+  });
+
+  it("只接管带文件的拖放：把选中的文字拖进输入框时不拦截", () => {
+    const { props, container } = renderComposer();
+    const surface = container.querySelector(".ai-composer-surface") as HTMLElement;
+    // fireEvent 返回 false 表示事件被 preventDefault 了
+    expect(
+      fireEvent.dragOver(surface, { dataTransfer: { types: ["text/plain"], files: [] } }),
+    ).toBe(true);
+    expect(surface.classList.contains("dragging")).toBe(false);
+    expect(fireEvent.drop(surface, { dataTransfer: { types: ["text/plain"], files: [] } })).toBe(
+      true,
+    );
+    expect(props.attachments.addFiles).not.toHaveBeenCalled();
+
+    expect(fireEvent.dragOver(surface, { dataTransfer: { types: ["Files"], files: [] } })).toBe(
+      false,
+    );
+    expect(surface.classList.contains("dragging")).toBe(true);
+  });
 });

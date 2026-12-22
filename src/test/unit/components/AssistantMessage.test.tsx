@@ -1,12 +1,21 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { AssistantMessage } from "../../../renderer/components/AIPanel/AssistantMessage";
+import { getPlatform } from "../../../renderer/utils/platform";
 import { iconGlyphs } from "../styles/css-helpers";
 
 vi.mock("../../../renderer/components/MarkdownRenderer", () => ({
   MarkdownRenderer: ({ content }: { content: string }) => <div data-testid="md">{content}</div>,
   highlightCode: (code: string) => [code],
   getLanguageFromPath: () => "text",
+}));
+
+const copy = vi.hoisted(() => ({
+  copyMessage: vi.fn(async () => ({ success: true })),
+}));
+vi.mock("../../../renderer/components/AIPanel/utils/copyService", async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
+  copyMessage: copy.copyMessage,
 }));
 
 type Message = React.ComponentProps<typeof AssistantMessage>["message"];
@@ -46,6 +55,73 @@ describe("AssistantMessage", () => {
   it("英文前缀 Error: 同样处理", () => {
     renderMessage({ content: "Error: request failed" });
     expect(screen.getByRole("alert").textContent).toBe("request failed");
+  });
+
+  it("引擎标记为报错的消息不需要前缀：供应商给的原文直接进提示块", () => {
+    const container = renderMessage({
+      content: "【OpenAI 官方 · gpt-6-luna】API Key 无效或没有权限",
+      isError: true,
+    });
+    expect(screen.getByRole("alert").textContent).toBe(
+      "【OpenAI 官方 · gpt-6-luna】API Key 无效或没有权限",
+    );
+    expect(container.querySelector("[data-testid='md']")).toBeNull();
+  });
+
+  it("正常回复以 Error: 或 错误： 开头时照常渲染，不当成报错", () => {
+    const content =
+      "Error: Cannot find module 'foo' 这条报错的意思是依赖没有安装。\n\n```bash\nnpm i foo\n```";
+    const container = renderMessage({ content, isError: false });
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.getByTestId("md").textContent).toBe(content);
+    expect(container.querySelector(".assistant-message")?.classList.contains("error")).toBe(false);
+    cleanup();
+    renderMessage({ content: "错误：这个词在这里只是正文的开头。", isError: false });
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("正文中间提到 [已停止] 这几个字不算中断，也不会被删掉", () => {
+    const content = "引擎在用户按下停止时会在末尾写入 [已停止] 这个标记，界面据此显示提示。";
+    const container = renderMessage({ content, isError: false });
+    expect(screen.getByTestId("md").textContent).toBe(content);
+    expect(container.querySelector(".message-interrupted")).toBeNull();
+  });
+
+  it("报错或中断时，只有真的接了重试处理才显示“重试”", () => {
+    // 操作栏在鼠标移到消息上时才出现
+    const hover = (container: HTMLElement): void => {
+      fireEvent.mouseEnter(container.querySelector(".assistant-message") as HTMLElement);
+    };
+    hover(renderMessage({ content: "错误: 请求失败" }));
+    expect(screen.getAllByRole("button", { name: /复制/ }).length).toBeGreaterThan(0);
+    expect(screen.queryByRole("button", { name: "重新生成" })).toBeNull();
+    cleanup();
+    const onRetry = vi.fn();
+    const { container } = render(
+      <AssistantMessage
+        message={message({ content: "错误: 请求失败" })}
+        isLast
+        onRetry={onRetry}
+      />,
+    );
+    hover(container);
+    fireEvent.click(screen.getByRole("button", { name: "重新生成" }));
+    expect(onRetry).toHaveBeenCalledWith("a1");
+  });
+
+  it("悬停时 Mod+Shift+C 复制为纯文本：按住 Shift 时键值是大写 C，也要认", async () => {
+    const container = renderMessage({ content: "**加粗** 的回答", isError: false });
+    fireEvent.mouseEnter(container.querySelector(".assistant-message") as HTMLElement);
+    const mod = getPlatform() === "mac" ? { metaKey: true } : { ctrlKey: true };
+    fireEvent.keyDown(document, { key: "C", shiftKey: true, ...mod });
+    await vi.waitFor(() =>
+      expect(copy.copyMessage).toHaveBeenCalledWith("**加粗** 的回答", "plaintext"),
+    );
+    copy.copyMessage.mockClear();
+    fireEvent.keyDown(document, { key: "c", ...mod });
+    await vi.waitFor(() =>
+      expect(copy.copyMessage).toHaveBeenCalledWith("**加粗** 的回答", "markdown"),
+    );
   });
 
   it("被中断的回复：正文里去掉 [已停止] 标记，另起一行说明", () => {

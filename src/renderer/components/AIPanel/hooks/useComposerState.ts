@@ -9,10 +9,12 @@ interface ComposerStateOptions {
   onStop: () => void;
   onPickerOpen: (pos: { x: number; y: number }) => void;
   isLoading: boolean;
+  /** 现在按回车能不能发送（默认能）。为 false 时回车不发送，也不清空输入 */
+  canSend?: boolean;
 }
 
 export function useComposerState(options: ComposerStateOptions) {
-  const { onSend, onStop, onPickerOpen, isLoading } = options;
+  const { onSend, onStop, onPickerOpen, isLoading, canSend = true } = options;
   const [input, setInput] = useState("");
   const [showPicker, setShowPicker] = useState(false);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
@@ -33,7 +35,7 @@ export function useComposerState(options: ComposerStateOptions) {
       // Enter 发送（Shift+Enter 换行）
       if (e.key === "Enter" && !e.shiftKey) {
         e.preventDefault();
-        if (input.trim()) {
+        if (input.trim() && canSend) {
           onSend(input);
           setInput("");
         }
@@ -51,7 +53,7 @@ export function useComposerState(options: ComposerStateOptions) {
         setTimeout(() => setShowPicker(true), 50);
       }
     },
-    [input, isLoading, showPicker, onSend, onStop, onPickerOpen],
+    [input, isLoading, canSend, showPicker, onSend, onStop, onPickerOpen],
   );
 
   // 输入变化处理

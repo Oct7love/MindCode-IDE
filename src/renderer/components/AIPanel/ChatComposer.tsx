@@ -9,6 +9,7 @@
  */
 import React, { memo, useCallback, useEffect, useRef, useState } from "react";
 import type { AIMode, ContextItem } from "../../stores";
+import { formatShortcut } from "../../utils/platform";
 import { McIcons } from "../McIcons";
 import { ContextChip } from "./ContextChip";
 import { ImagePreview } from "./ImagePreview";
@@ -44,6 +45,15 @@ interface ChatComposerProps {
 }
 
 const NO_VISION = "当前模型暂不支持图片输入";
+/** 排队的消息只带文字（引擎的限制）：生成中附了图片就不排队，等回复结束再发 */
+const IMAGES_WAIT = "带图片的消息要等这条回复结束后才能发送";
+
+/** 这次拖放带的是不是文件（图片）。只有带文件时才接管，拖文字照常落进输入框 */
+function carriesFiles(e: React.DragEvent): boolean {
+  const transfer = e.dataTransfer;
+  if (!transfer) return false;
+  return Array.from(transfer.types ?? []).includes("Files") || (transfer.files?.length ?? 0) > 0;
+}
 
 export const ChatComposer: React.FC<ChatComposerProps> = memo(
   ({
@@ -95,6 +105,7 @@ export const ChatComposer: React.FC<ChatComposerProps> = memo(
 
     const handleDrop = useCallback(
       (e: React.DragEvent): void => {
+        if (!carriesFiles(e)) return; // 拖进来的是文字：交给输入框自己处理
         e.preventDefault();
         setDragging(false);
         const files = Array.from(e.dataTransfer?.files ?? []);
@@ -124,6 +135,7 @@ export const ChatComposer: React.FC<ChatComposerProps> = memo(
         <div
           className={`ai-composer-surface${dragging ? " dragging" : ""}`}
           onDragOver={(e) => {
+            if (!carriesFiles(e)) return;
             e.preventDefault();
             setDragging(true);
           }}
@@ -164,6 +176,12 @@ export const ChatComposer: React.FC<ChatComposerProps> = memo(
               </div>
             ))}
           </div>
+
+          {isLoading && images.length > 0 && (
+            <div className="ai-composer-notice" role="status">
+              {IMAGES_WAIT}
+            </div>
+          )}
 
           <div className="ai-composer-input">
             <textarea
@@ -217,7 +235,7 @@ export const ChatComposer: React.FC<ChatComposerProps> = memo(
                 <button
                   type="button"
                   className="ai-composer-stop"
-                  title="停止 (Esc)"
+                  title={`停止（${formatShortcut("Escape")}）`}
                   aria-label="停止生成"
                   onClick={onStop}
                 >
@@ -227,7 +245,7 @@ export const ChatComposer: React.FC<ChatComposerProps> = memo(
                 <button
                   type="button"
                   className="ai-composer-send"
-                  title="发送 (Enter)"
+                  title={`发送（${formatShortcut("Enter")}）`}
                   aria-label="发送"
                   disabled={!canSend}
                   onClick={onSend}

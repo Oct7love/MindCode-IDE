@@ -192,12 +192,19 @@ export const VirtualFileTree: React.FC<VirtualFileTreeProps> = React.memo(
 
     // 展开状态只在“换了工作区”或“这个工作区的树第一次载入”时设成默认值。
     // 保存文件、刷新都会让整棵树重新载入（tree 换成新数组），那时要保留用户展开 / 折叠的结果。
-    const initializedFor = useRef<string | null | undefined>(
-      tree.length > 0 ? resetKey : UNINITIALIZED,
-    );
+    const initializedFor = useRef<{ key: string | null | undefined; tree: TreeNode[] }>({
+      key: tree.length > 0 ? resetKey : UNINITIALIZED,
+      tree,
+    });
     useEffect(() => {
-      if (tree.length === 0 || initializedFor.current === resetKey) return;
-      initializedFor.current = resetKey;
+      const seen = initializedFor.current;
+      if (seen.key === resetKey) {
+        seen.tree = tree;
+        return;
+      }
+      // 换工作区时路径先变、新树晚一拍才到：树还是旧的那一棵就再等等，不拿旧树算默认展开
+      if (tree.length === 0 || tree === seen.tree) return;
+      initializedFor.current = { key: resetKey, tree };
       setOpenPaths(new Set(collectRootFolderKeys(tree)));
       setLoadingPaths(new Set());
     }, [tree, resetKey]);
@@ -210,7 +217,13 @@ export const VirtualFileTree: React.FC<VirtualFileTreeProps> = React.memo(
       setOpenPaths(new Set());
     }, [collapseSignal]);
 
-    /** 读取一个文件夹的子节点并挂到节点上（节点是可变对象，读完后靠 loadingPaths 的变化触发重算） */
+    const openPathsRef = useRef(openPaths);
+    openPathsRef.current = openPaths;
+
+    /**
+     * 读取一个文件夹的子节点并挂到节点上（节点是可变对象，读完后靠 loadingPaths 的变化触发重算）。
+     * 读回来的子文件夹里如果有仍然展开着的，接着往下读：整树重载之后它们是第一次出现，没有别人会去读。
+     */
     const loadChildren = useCallback(
       (key: string, node: TreeNode): void => {
         const finish = (): void =>
@@ -223,6 +236,13 @@ export const VirtualFileTree: React.FC<VirtualFileTreeProps> = React.memo(
         onLoadChildren(key)
           .then((children) => {
             node.children = children;
+            for (const child of children) {
+              const childKey = child.path || child.name;
+              const empty = !child.children || child.children.length === 0;
+              if (child.type === "folder" && empty && openPathsRef.current.has(childKey)) {
+                loadChildren(childKey, child);
+              }
+            }
             finish();
           })
           .catch(finish);
@@ -232,8 +252,6 @@ export const VirtualFileTree: React.FC<VirtualFileTreeProps> = React.memo(
 
     // 整棵树重新载入时只带回前几层。仍然展开着、但子节点没带回来的文件夹，重新读取一次内容，
     // 否则它们会显示成“展开但是空的”。只在 tree 换了的时候做，不会循环。
-    const openPathsRef = useRef(openPaths);
-    openPathsRef.current = openPaths;
     useEffect(() => {
       for (const key of openPathsRef.current) {
         const node = findNodeByKey(tree, key);

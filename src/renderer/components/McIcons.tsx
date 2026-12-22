@@ -131,6 +131,14 @@ export const McIcons = {
     </>,
   ),
   Minus: icon(<path d="M5.5 12h13" />),
+  Rows: icon(<path d="M5 7h14M5 12h14M5 17h14" />),
+  Columns: icon(
+    <>
+      <rect x="4.5" y="5.5" width="6" height="13" rx="1.2" />
+      <rect x="13.5" y="5.5" width="6" height="13" rx="1.2" />
+    </>,
+  ),
+  Code: icon(<path d="M9 7.5 4.5 12 9 16.5M15 7.5l4.5 4.5-4.5 4.5" />),
   More: icon(
     <>
       <circle cx="6" cy="12" r="0.9" />

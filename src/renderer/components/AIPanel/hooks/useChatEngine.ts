@@ -935,7 +935,7 @@ ${thinkingProtocol}`;
               { role: "user", content: queueFinalContent },
             ];
 
-            addMessage({ role: "assistant", content: "", mode: nextMsg.mode });
+            addMessage({ role: "assistant", content: "", mode: nextMsg.mode, isError: false });
             resetThinkingState();
             // 队列消息也使用智能路由后的模型
             const cleanup = window.mindcode?.ai?.chatStream?.(effectiveModel, queueApiMessages, {
@@ -952,7 +952,7 @@ ${thinkingProtocol}`;
                 processQueue();
               },
               onError: (error: string) => {
-                updateLastMessage(error);
+                updateLastMessage(error, { isError: true });
                 setStreamingText("");
                 resetThinkingState();
                 setLoading(false);
@@ -966,12 +966,12 @@ ${thinkingProtocol}`;
 
       if (useTools) {
         if (!window.mindcode?.ai?.chatStreamWithTools) {
-          updateLastMessage("错误: 当前环境不支持工具调用 API");
+          updateLastMessage("错误: 当前环境不支持工具调用 API", { isError: true });
           setLoading(false);
           processQueue();
           return false;
         }
-        addMessage({ role: "assistant", content: "", mode });
+        addMessage({ role: "assistant", content: "", mode, isError: false });
         let iterations = 0;
         const maxIterations = 50; // 增加工具循环上限
 
@@ -1016,7 +1016,9 @@ ${thinkingProtocol}`;
             });
           } catch (e: unknown) {
             log.error("工具调用错误:", e);
-            updateLastMessage(`错误: ${e instanceof Error ? e.message : "请求失败"}`);
+            updateLastMessage(`错误: ${e instanceof Error ? e.message : "请求失败"}`, {
+              isError: true,
+            });
             break;
           }
 
@@ -1100,7 +1102,7 @@ ${thinkingProtocol}`;
         processQueue();
       } else if (useThinkingUIMode) {
         // === Thinking UI 模式：使用结构化 JSON 输出 ===
-        addMessage({ role: "assistant", content: "", mode });
+        addMessage({ role: "assistant", content: "", mode, isError: false });
         resetThinkingUI();
         setThinkingUIStartTime(Date.now());
 
@@ -1132,7 +1134,7 @@ ${thinkingProtocol}`;
             processQueue();
           },
           onError: (error: string) => {
-            updateLastMessage(error);
+            updateLastMessage(error, { isError: true });
             resetThinkingUI();
             setLoading(false);
             stopStreamRef.current = null;
@@ -1142,7 +1144,7 @@ ${thinkingProtocol}`;
         stopStreamRef.current = cleanup || null;
       } else {
         // === 传统模式：使用 <thinking> 标签 ===
-        addMessage({ role: "assistant", content: "", mode });
+        addMessage({ role: "assistant", content: "", mode, isError: false });
         resetThinkingState();
         const cleanup = window.mindcode?.ai?.chatStream?.(effectiveModel, apiMessages, {
           onToken: (token: string) => handleStreamToken(token),
@@ -1168,7 +1170,7 @@ ${thinkingProtocol}`;
             processQueue();
           },
           onError: (error: string) => {
-            updateLastMessage(error);
+            updateLastMessage(error, { isError: true });
             setStreamingText("");
             resetThinkingState();
             setLoading(false);

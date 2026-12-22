@@ -7,7 +7,7 @@
   margin: var(--space-3, 12px) 0;
   background: var(--mc-bg-app);
   border: 1px solid var(--mc-border-default);
-  border-radius: var(--radius-xl, 12px);
+  border-radius: var(--mc-radius-lg);
   overflow: hidden;
   position: relative;
 }
@@ -17,7 +17,7 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: var(--space-2-5, 10px) var(--space-3-5, 14px);
+  padding: var(--mc-space-1-5) var(--mc-space-2) var(--mc-space-1-5) var(--mc-space-3);
   background: transparent;
   border-bottom: 1px solid var(--mc-border-subtle);
 }
@@ -33,12 +33,12 @@
 .diff-block-header-right {
   display: flex;
   align-items: center;
-  gap: var(--space-2-5, 10px);
+  gap: var(--mc-space-1-5);
   flex-shrink: 0;
 }
 
 .diff-block-file-icon {
-  color: var(--mc-warning);
+  color: var(--mc-text-muted);
   display: flex;
   align-items: center;
 }
@@ -86,71 +86,19 @@
 /* View Mode Toggle */
 .diff-block-view-toggle {
   display: flex;
-  background: var(--mc-bg-pressed);
-  border-radius: var(--mc-radius-md);
-  padding: 2px;
+  gap: 2px;
 }
 
-.diff-block-view-btn {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 24px;
-  height: 24px;
-  background: transparent;
-  border: none;
-  border-radius: var(--mc-radius-sm);
-  color: var(--mc-text-muted);
-  cursor: pointer;
-  transition: all var(--duration-fast, 150ms) var(--ease-out);
-}
-
-.diff-block-view-btn:hover {
-  color: var(--mc-text-secondary);
-}
-
+/* 两个视图按钮与复制按钮的外观来自 controls.css 的 .mc-icon-button */
 .diff-block-view-btn.active {
-  background: var(--mc-bg-pressed);
+  background: var(--mc-bg-active);
   color: var(--mc-text-primary);
-}
-
-.diff-block-view-btn:focus-visible {
-  outline: none;
-  box-shadow: 0 0 0 1px var(--mc-border-focus);
-}
-
-/* Copy Button */
-.diff-block-btn {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 28px;
-  height: 28px;
-  background: transparent;
-  border: 1px solid var(--mc-border-default);
-  border-radius: var(--mc-radius-md);
-  color: var(--mc-text-muted);
-  font-size: var(--font-size-sm, 12px);
-  cursor: pointer;
-  transition: all var(--duration-fast, 150ms) var(--ease-out);
-}
-
-.diff-block-btn:hover {
-  background: var(--mc-bg-hover);
-  color: var(--mc-text-secondary);
-}
-
-.diff-block-btn:focus-visible {
-  outline: none;
-  box-shadow: 0 0 0 1px var(--mc-border-focus);
 }
 
 .diff-block-btn.copied {
   color: var(--mc-success);
-  border-color: var(--mc-border-default);
 }
 
-/* Content */
 .diff-block-content {
   overflow: auto;
   scrollbar-width: thin;
@@ -348,91 +296,32 @@
 .diff-block-actions {
   display: flex;
   align-items: center;
-  gap: var(--space-2, 8px);
-  padding: var(--space-2-5, 10px) var(--space-3-5, 14px);
+  gap: var(--mc-space-2);
+  padding: var(--mc-space-2) var(--mc-space-3);
   background: transparent;
   border-top: 1px solid var(--mc-border-subtle);
 }
 
+/* 三个按钮的外观来自 controls.css 的 .mc-button，这里只收紧尺寸 */
 .diff-block-action-btn {
-  display: flex;
-  align-items: center;
-  gap: var(--space-1-5, 6px);
-  padding: var(--space-1-5, 6px) var(--space-3, 12px);
-  font-size: var(--font-size-sm, 12px);
-  font-weight: var(--font-weight-medium, 500);
-  border-radius: var(--mc-radius-md);
-  cursor: pointer;
-  transition: all var(--duration-fast, 150ms) var(--ease-out);
+  height: 24px;
+  padding: 0 var(--mc-space-2);
 }
 
-.diff-block-action-btn:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
-
-.diff-block-action-btn svg {
-  flex-shrink: 0;
-}
-
-/* Apply Button */
-.diff-block-action-apply {
-  background: var(--mc-accent);
-  border: none;
-  color: var(--mc-text-on-accent);
-}
-
-.diff-block-action-apply:hover:not(:disabled) {
-  background: var(--mc-accent-hover);
-}
-
-.diff-block-action-apply:active:not(:disabled) {
-  background: var(--mc-accent);
-}
-
-/* Reject Button */
-.diff-block-action-reject {
-  background: transparent;
-  border: 1px solid var(--mc-danger);
-  color: var(--mc-danger);
-}
-
-.diff-block-action-reject:hover:not(:disabled) {
-  background: var(--mc-danger-bg);
-}
-
-/* Open in Editor Button */
-.diff-block-action-editor {
-  background: transparent;
-  border: 1px solid var(--mc-border-default);
-  color: var(--mc-text-secondary);
-}
-
-.diff-block-action-editor:hover:not(:disabled) {
-  background: var(--mc-bg-hover);
-  color: var(--mc-text-primary);
-  border-color: var(--mc-border-strong);
-}
-
-/* Status Labels */
+/* 已应用 / 已拒绝：一行状态文字，不套底色 */
 .diff-block-status {
   display: flex;
   align-items: center;
-  gap: var(--space-1-5, 6px);
-  font-size: var(--font-size-sm, 12px);
-  font-weight: var(--font-weight-medium, 500);
-  padding: var(--space-1-5, 6px) var(--space-3, 12px);
-  border-radius: var(--mc-radius-md);
+  gap: var(--mc-space-1-5);
+  font-size: var(--mc-fs-sm);
 }
 
 .diff-block-status-applied {
   color: var(--mc-success);
-  background: var(--mc-success-bg);
 }
 
 .diff-block-status-rejected {
   color: var(--mc-text-muted);
-  background: var(--mc-bg-hover);
 }
 
 /* Applied State */
@@ -443,26 +332,4 @@
 /* Rejected State */
 .diff-block-rejected {
   opacity: 0.6;
-}
-
-/* Spinner Animation */
-.diff-block-spinner {
-  width: 14px;
-  height: 14px;
-  border: 2px solid var(--mc-border-strong);
-  border-top-color: currentColor;
-  border-radius: 50%;
-  animation: diffBlockSpin 0.8s linear infinite;
-}
-
-@keyframes diffBlockSpin {
-  to {
-    transform: rotate(360deg);
-  }
-}
-
-/* Focus visible */
-.diff-block-action-btn:focus-visible {
-  outline: none;
-  box-shadow: 0 0 0 1px var(--mc-border-focus);
 }

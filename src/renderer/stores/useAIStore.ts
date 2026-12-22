@@ -87,6 +87,8 @@ export interface Message {
   thinkingUI?: ThinkingUIData; // Thinking UI 结构化数据
   thinkingContent?: string; // 思考过程内容（完成后保留用于折叠显示）
   fileChanges?: FileChange[]; // 多文件编辑变更
+  /** 这条助手消息是不是一条报错。由引擎写入；以前保存的消息没有这个字段，界面对它们退回按“错误:”前缀判断 */
+  isError?: boolean;
 }
 
 export interface Conversation {

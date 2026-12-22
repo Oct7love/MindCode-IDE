@@ -32,4 +32,56 @@ describe("DiffBlock 待确认的操作", () => {
       expect(text).not.toContain(english);
     }
   });
+
+  it("图标来自统一的线性图标，没有实心的内联图标；视图切换是一对开关", () => {
+    const { container } = render(
+      <DiffBlock
+        filePath="src/a.ts"
+        oldContent={"const a = 1;\n"}
+        newContent={"const a = 2;\n"}
+        onApply={vi.fn()}
+        onReject={vi.fn()}
+        onOpenInEditor={vi.fn()}
+      />,
+    );
+    expect(container.querySelectorAll('svg[fill="currentColor"]')).toHaveLength(0);
+    const unified = screen.getByRole("button", { name: "统一视图" });
+    const split = screen.getByRole("button", { name: "分栏视图" });
+    expect(unified.getAttribute("aria-pressed")).toBe("true");
+    fireEvent.click(split);
+    expect(split.getAttribute("aria-pressed")).toBe("true");
+    expect(unified.getAttribute("aria-pressed")).toBe("false");
+  });
+
+  it("待确认时只有“应用”是主按钮，“拒绝”和“在编辑器中打开”是次级按钮", () => {
+    render(
+      <DiffBlock
+        filePath="src/a.ts"
+        oldContent="a"
+        newContent="b"
+        onApply={vi.fn()}
+        onReject={vi.fn()}
+        onOpenInEditor={vi.fn()}
+      />,
+    );
+    const apply = screen.getByRole("button", { name: "应用" });
+    expect(apply.classList.contains("mc-button--primary")).toBe(true);
+    for (const name of ["拒绝", "在编辑器中打开"]) {
+      const button = screen.getByRole("button", { name });
+      expect(button.classList.contains("mc-button"), name).toBe(true);
+      expect(button.classList.contains("mc-button--primary"), name).toBe(false);
+    }
+  });
+
+  it("已应用 / 已拒绝显示成一行状态文字，不再有按钮", () => {
+    const { rerender } = render(
+      <DiffBlock filePath="a.ts" oldContent="a" newContent="b" onApply={vi.fn()} isApplied />,
+    );
+    expect(screen.getByText("已应用")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "应用" })).toBeNull();
+    rerender(
+      <DiffBlock filePath="a.ts" oldContent="a" newContent="b" onApply={vi.fn()} isRejected />,
+    );
+    expect(screen.getByText("已拒绝")).toBeTruthy();
+  });
 });

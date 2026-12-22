@@ -62,6 +62,25 @@ describe("ContextPicker", () => {
     expect(screen.getByRole("button", { name: "返回" })).toBeTruthy();
     expect(iconGlyphs(container.textContent ?? "")).toEqual([]);
   });
+  it("可以按下沿定位：贴着输入框上方，不管列表实际有多高", () => {
+    const { container } = render(
+      <ContextPicker isOpen onClose={vi.fn()} position={{ x: 24, bottom: 130 }} />,
+    );
+    const picker = container.querySelector(".context-picker") as HTMLElement;
+    expect(picker.style.position).toBe("fixed");
+    expect(picker.style.left).toBe("24px");
+    expect(picker.style.bottom).toBe("130px");
+    expect(picker.style.top).toBe("");
+  });
+
+  it("按上沿定位的写法仍然可用", () => {
+    const { container } = render(
+      <ContextPicker isOpen onClose={vi.fn()} position={{ x: 24, y: 80 }} />,
+    );
+    const picker = container.querySelector(".context-picker") as HTMLElement;
+    expect(picker.style.top).toBe("80px");
+    expect(picker.style.bottom).toBe("");
+  });
 });
 
 describe("ConversationList", () => {

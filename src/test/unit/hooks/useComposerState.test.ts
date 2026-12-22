@@ -38,4 +38,21 @@ describe("useComposerState 的回车发送", () => {
     expect(onSend).not.toHaveBeenCalled();
     expect(result.current.input).toBe("你好");
   });
+
+  it("canSend 为 false 时回车什么都不做：不发送，也不清掉已经输入的文字", () => {
+    const onSend = vi.fn();
+    const { result } = renderHook(() =>
+      useComposerState({
+        onSend,
+        onStop: vi.fn(),
+        onPickerOpen: vi.fn(),
+        isLoading: true,
+        canSend: false,
+      }),
+    );
+    act(() => result.current.setInput("带图的消息"));
+    act(() => result.current.handleKeyDown(key({})));
+    expect(onSend).not.toHaveBeenCalled();
+    expect(result.current.input).toBe("带图的消息");
+  });
 });

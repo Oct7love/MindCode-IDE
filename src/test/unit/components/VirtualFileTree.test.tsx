@@ -179,6 +179,66 @@ describe("VirtualFileTree", () => {
       expect(onLoadChildren).toHaveBeenLastCalledWith("/ws/src/utils");
     });
 
+    it("三层以上都展开着时，重新载入后逐层读回来（父级读完才出现的子文件夹也要读）", async () => {
+      // 整树重载只带回两层：src 与 src/renderer；更深的要靠懒加载
+      const shallow = (): TreeNode[] => [
+        {
+          name: "src",
+          type: "folder",
+          path: "/ws/src",
+          children: [{ name: "renderer", type: "folder", path: "/ws/src/renderer" }],
+        },
+      ];
+      const disk: Record<string, TreeNode[]> = {
+        "/ws/src/renderer": [
+          { name: "components", type: "folder", path: "/ws/src/renderer/components" },
+        ],
+        "/ws/src/renderer/components": [
+          { name: "AIPanel", type: "folder", path: "/ws/src/renderer/components/AIPanel" },
+        ],
+        "/ws/src/renderer/components/AIPanel": [
+          { name: "b.ts", type: "file", path: "/ws/src/renderer/components/AIPanel/b.ts" },
+        ],
+      };
+      // 每次读取都给出新的节点对象，和真实的 IPC 一样
+      const onLoadChildren = vi.fn(async (key: string) =>
+        (disk[key] ?? []).map((node) => ({ ...node })),
+      );
+      const deepProps = { ...props, onLoadChildren };
+      const { rerender } = render(
+        <VirtualFileTree tree={shallow()} resetKey="/ws" {...deepProps} />,
+      );
+      fireEvent.click(screen.getByTestId("tree-node-renderer"));
+      fireEvent.click(await screen.findByTestId("tree-node-components"));
+      fireEvent.click(await screen.findByTestId("tree-node-AIPanel"));
+      expect(await screen.findByTestId("tree-node-b.ts")).toBeTruthy();
+
+      // 保存文件：整棵树换成新的、只有两层
+      rerender(<VirtualFileTree tree={shallow()} resetKey="/ws" {...deepProps} />);
+      expect(await screen.findByTestId("tree-node-b.ts")).toBeTruthy();
+      expect(screen.getByTestId("tree-node-components").getAttribute("aria-expanded")).toBe("true");
+      expect(screen.getByTestId("tree-node-AIPanel").getAttribute("aria-expanded")).toBe("true");
+    });
+
+    it("换工作区时路径先变、新树后到：默认展开按新树算，不按旧树", () => {
+      const other = (): TreeNode[] => [
+        {
+          name: "lib",
+          type: "folder",
+          path: "/other/lib",
+          children: [{ name: "a.ts", type: "file", path: "/other/lib/a.ts" }],
+        },
+      ];
+      const first = nested();
+      const { rerender } = render(<VirtualFileTree tree={first} resetKey="/ws" {...props} />);
+      // 第一拍：工作区路径已经是新的，树还是旧的那一棵
+      rerender(<VirtualFileTree tree={first} resetKey="/other" {...props} />);
+      // 第二拍：新树到了
+      rerender(<VirtualFileTree tree={other()} resetKey="/other" {...props} />);
+      expect(screen.getByTestId("tree-node-lib").getAttribute("aria-expanded")).toBe("true");
+      expect(screen.getByTestId("tree-node-a.ts")).toBeTruthy();
+    });
+
     it("全部折叠之后保持折叠", () => {
       const { rerender } = render(
         <VirtualFileTree tree={nested()} resetKey="/ws" collapseSignal={0} {...props} />,

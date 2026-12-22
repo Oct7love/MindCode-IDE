@@ -386,12 +386,19 @@ ol.md-list {
   padding: var(--mc-space-1-5) var(--mc-space-3);
   border-bottom: 1px solid var(--mc-border-subtle);
   text-align: left;
-  white-space: nowrap;
+  vertical-align: top;
 }
 
 .md-table th {
   color: var(--mc-text-primary);
   font-weight: 600;
+  white-space: nowrap;
+}
+
+/* 单元格里的句子要能换行（面板最窄 320px）；最小宽度保证不会被挤成一个字一行，放不下时由外框横向滚动 */
+.md-table td {
+  min-width: 56px;
+  line-height: 1.5;
 }
 
 .md-table tr:last-child td {

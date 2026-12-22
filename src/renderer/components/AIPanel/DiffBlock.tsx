@@ -168,9 +168,7 @@ export const DiffBlock: React.FC<DiffBlockProps> = memo(
         <div className="diff-block-header">
           <div className="diff-block-header-left">
             <span className="diff-block-file-icon">
-              <svg viewBox="0 0 16 16" width="14" height="14" fill="currentColor">
-                <path d="M3.5 1h6.586a1.5 1.5 0 011.06.44l2.415 2.414a1.5 1.5 0 01.439 1.06V13a1.5 1.5 0 01-1.5 1.5h-9A1.5 1.5 0 012 13V2.5A1.5 1.5 0 013.5 1z" />
-              </svg>
+              <McIcons.File size={14} />
             </span>
             <span className="diff-block-filename">{getFileName(filePath)}</span>
             <span className="diff-block-path">{filePath}</span>
@@ -189,32 +187,36 @@ export const DiffBlock: React.FC<DiffBlockProps> = memo(
             {/* View Mode Toggle */}
             <div className="diff-block-view-toggle">
               <button
-                className={`diff-block-view-btn ${viewMode === "unified" ? "active" : ""}`}
-                onClick={() => setViewMode("unified")}
+                type="button"
+                className={`mc-icon-button diff-block-view-btn ${viewMode === "unified" ? "active" : ""}`}
+                aria-pressed={viewMode === "unified"}
+                aria-label="统一视图"
                 title="统一视图"
+                onClick={() => setViewMode("unified")}
               >
-                <svg viewBox="0 0 16 16" width="12" height="12" fill="currentColor">
-                  <path d="M2 3h12v2H2V3zm0 4h12v2H2V7zm0 4h12v2H2v-2z" />
-                </svg>
+                <McIcons.Rows size={14} />
               </button>
               <button
-                className={`diff-block-view-btn ${viewMode === "split" ? "active" : ""}`}
-                onClick={() => setViewMode("split")}
+                type="button"
+                className={`mc-icon-button diff-block-view-btn ${viewMode === "split" ? "active" : ""}`}
+                aria-pressed={viewMode === "split"}
+                aria-label="分栏视图"
                 title="分栏视图"
+                onClick={() => setViewMode("split")}
               >
-                <svg viewBox="0 0 16 16" width="12" height="12" fill="currentColor">
-                  <path d="M2 3h5v10H2V3zm7 0h5v10H9V3z" />
-                </svg>
+                <McIcons.Columns size={14} />
               </button>
             </div>
 
             {/* Copy Button */}
             <button
-              className={`diff-block-btn ${copied ? "copied" : ""}`}
+              type="button"
+              className={`mc-icon-button diff-block-btn ${copied ? "copied" : ""}`}
               onClick={handleCopyNew}
+              aria-label="复制新内容"
               title={copied ? "已复制" : "复制新内容"}
             >
-              {copied ? <McIcons.Check size={12} /> : <McIcons.Copy size={12} />}
+              {copied ? <McIcons.Check size={14} /> : <McIcons.Copy size={14} />}
             </button>
           </div>
         </div>
@@ -281,65 +283,46 @@ export const DiffBlock: React.FC<DiffBlockProps> = memo(
           <div className="diff-block-actions">
             {isApplied ? (
               <span className="diff-block-status diff-block-status-applied">
-                <svg viewBox="0 0 16 16" width="14" height="14" fill="currentColor">
-                  <path d="M13.78 4.22a.75.75 0 010 1.06l-7.25 7.25a.75.75 0 01-1.06 0L2.22 9.28a.75.75 0 011.06-1.06L6 10.94l6.72-6.72a.75.75 0 011.06 0z" />
-                </svg>
+                <McIcons.Check size={14} />
                 已应用
               </span>
             ) : isRejected ? (
               <span className="diff-block-status diff-block-status-rejected">
-                <svg viewBox="0 0 16 16" width="14" height="14" fill="currentColor">
-                  <path d="M3.72 3.72a.75.75 0 011.06 0L8 6.94l3.22-3.22a.75.75 0 111.06 1.06L9.06 8l3.22 3.22a.75.75 0 11-1.06 1.06L8 9.06l-3.22 3.22a.75.75 0 01-1.06-1.06L6.94 8 3.72 4.78a.75.75 0 010-1.06z" />
-                </svg>
+                <McIcons.Close size={14} />
                 已拒绝
               </span>
             ) : (
               <>
                 {onApply && (
                   <button
-                    className="diff-block-action-btn diff-block-action-apply"
+                    type="button"
+                    className="mc-button mc-button--primary diff-block-action-btn diff-block-action-apply"
                     onClick={onApply}
                     disabled={isApplying}
-                    title="应用变更"
+                    title="把这次修改写入文件"
                   >
-                    {isApplying ? (
-                      <>
-                        <span className="diff-block-spinner" />
-                        应用中...
-                      </>
-                    ) : (
-                      <>
-                        <svg viewBox="0 0 16 16" width="14" height="14" fill="currentColor">
-                          <path d="M13.78 4.22a.75.75 0 010 1.06l-7.25 7.25a.75.75 0 01-1.06 0L2.22 9.28a.75.75 0 011.06-1.06L6 10.94l6.72-6.72a.75.75 0 011.06 0z" />
-                        </svg>
-                        应用
-                      </>
-                    )}
+                    {isApplying ? "应用中…" : "应用"}
                   </button>
                 )}
                 {onReject && (
                   <button
-                    className="diff-block-action-btn diff-block-action-reject"
+                    type="button"
+                    className="mc-button diff-block-action-btn diff-block-action-reject"
                     onClick={onReject}
                     disabled={isApplying}
-                    title="拒绝变更"
+                    title="不采用这次修改"
                   >
-                    <svg viewBox="0 0 16 16" width="14" height="14" fill="currentColor">
-                      <path d="M3.72 3.72a.75.75 0 011.06 0L8 6.94l3.22-3.22a.75.75 0 111.06 1.06L9.06 8l3.22 3.22a.75.75 0 11-1.06 1.06L8 9.06l-3.22 3.22a.75.75 0 01-1.06-1.06L6.94 8 3.72 4.78a.75.75 0 010-1.06z" />
-                    </svg>
                     拒绝
                   </button>
                 )}
                 {onOpenInEditor && (
                   <button
-                    className="diff-block-action-btn diff-block-action-editor"
+                    type="button"
+                    className="mc-button diff-block-action-btn diff-block-action-editor"
                     onClick={onOpenInEditor}
                     disabled={isApplying}
-                    title="在编辑器中打开"
+                    title="在编辑器里打开修改后的内容"
                   >
-                    <svg viewBox="0 0 16 16" width="14" height="14" fill="currentColor">
-                      <path d="M4.708 5.578L2.061 8.224l2.647 2.646-.708.708-3-3V7.87l3-3 .708.708zm7-.708L11 5.578l2.647 2.646L11 10.87l.708.708 3-3v-.708l-3-3zM4.908 13l.894.448 5-10L9.908 3l-5 10z" />
-                    </svg>
                     在编辑器中打开
                   </button>
                 )}

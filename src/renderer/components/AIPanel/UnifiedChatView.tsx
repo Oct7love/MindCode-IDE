@@ -20,16 +20,15 @@ import { AssistantMessage } from "./AssistantMessage";
 import "../../styles/markdown.css";
 import "./UnifiedChatView.css";
 
-/** 上下文选择器的最大高度（与 ContextPicker.css 的 max-height 一致）和它与输入框之间的间隙 */
-const PICKER_HEIGHT = 320;
+/** 上下文选择器与输入框之间的间隙 */
 const PICKER_GAP = 6;
 
-/** 选择器浮在输入框表面的正上方、左对齐 */
-function pickerAnchor(): { x: number; y: number } | undefined {
+/** 选择器浮在输入框表面的正上方、左对齐。按下沿定位：列表不满最大高度时也贴着输入框，中间不留空 */
+function pickerAnchor(): { x: number; bottom: number } | undefined {
   const surface = document.querySelector(".ai-composer-surface");
   if (!surface) return undefined;
   const rect = surface.getBoundingClientRect();
-  return { x: rect.left, y: Math.max(8, rect.top - PICKER_HEIGHT - PICKER_GAP) };
+  return { x: rect.left, bottom: window.innerHeight - rect.top + PICKER_GAP };
 }
 
 interface UnifiedChatViewProps {
@@ -47,7 +46,7 @@ export const UnifiedChatView: React.FC<UnifiedChatViewProps> = memo(({ isResizin
     removeContext,
     createConversation: _createConversation,
   } = useAIStore();
-  const [pickerPos, setPickerPos] = useState<{ x: number; y: number } | undefined>();
+  const [pickerPos, setPickerPos] = useState<{ x: number; bottom: number } | undefined>();
   const [pendingConfirm, setPendingConfirm] = useState<{
     call: ToolCallStatus;
     resolve: (ok: boolean) => void;
@@ -95,6 +94,8 @@ export const UnifiedChatView: React.FC<UnifiedChatViewProps> = memo(({ isResizin
     onStop: handleStop,
     onPickerOpen: () => setPickerPos(pickerAnchor()),
     isLoading,
+    // 排队的消息不带图片：生成中附了图片时回车不排队，图片和文字都留在输入框里
+    canSend: !(isLoading && images.length > 0),
   });
 
   // 包装发送函数，支持只有图片的发送

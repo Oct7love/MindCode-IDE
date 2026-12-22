@@ -48,7 +48,8 @@ interface PickerResult {
 interface ContextPickerProps {
   isOpen: boolean;
   onClose: () => void;
-  position?: { x: number; y: number };
+  /** 固定定位：给 y 就按上沿放；给 bottom（到视口下沿的距离）就按下沿放，列表矮的时候也贴着锚点 */
+  position?: { x: number; y?: number; bottom?: number };
   inputRef?: React.RefObject<HTMLTextAreaElement>;
   /** T23: 从输入框 @ 后传入的即时查询文本 */
   initialQuery?: string;
@@ -424,7 +425,9 @@ export const ContextPicker: React.FC<ContextPickerProps> = ({
   if (!isOpen) return null;
 
   const style: React.CSSProperties = position
-    ? { position: "fixed", left: position.x, top: position.y }
+    ? position.bottom !== undefined
+      ? { position: "fixed", left: position.x, bottom: position.bottom }
+      : { position: "fixed", left: position.x, top: position.y }
     : {};
 
   return (

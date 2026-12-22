@@ -25,6 +25,7 @@ export const AIPanel: React.FC<AIPanelProps> = ({ onClose, width, isResizing }) 
   const renameConversation = useAIStore((state) => state.renameConversation);
   const clearConversation = useAIStore((state) => state.clearConversation);
   const deleteConversation = useAIStore((state) => state.deleteConversation);
+  const isGenerating = useAIStore((state) => state.isLoading);
 
   const [showHistory, setShowHistory] = useState(false);
   const [showMenu, setShowMenu] = useState(false);
@@ -74,7 +75,17 @@ export const AIPanel: React.FC<AIPanelProps> = ({ onClose, width, isResizing }) 
     setDraftTitle(null);
   };
 
+  /**
+   * 标题和历史按钮是历史列表的开关。列表自己监听“在它外面按下鼠标就关”，
+   * 不拦住的话，再点一次开关会先被那个监听关掉、紧接着又被这次点击打开。
+   */
+  const keepFromOutsideClose = (e: React.MouseEvent): void => {
+    if (showHistory) e.stopPropagation();
+  };
+
   const runConfirmed = (kind: Exclude<Confirming, null>): void => {
+    // 回复写的是“当前对话的最后一条消息”：生成到一半清空或删除，回复会落进别的对话
+    if (isGenerating) return;
     if (confirming !== kind) {
       setConfirming(kind);
       return;
@@ -111,6 +122,7 @@ export const AIPanel: React.FC<AIPanelProps> = ({ onClose, width, isResizing }) 
             data-testid="ai-title"
             aria-expanded={showHistory}
             title={`${title}（点击查看历史对话）`}
+            onMouseDown={keepFromOutsideClose}
             onClick={() => setShowHistory(!showHistory)}
           >
             <span className="ai-ctx-title-text">{title}</span>
@@ -134,6 +146,7 @@ export const AIPanel: React.FC<AIPanelProps> = ({ onClose, width, isResizing }) 
             title="历史对话"
             aria-label="历史对话"
             aria-pressed={showHistory}
+            onMouseDown={keepFromOutsideClose}
             onClick={() => setShowHistory(!showHistory)}
           >
             <McIcons.History size={15} />
@@ -168,6 +181,8 @@ export const AIPanel: React.FC<AIPanelProps> = ({ onClose, width, isResizing }) 
                   type="button"
                   role="menuitem"
                   className={`ai-ctx-menu-item${confirming === "clear" ? " confirming" : ""}`}
+                  disabled={isGenerating}
+                  title={isGenerating ? "回复还在生成，停止后才能清空" : undefined}
                   onClick={() => runConfirmed("clear")}
                 >
                   {confirming === "clear" ? "确认清空" : "清空对话"}
@@ -176,6 +191,8 @@ export const AIPanel: React.FC<AIPanelProps> = ({ onClose, width, isResizing }) 
                   type="button"
                   role="menuitem"
                   className={`ai-ctx-menu-item${confirming === "delete" ? " confirming" : ""}`}
+                  disabled={isGenerating}
+                  title={isGenerating ? "回复还在生成，停止后才能删除" : undefined}
                   onClick={() => runConfirmed("delete")}
                 >
                   {confirming === "delete" ? "确认删除" : "删除对话"}

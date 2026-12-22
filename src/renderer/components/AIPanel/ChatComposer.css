@@ -222,3 +222,11 @@
   background: var(--mc-bg-hover);
   color: var(--mc-text-primary);
 }
+
+/* 生成中附了图片：说明这条消息要等回复结束才能发 */
+.ai-composer-notice {
+  padding: 0 var(--mc-space-1);
+  color: var(--mc-warning);
+  font-size: var(--mc-fs-xs);
+  line-height: 1.5;
+}
