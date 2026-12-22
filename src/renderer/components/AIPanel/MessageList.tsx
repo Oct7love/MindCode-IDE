@@ -53,7 +53,7 @@ export const MessageList = memo(
 
       return (
         <div className="message-list" role="log" aria-label="对话消息">
-          {isEmpty && !isLoading && <EmptyState mode={mode} icon={modeIcon} label={modeLabel} />}
+          {isEmpty && !isLoading && <EmptyState mode={mode} onPick={() => undefined} />}
 
           <div className="message-list-content">
             {displayMessages.map((msg, idx) => (

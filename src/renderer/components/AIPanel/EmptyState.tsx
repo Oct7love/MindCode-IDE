@@ -1,97 +1,81 @@
 /**
- * EmptyState - 空状态欢迎界面（优化版）
- * 精致的 AI 品牌感 + 快捷操作引导
+ * 对话还没开始时的引导：贴着输入框上方的一个品牌标记、一句提问和几条可点的建议。
+ * 点击建议只是把文字填进输入框，由用户决定是否发送。
+ *
+ * 类名用 ai-empty-*：调试面板等处另有各自的 .empty-state，避免互相影响。
  */
 import React, { memo } from "react";
 import type { AIMode } from "../../stores";
-import { useAIStore } from "../../stores";
-import { MODELS } from "./ModelPicker";
+import { McIcons, type McIconProps } from "../McIcons";
+import { MindCodeLogo } from "../MindCodeLogo";
 import "./EmptyState.css";
 
 interface EmptyStateProps {
   mode: AIMode;
-  icon: string;
-  label: string;
+  /** 把建议的文字交给外层（填进输入框并聚焦） */
+  onPick: (prompt: string) => void;
 }
 
-const QUICK_ACTIONS = [
-  { icon: "💡", text: "代码建议与最佳实践", color: "#f59e0b" },
-  { icon: "🔍", text: "搜索与语义分析", color: "#3b82f6" },
-  { icon: "🔧", text: "调试与问题排查", color: "#ef4444" },
-  { icon: "📝", text: "代码编写与重构", color: "#10b981" },
-];
+interface Guide {
+  lead: string;
+  suggestions: { Icon: React.FC<McIconProps>; prompt: string }[];
+}
 
-export const EmptyState: React.FC<EmptyStateProps> = memo(({ mode }) => {
-  const { model } = useAIStore();
+const GUIDES: Record<AIMode, Guide> = {
+  chat: {
+    lead: "想了解这个项目的什么？",
+    suggestions: [
+      { Icon: McIcons.File, prompt: "解释当前文件在做什么" },
+      { Icon: McIcons.Search, prompt: "找出这段代码里可能的问题" },
+      { Icon: McIcons.Folder, prompt: "这个项目的入口在哪里" },
+    ],
+  },
+  agent: {
+    lead: "交给 Agent 做什么？",
+    suggestions: [
+      { Icon: McIcons.Check, prompt: "给当前文件补上单元测试" },
+      { Icon: McIcons.Bug, prompt: "按报错信息定位并修复问题" },
+      { Icon: McIcons.Pencil, prompt: "把这个函数重构得更易读" },
+    ],
+  },
+  plan: {
+    lead: "要规划哪件事？",
+    suggestions: [
+      { Icon: McIcons.ListChecks, prompt: "为这个功能拆出实施步骤" },
+      { Icon: McIcons.Diff, prompt: "评估这次改动会影响哪些文件" },
+    ],
+  },
+  debug: {
+    lead: "哪里出了问题？",
+    suggestions: [
+      { Icon: McIcons.Warning, prompt: "分析这段报错的原因" },
+      { Icon: McIcons.Terminal, prompt: "帮我给这段逻辑加上诊断日志" },
+    ],
+  },
+};
 
-  const getModelDisplayName = () => {
-    const modelInfo = MODELS.find((m) => m.id === model);
-    return modelInfo?.name || "AI Assistant";
-  };
-
-  const getModelProvider = () => {
-    const modelInfo = MODELS.find((m) => m.id === model);
-    return modelInfo?.provider || "AI";
-  };
-
-  const getGreeting = () => {
-    const modelName = getModelDisplayName();
-    switch (mode) {
-      case "agent":
-        return { title: "Agent Mode", desc: `${modelName} 可以自主执行多步骤开发任务` };
-      case "plan":
-        return { title: "Plan Mode", desc: `让 ${modelName} 帮你制定详细的任务计划` };
-      case "debug":
-        return { title: "Debug Mode", desc: `${modelName} 专注于代码调试和问题排查` };
-      default:
-        return { title: `Hi, I'm ${modelName}`, desc: "我可以帮你编写、分析和优化代码" };
-    }
-  };
-
-  const greeting = getGreeting();
-
+export const EmptyState: React.FC<EmptyStateProps> = memo(({ mode, onPick }) => {
+  const guide = GUIDES[mode] ?? GUIDES.chat;
   return (
-    <div className="empty-state">
-      {/* 品牌区域 */}
-      <div className="empty-state-brand">
-        <div className="empty-state-logo-ring">
-          <div className="empty-state-logo">
-            <svg viewBox="0 0 32 32" width="32" height="32">
-              <defs>
-                <linearGradient id="emptyAiGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-                  <stop offset="0%" stopColor="#8b5cf6" />
-                  <stop offset="50%" stopColor="#3b82f6" />
-                  <stop offset="100%" stopColor="#06b6d4" />
-                </linearGradient>
-              </defs>
-              <path
-                fill="url(#emptyAiGrad)"
-                d="M16 2L18.6 11.4 28 14 18.6 16.6 16 26 13.4 16.6 4 14l9.4-2.6L16 2z"
-              />
-            </svg>
-          </div>
-        </div>
-        <h2 className="empty-state-title">{greeting.title}</h2>
-        <p className="empty-state-desc">{greeting.desc}</p>
+    <div className="ai-empty">
+      <div className="ai-empty-head">
+        <span className="ai-empty-mark">
+          <MindCodeLogo size={28} />
+        </span>
+        <p className="ai-empty-lead">{guide.lead}</p>
       </div>
-
-      {/* 快捷操作网格 */}
-      <div className="empty-state-actions">
-        {QUICK_ACTIONS.map((action, idx) => (
-          <div key={idx} className="empty-state-action-card">
-            <span className="empty-state-action-icon">{action.icon}</span>
-            <span className="empty-state-action-text">{action.text}</span>
-          </div>
+      <div className="ai-empty-suggestions">
+        {guide.suggestions.map(({ Icon, prompt }) => (
+          <button
+            key={prompt}
+            type="button"
+            className="ai-empty-suggestion"
+            onClick={() => onPick(prompt)}
+          >
+            <Icon size={14} />
+            <span>{prompt}</span>
+          </button>
         ))}
-      </div>
-
-      {/* 底部提示 */}
-      <div className="empty-state-hint">
-        <span className="empty-state-hint-kbd">Enter</span> 发送消息
-        <span className="empty-state-hint-sep">·</span>
-        <span className="empty-state-hint-kbd">Shift+Enter</span> 换行
-        <span className="empty-state-hint-sep">·</span>
-        <span className="empty-state-hint-kbd">@</span> 添加上下文
       </div>
     </div>
   );

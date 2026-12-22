@@ -358,7 +358,13 @@ export const UnifiedChatView: React.FC<UnifiedChatViewProps> = memo(({ isResizin
       {/* === 消息滚动区 === */}
       <div className="unified-messages" role="log" ref={containerRef}>
         {displayMessages.length <= 1 && (
-          <EmptyState mode={mode} icon={currentModeOption.icon} label={currentModeOption.label} />
+          <EmptyState
+            mode={mode}
+            onPick={(prompt) => {
+              setInput(prompt);
+              textareaRef.current?.focus();
+            }}
+          />
         )}
         {displayMessages.slice(1).map((msg, idx) =>
           msg.role === "assistant" ? (
