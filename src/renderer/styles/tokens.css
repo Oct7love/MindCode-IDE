@@ -112,6 +112,7 @@
   }
 }
 
+/* 系统开启“减少动态效果”时统一压掉所有组件的过渡与动画时长；通配符优先级为 0，必须用 !important 才能盖过各组件选择器 */
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

@@ -20,7 +20,7 @@ const ALIASES: [string, string][] = [
   ["@/", "src/"],
 ];
 const IMPORT_RE =
-  /(?:import|export)\s+(?:[^'"]*?from\s+)?["']([^"']+)["']|import\(\s*["']([^"']+)["']\s*\)|@import\s+["']([^"']+)["']/g;
+  /(?:import|export)(?!\s+type\b)\s+(?:[^'"]*?from\s+)?["']([^"']+)["']|import\(\s*["']([^"']+)["']\s*\)|@import\s+["']([^"']+)["']/g;
 
 export function readText(relPath: string): string {
   return fs.readFileSync(path.join(ROOT, relPath), "utf8");

@@ -4,10 +4,6 @@
  */
 
 @import "tailwindcss";
-
-/* 核心设计系统 */
-@import "./cursor-premium.css";
-@import "./theme-sync.css";
 @import "./micro-interactions.css"; /* 微交互动画 */
 
 /* Tailwind 主题映射 — 桥接现有 CSS 变量 */
@@ -64,12 +60,12 @@ body,
 }
 
 body {
-  font-family: var(--font-family-ui);
-  font-size: var(--font-size-md);
-  font-weight: var(--font-weight-normal);
-  color: var(--color-text-primary);
-  background: var(--color-bg-base);
-  line-height: var(--line-height-normal);
+  font-family: var(--mc-font-sans);
+  font-size: var(--mc-fs-sm);
+  font-weight: 400;
+  color: var(--mc-text-primary);
+  background: var(--mc-bg-app);
+  line-height: 1.4;
   letter-spacing: var(--letter-spacing-normal);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
@@ -77,10 +73,10 @@ body {
   font-feature-settings: "cv02", "cv03", "cv04", "cv11";
 }
 
-/* 选中文本 - 蓝色高亮 (Cursor 风格) */
+/* 选中文本 */
 ::selection {
-  background: rgba(59, 130, 246, 0.35);
-  color: var(--color-text-primary);
+  background: var(--mc-bg-selection);
+  color: var(--mc-text-primary);
 }
 
 /* 聚焦态 */
@@ -98,31 +94,38 @@ body {
  * ============================================ */
 
 ::-webkit-scrollbar {
-  width: 14px;
-  height: 14px;
+  width: 8px;
+  height: 8px;
 }
 ::-webkit-scrollbar-track {
   background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: var(--color-scrollbar, rgba(255, 255, 255, 0.08));
-  border: 4px solid transparent;
+  background: var(--color-scrollbar);
+  border: 2px solid transparent;
   background-clip: padding-box;
-  border-radius: var(--radius-full);
-  transition: background var(--duration-fast) var(--ease-out);
+  border-radius: var(--mc-radius-sm);
+  transition: background var(--mc-duration-fast) var(--mc-ease);
 }
-::-webkit-scrollbar-thumb:hover {
-  background: var(--color-scrollbar-hover, rgba(255, 255, 255, 0.15));
-  border: 4px solid transparent;
-  background-clip: padding-box;
-}
+::-webkit-scrollbar-thumb:hover,
 ::-webkit-scrollbar-thumb:active {
-  background: var(--color-scrollbar-hover, rgba(255, 255, 255, 0.2));
-  border: 4px solid transparent;
+  background: var(--color-scrollbar-hover);
+  border: 2px solid transparent;
   background-clip: padding-box;
 }
 ::-webkit-scrollbar-corner {
   background: transparent;
+}
+
+.sidebar ::-webkit-scrollbar,
+.ai-panel ::-webkit-scrollbar {
+  width: 6px;
+}
+
+.sidebar ::-webkit-scrollbar-thumb,
+.ai-panel ::-webkit-scrollbar-thumb {
+  border: 1px solid transparent;
+  border-radius: 3px;
 }
 
 /* 细滚动条 */
@@ -149,19 +152,6 @@ body {
   overflow: hidden;
 }
 
-/* 去掉旧的微光效果，保持干净 */
-.workbench::before {
-  content: "";
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  height: 0;
-  background: linear-gradient(90deg, transparent 0%, rgba(139, 92, 246, 0.3) 50%, transparent 100%);
-  pointer-events: none;
-  z-index: var(--z-max);
-}
-
 /* 标题栏样式已迁移至 TitleBar.css */
 
 /* ============================================
@@ -183,23 +173,12 @@ body {
   display: flex;
   flex-direction: column;
   min-width: 0;
-  background: var(--color-bg-base);
+  background: var(--mc-bg-editor);
 }
 
-/* Phase 3: Diff 面板样式 */
+/* Diff 面板样式 */
 .diff-panel {
-  border-top: 1px solid var(--color-accent-ai, #8b5cf6);
-}
-
-.diff-panel::before {
-  content: "";
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  height: 1px;
-  background: linear-gradient(90deg, transparent 0%, rgba(139, 92, 246, 0.5) 50%, transparent 100%);
-  pointer-events: none;
+  border-top: 1px solid var(--mc-border-subtle);
 }
 
 /* ============================================
@@ -211,7 +190,7 @@ body {
   display: flex;
   overflow: hidden;
   position: relative;
-  background: var(--color-bg-base);
+  background: var(--mc-bg-editor);
 }
 
 @keyframes glowPulse {
@@ -282,28 +261,9 @@ body {
 
 /* 闪光加载效果 */
 .shimmer {
-  background: linear-gradient(
-    90deg,
-    transparent 0%,
-    rgba(255, 255, 255, 0.05) 50%,
-    transparent 100%
-  );
+  background: linear-gradient(90deg, transparent 0%, var(--mc-bg-hover) 50%, transparent 100%);
   background-size: 200% 100%;
   animation: shimmer 1.5s infinite;
-}
-
-/* Bracket Pair Colorizer */
-.bracket-pair-enabled .mtk1 {
-  color: inherit;
-}
-.bracket-pair-enabled .bracket-highlighting-0 {
-  color: #ffd700 !important;
-}
-.bracket-pair-enabled .bracket-highlighting-1 {
-  color: #da70d6 !important;
-}
-.bracket-pair-enabled .bracket-highlighting-2 {
-  color: #87ceeb !important;
 }
 
 /* 面板分割线：不占布局宽度；5px 透明热区，悬停或拖拽时中间出现 1px 强调色细线 */

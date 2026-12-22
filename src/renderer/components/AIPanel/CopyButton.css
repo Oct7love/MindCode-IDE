@@ -136,7 +136,7 @@
 /* Solid (实心) */
 .copy-btn-solid {
   background: var(--mc-accent);
-  color: white;
+  color: var(--mc-text-on-accent);
 }
 
 .copy-btn-solid:hover:not(:disabled) {
@@ -176,8 +176,8 @@
 }
 
 /* Success - 成功 */
-.copy-btn-success {
-  color: var(--mc-success) !important;
+.copy-btn.copy-btn-success {
+  color: var(--mc-success);
 }
 
 .copy-btn-success.copy-btn-ghost:hover {
@@ -204,8 +204,8 @@
 }
 
 /* Error - 失败 */
-.copy-btn-error {
-  color: var(--mc-danger) !important;
+.copy-btn.copy-btn-error {
+  color: var(--mc-danger);
 }
 
 .copy-btn-error.copy-btn-ghost:hover {

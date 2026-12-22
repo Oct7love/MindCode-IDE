@@ -65,12 +65,8 @@ export type {
 export { ThinkingUI, ThinkingHeader, ThoughtSummary, TraceTimeline } from "./ThinkingUI";
 export type { ThinkingUIOutput, TraceEvent as ThinkingTraceEvent } from "./ThinkingUI";
 
-// Diff Preview 组件导出
-export { DiffPreview } from "./DiffPreview";
+// Diff Preview / Multi File Changes 仅保留类型导出（两个旧组件均未被任何界面挂载，避免把旧样式打进包里）
 export type { DiffPreviewProps } from "./DiffPreview";
-
-// Multi File Changes 组件导出
-export { MultiFileChanges } from "./MultiFileChanges";
 export type { FileChange } from "./MultiFileChanges";
 
 // Apply Service 导出

@@ -5,8 +5,8 @@
 import { describe, it, expect } from "vitest";
 import { iconGlyphs, readText, reachableCss, reachableFiles, stripComments } from "./css-helpers";
 
-/** 可达 CSS 里 !important 的总数 */
-const IMPORTANT_BASELINE = 365;
+/** 可达 CSS 里 !important 的总数（tokens.css 减少动态效果 2 条 + editor.css 撑满宽度 1 条） */
+const IMPORTANT_BASELINE = 3;
 /** 可达源文件里充当图标的 Emoji / 符号字形总数 */
 const ICON_GLYPH_BASELINE = 0;
 
