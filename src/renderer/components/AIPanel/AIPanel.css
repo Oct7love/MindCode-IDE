@@ -138,18 +138,6 @@
   color: var(--mc-danger);
 }
 
-/* 代码块 */
-.code-block {
-  background: #1a1a1a;
-  border: 1px solid var(--mc-border-default);
-  border-radius: var(--mc-radius-md);
-  overflow: hidden;
-}
-.code-block-header {
-  background: var(--mc-bg-elevated);
-  border-bottom: 1px solid var(--mc-border-default);
-}
-
 /* 上下文 chip */
 .context-chip {
   background: var(--mc-bg-elevated);

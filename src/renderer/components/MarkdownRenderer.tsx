@@ -676,18 +676,22 @@ export const CodeBlock: React.FC<CodeBlockProps> = memo(
         <div className="code-block-header">
           <span className="code-block-lang">{language || "text"}</span>
           {filename && <span className="code-block-filename">{filename}</span>}
-          {applied && <span className="code-block-applied-badge">✓ Applied</span>}
+          {applied && (
+            <span className="code-block-applied-badge">
+              <CheckIcon /> 已应用
+            </span>
+          )}
           <div className="code-block-actions">
             {/* Accept 按钮 */}
             {onApply && !applied && (
               <button
                 className={`code-block-btn code-block-btn--accept ${applying ? "applying" : ""}`}
                 onClick={handleApply}
-                title="应用代码到文件"
+                title="把这段代码写入文件"
                 disabled={applying}
               >
                 {applying ? <SpinnerIcon /> : <ApplyIcon />}
-                <span>{applying ? "Applying..." : "Accept"}</span>
+                <span>{applying ? "应用中…" : "应用"}</span>
               </button>
             )}
             {/* Copy 按钮 */}
@@ -697,7 +701,7 @@ export const CodeBlock: React.FC<CodeBlockProps> = memo(
               title={copied ? "已复制" : "复制代码"}
             >
               {copied ? <CheckIcon /> : <CopyIcon />}
-              <span>{copied ? "Copied!" : "Copy"}</span>
+              <span>{copied ? "已复制" : "复制"}</span>
             </button>
           </div>
         </div>

@@ -49,6 +49,15 @@
   --mc-danger: #f85149;
   --mc-danger-bg: rgba(248, 81, 73, 0.11);
 
+  /* 聊天里代码块的语法色，与编辑器的 Obsidian 配色（monacoObsidianTheme.ts）保持一致 */
+  --mc-syntax-keyword: #c586c0;
+  --mc-syntax-string: #ce9178;
+  --mc-syntax-number: #b5cea8;
+  --mc-syntax-comment: #6a9955;
+  --mc-syntax-function: #dcdcaa;
+  --mc-syntax-variable: #9cdcfe;
+  --mc-syntax-operator: #d4d4d4;
+
   /* 6. 字体与字号 */
   --mc-font-sans:
     "Inter", -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", "Geist", "PingFang SC",

@@ -182,6 +182,40 @@ describe("createMcTokens", () => {
     }
   });
 
+  it("默认主题下聊天代码块的语法色与编辑器的 Obsidian 配色一致", () => {
+    const tokens = rootVars(readText("src/renderer/styles/tokens.css"));
+    const rule = (token: string): string | undefined =>
+      OBSIDIAN_MONACO_THEME.rules.find((r) => r.token === token)?.foreground?.toLowerCase();
+    for (const name of [
+      "keyword",
+      "string",
+      "number",
+      "comment",
+      "function",
+      "variable",
+      "operator",
+    ]) {
+      expect(norm(tokens[`--mc-syntax-${name}`]).replace("#", ""), name).toBe(rule(name));
+    }
+  });
+
+  it("浅色底的主题换用深色的语法色，在编辑器底色上不低于 4.5:1；深色底沿用 tokens.css 的", () => {
+    const SYNTAX = ["keyword", "string", "number", "comment", "function", "variable", "operator"];
+    const defaults = rootVars(readText("src/renderer/styles/tokens.css"));
+    for (const theme of themes) {
+      if (theme.id === "mindcode-dark") continue;
+      const mc = createMcTokens(theme.designTokens, theme.type);
+      const bg = mc["--mc-bg-editor"];
+      if (!/^#[0-9a-f]{6}$/i.test(bg)) continue;
+      const light = contrast("#000000", bg) > contrast("#ffffff", bg);
+      for (const name of SYNTAX) {
+        const key = `--mc-syntax-${name}`;
+        if (light) expect(contrast(mc[key], bg), `${theme.id} ${name}`).toBeGreaterThanOrEqual(4.5);
+        else expect(norm(mc[key]), `${theme.id} ${name}`).toBe(norm(defaults[key]));
+      }
+    }
+  });
+
   it("MC_THEME_KEYS 里的名字都是 tokens.css 定义的", () => {
     const defined = rootVars(readText("src/renderer/styles/tokens.css"));
     expect(MC_THEME_KEYS.filter((name) => !(name in defined))).toEqual([]);

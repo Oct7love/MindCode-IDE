@@ -82,6 +82,13 @@ export const MC_THEME_KEYS: readonly string[] = [
   "--mc-accent-hover",
   "--mc-accent-subtle",
   "--mc-text-on-accent",
+  "--mc-syntax-keyword",
+  "--mc-syntax-string",
+  "--mc-syntax-number",
+  "--mc-syntax-comment",
+  "--mc-syntax-function",
+  "--mc-syntax-variable",
+  "--mc-syntax-operator",
   "--mc-success",
   "--mc-success-bg",
   "--mc-warning",
@@ -95,6 +102,26 @@ const SEMANTIC_ON_DARK = { success: "#3FB950", warning: "#D29922", danger: "#F85
 /** 浅色底用深一档的语义色，保证文字对比度 */
 const SEMANTIC_ON_LIGHT = { success: "#116329", warning: "#7D4E00", danger: "#A40E26" };
 const SEMANTIC_BG_PERCENT = { success: 11, warning: 12, danger: 11 };
+
+/** 聊天代码块的语法色：深色底沿用 tokens.css 的值，浅色底换一组在浅色上读得清的 */
+const SYNTAX_ON_DARK = {
+  keyword: "#C586C0",
+  string: "#CE9178",
+  number: "#B5CEA8",
+  comment: "#6A9955",
+  function: "#DCDCAA",
+  variable: "#9CDCFE",
+  operator: "#D4D4D4",
+};
+const SYNTAX_ON_LIGHT = {
+  keyword: "#8A00B8",
+  string: "#9B1C1C",
+  number: "#075E45",
+  comment: "#215C21",
+  function: "#6B4E12",
+  variable: "#001080",
+  operator: "#24292F",
+};
 
 const TEXT_ON_ACCENT_DARK = "#0B0C0E";
 const TEXT_ON_ACCENT_LIGHT = "#FFFFFF";
@@ -133,6 +160,7 @@ export function createMcTokens(
   // 高对比主题用主题自己的实色边框，不降成半透明
   const solidBorder = type === "hc" ? designTokens["--color-border"] : null;
   const semantic = lightSurface ? SEMANTIC_ON_LIGHT : SEMANTIC_ON_DARK;
+  const syntax = lightSurface ? SYNTAX_ON_LIGHT : SYNTAX_ON_DARK;
   const wash = (name: keyof typeof semantic): string =>
     `color-mix(in srgb, ${semantic[name]} ${SEMANTIC_BG_PERCENT[name]}%, transparent)`;
   const tint = (percent: number): string =>
@@ -163,6 +191,13 @@ export function createMcTokens(
     "--mc-accent-hover": `color-mix(in srgb, ${accent} 85%, ${lightSurface ? "black" : "white"})`,
     "--mc-accent-subtle": tint(14),
     "--mc-text-on-accent": textOnAccent(accent),
+    "--mc-syntax-keyword": syntax.keyword,
+    "--mc-syntax-string": syntax.string,
+    "--mc-syntax-number": syntax.number,
+    "--mc-syntax-comment": syntax.comment,
+    "--mc-syntax-function": syntax.function,
+    "--mc-syntax-variable": syntax.variable,
+    "--mc-syntax-operator": syntax.operator,
     "--mc-success": semantic.success,
     "--mc-success-bg": lightSurface ? wash("success") : "rgba(63, 185, 80, 0.11)",
     "--mc-warning": semantic.warning,

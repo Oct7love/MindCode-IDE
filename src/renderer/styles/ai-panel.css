@@ -301,63 +301,6 @@
   overflow-x: auto;
 }
 
-/* 代码块头部 - Premium */
-.code-block-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: var(--space-2) var(--space-4);
-  background: var(--color-bg-surface);
-  border-bottom: 1px solid var(--color-border-subtle);
-}
-
-.code-block-lang {
-  font-size: var(--font-size-xs);
-  font-weight: var(--font-weight-medium);
-  color: var(--color-text-tertiary);
-  font-family: var(--font-family-ui);
-  text-transform: uppercase;
-  letter-spacing: var(--letter-spacing-wide);
-}
-
-.code-block-actions {
-  display: flex;
-  gap: var(--space-1);
-}
-
-.code-block-btn {
-  width: 26px;
-  height: 26px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: transparent;
-  border: none;
-  border-radius: var(--radius-sm);
-  color: var(--color-text-tertiary);
-  cursor: pointer;
-  transition: all var(--duration-fast) var(--ease-out);
-}
-
-.code-block-btn:hover {
-  background: var(--color-bg-hover);
-  color: var(--color-text-primary);
-}
-
-.code-block-btn:active {
-  transform: scale(0.92);
-}
-
-.code-block-btn svg {
-  width: 14px;
-  height: 14px;
-}
-
-/* 复制成功状态 */
-.code-block-btn.copied {
-  color: var(--color-success);
-}
-
 /* ============================================
  * Typing Indicator - Cursor Style
  * ============================================ */

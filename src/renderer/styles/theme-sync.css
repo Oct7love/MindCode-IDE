@@ -157,39 +157,6 @@ body {
 }
 
 /* ============================================
- * Code Block 主题同步
- * ============================================ */
-
-.code-block {
-  background: var(--color-bg-base);
-  border-color: var(--color-border);
-}
-
-.code-block-header {
-  background: var(--color-bg-hover);
-  border-bottom-color: var(--color-border);
-}
-
-.code-block-lang {
-  color: var(--color-text-tertiary);
-}
-
-.code-block-content code {
-  color: var(--color-text-primary);
-}
-
-.code-block-btn {
-  background: var(--color-bg-hover);
-  border-color: var(--color-border);
-  color: var(--color-text-tertiary);
-}
-
-.code-block-btn:hover {
-  background: var(--color-bg-active);
-  color: var(--color-text-secondary);
-}
-
-/* ============================================
  * 滚动条主题同步
  * ============================================ */
 

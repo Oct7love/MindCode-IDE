@@ -19,7 +19,6 @@ export { ChatComposer } from "./ChatComposer";
 export { ModeSelector } from "./ModeSelector";
 
 // 新增组件导出
-export { CodeBlock } from "./CodeBlock";
 export { ToolBlock } from "./ToolBlock";
 export type { ToolStatus } from "./ToolBlock";
 export { WriteFileToolBlock } from "./WriteFileToolBlock";
