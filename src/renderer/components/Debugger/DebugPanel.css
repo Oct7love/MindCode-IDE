@@ -5,9 +5,10 @@
   height: 100%;
   min-width: 0;
   overflow: hidden;
+  container-type: inline-size;
 }
 
-/* 工具行：没有会话时是“启动”，有会话时是继续、单步、重启、停止 */
+/* 工具行：没有会话时是“启动”，有会话时是继续、单步、重启、停止；刷新靠右 */
 .debug-toolbar {
   flex-shrink: 0;
   display: flex;
@@ -28,6 +29,21 @@
 /* 图标在 22px 的按钮里居中，左移 3px 后图标的左缘与下面的文字对齐 */
 .debug-toolbar .mc-icon-button:first-child {
   margin-left: -3px;
+}
+
+.debug-toolbar .debug-refresh {
+  margin-left: auto;
+}
+
+/* 侧栏拖到最窄（180px）时，有会话的工具行是 7 个按钮：去掉分隔线和间距才放得下 */
+@container (max-width: 200px) {
+  .debug-toolbar {
+    gap: 0;
+  }
+
+  .debug-toolbar-separator {
+    display: none;
+  }
 }
 
 .debug-toolbar .debug-stop,

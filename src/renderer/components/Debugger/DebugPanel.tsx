@@ -158,10 +158,9 @@ export const DebugPanel: React.FC = () => {
     }
   };
 
-  // 没有手动刷新：会话每秒读取一次，断点在每次切到“断点”页签时重新读取
-  const selectPanel = (id: PanelId): void => {
-    setSelectedPanel(id);
-    if (id === "breakpoints") void loadBreakpoints();
+  const handleRefresh = (): void => {
+    void loadSessions();
+    void loadBreakpoints();
   };
 
   // 变量和调用栈只在调试进行时才有内容；断点和控制台各有自己的空状态
@@ -181,6 +180,7 @@ export const DebugPanel: React.FC = () => {
         onStepOut={handleStepOut}
         onStop={handleStop}
         onRestart={handleRestart}
+        onRefresh={handleRefresh}
       />
 
       {startError && (
@@ -222,7 +222,7 @@ export const DebugPanel: React.FC = () => {
               aria-selected={selectedPanel === id}
               aria-label={count > 0 ? `${label}，${count} 个` : undefined}
               className={`debug-tab${selectedPanel === id ? " active" : ""}`}
-              onClick={() => selectPanel(id)}
+              onClick={() => setSelectedPanel(id)}
             >
               {label}
               {count > 0 && <span className="debug-tab-count">{count}</span>}

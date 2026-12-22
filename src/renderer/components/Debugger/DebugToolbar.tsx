@@ -1,5 +1,5 @@
 /**
- * 调试工具行：没有会话时是“启动”，有会话时是继续 / 暂停、单步、重启、停止。
+ * 调试工具行：没有会话时是“启动”，有会话时是继续 / 暂停、单步、重启、停止；最右边是刷新。
  * 提示里不写快捷键：这些操作还没有绑定按键（F5 只是打开本面板，F11 是全屏）。
  */
 
@@ -18,6 +18,7 @@ interface DebugToolbarProps {
   onStepOut: () => void;
   onStop: () => void;
   onRestart: () => void;
+  onRefresh: () => void;
 }
 
 interface ToolButtonProps {
@@ -26,6 +27,7 @@ interface ToolButtonProps {
   onClick: () => void;
   disabled?: boolean;
   className?: string;
+  size?: number;
 }
 
 const ToolButton: React.FC<ToolButtonProps> = ({
@@ -34,6 +36,7 @@ const ToolButton: React.FC<ToolButtonProps> = ({
   onClick,
   disabled,
   className,
+  size = 16,
 }) => (
   <button
     type="button"
@@ -43,7 +46,7 @@ const ToolButton: React.FC<ToolButtonProps> = ({
     title={label}
     aria-label={label}
   >
-    <Icon size={16} />
+    <Icon size={size} />
   </button>
 );
 
@@ -58,6 +61,7 @@ export const DebugToolbar: React.FC<DebugToolbarProps> = ({
   onStepOut,
   onStop,
   onRestart,
+  onRefresh,
 }) => {
   const isRunning = session?.state === "running";
   const isPaused = session?.state === "paused";
@@ -99,6 +103,13 @@ export const DebugToolbar: React.FC<DebugToolbarProps> = ({
           启动
         </button>
       )}
+      <ToolButton
+        label="刷新"
+        icon={McIcons.Refresh}
+        onClick={onRefresh}
+        className="debug-refresh"
+        size={14}
+      />
     </div>
   );
 };

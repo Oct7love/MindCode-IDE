@@ -144,14 +144,20 @@ describe("DebugPanel：没有调试会话", () => {
     expect(screen.queryByText("没有正在进行的调试")).toBeNull();
   });
 
-  it("没有手动刷新按钮：会话定时读取，每次切到“断点”页签重新读取断点", async () => {
+  it("“刷新”重新读取会话与断点", async () => {
     await renderPanel();
-    expect(screen.queryByRole("button", { name: "刷新" })).toBeNull();
-    expect(debug.getBreakpoints).toHaveBeenCalledTimes(1);
-    fireEvent.click(screen.getByRole("tab", { name: "断点" }));
+    const sessionsBefore = debug.listSessions.mock.calls.length;
+    fireEvent.click(screen.getByRole("button", { name: "刷新" }));
     await waitFor(() => expect(debug.getBreakpoints).toHaveBeenCalledTimes(2));
-    fireEvent.click(screen.getByRole("tab", { name: "变量" }));
-    expect(debug.getBreakpoints).toHaveBeenCalledTimes(2);
+    expect(debug.listSessions.mock.calls.length).toBeGreaterThan(sessionsBefore);
+  });
+
+  it("有会话时“刷新”仍然在工具行里", async () => {
+    debug.listSessions.mockResolvedValue({ success: true, sessions: [PAUSED] });
+    await renderPanel();
+    await screen.findByRole("button", { name: "继续" });
+    fireEvent.click(screen.getByRole("button", { name: "刷新" }));
+    await waitFor(() => expect(debug.getBreakpoints).toHaveBeenCalledTimes(2));
   });
 });
 
