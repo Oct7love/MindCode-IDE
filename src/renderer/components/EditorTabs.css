@@ -3,7 +3,8 @@
   flex-shrink: 0;
   height: var(--mc-tabbar-height);
   background: var(--mc-bg-app);
-  border-bottom: 1px solid var(--mc-border-subtle);
+  /* 分隔线画在背景层上：不透明的激活标签会自然盖住它，和下方编辑器连成一片 */
+  box-shadow: inset 0 -1px 0 var(--mc-border-subtle);
   overflow: hidden;
 }
 
@@ -11,6 +12,7 @@
   display: flex;
   height: 100%;
   overflow-x: auto;
+  overflow-y: hidden;
   scrollbar-width: none;
 }
 
@@ -18,7 +20,7 @@
   display: none;
 }
 
-.tab {
+.tabs-scroll > .tab {
   position: relative;
   flex: 0 0 auto;
   display: flex;
@@ -40,24 +42,24 @@
     color var(--mc-duration-fast) var(--mc-ease);
 }
 
-.tab:hover {
+.tabs-scroll > .tab:hover {
   background: var(--mc-bg-hover);
   color: var(--mc-text-secondary);
 }
 
-.tab:focus-visible {
+.tabs-scroll > .tab:focus-visible {
   outline: 1px solid var(--mc-border-focus);
   outline-offset: -1px;
   box-shadow: none;
 }
 
-.tab.active {
+.tabs-scroll > .tab.active {
   background: var(--mc-bg-editor);
   color: var(--mc-text-primary);
 }
 
 /* 激活标签：顶部强调色细线；底部盖住标签栏的分隔线，与编辑器连成一片 */
-.tab.active::before {
+.tabs-scroll > .tab.active::before {
   content: "";
   position: absolute;
   top: 0;
@@ -67,28 +69,18 @@
   background: var(--mc-accent);
 }
 
-.tab.active::after {
-  content: "";
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: -1px;
-  height: 1px;
-  background: var(--mc-bg-editor);
-}
-
-.tab.preview .tab-label {
+.tabs-scroll > .tab.preview .tab-label {
   font-style: italic;
 }
 
-.tab-icon {
+.tabs-scroll .tab-icon {
   flex-shrink: 0;
   display: grid;
   place-items: center;
   color: var(--mc-text-muted);
 }
 
-.tab-label {
+.tabs-scroll .tab-label {
   flex: 1;
   min-width: 0;
   overflow: hidden;
@@ -96,20 +88,22 @@
 }
 
 /* 标签尾部 16px 的位置：未保存时显示圆点，悬停或聚焦时换成关闭按钮 */
-.tab-trailing {
+/* 里面只有绝对定位的子元素，要写明宽度；用 flex-basis 的话算标签的内容宽度时它会被当成 0 */
+.tabs-scroll .tab-trailing {
   position: relative;
-  flex: 0 0 16px;
+  flex: none;
+  width: 16px;
   height: 16px;
 }
 
-.tab-dirty {
+.tabs-scroll .tab-dirty {
   position: absolute;
   inset: 5px;
   border-radius: 50%;
   background: var(--mc-text-secondary);
 }
 
-.tab-close {
+.tabs-scroll .tab-close {
   position: absolute;
   inset: 0;
   display: grid;
@@ -123,19 +117,19 @@
   opacity: 0;
 }
 
-.tab-close:hover {
+.tabs-scroll .tab-close:hover {
   background: var(--mc-bg-pressed);
   color: var(--mc-text-primary);
 }
 
-.tab:hover .tab-close,
-.tab.active:not(.modified) .tab-close,
-.tab-close:focus-visible {
+.tabs-scroll > .tab:hover .tab-close,
+.tabs-scroll > .tab.active:not(.modified) .tab-close,
+.tabs-scroll .tab-close:focus-visible {
   opacity: 1;
 }
 
-.tab:hover .tab-dirty,
-.tab-trailing:focus-within .tab-dirty {
+.tabs-scroll > .tab:hover .tab-dirty,
+.tabs-scroll .tab-trailing:focus-within .tab-dirty {
   opacity: 0;
 }
 

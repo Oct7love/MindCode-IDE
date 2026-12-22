@@ -128,6 +128,10 @@ interface CodeEditorProps {
   enableGhostText?: boolean; // 启用 Ghost Text 补全
   completionModel?: string; // 补全使用的模型
   workspacePath?: string | null; // 工作区路径(LSP需要)
+  /** 当前打开的全部文件路径。给了之后，不在其中的模型会被释放——关掉标签就清掉它的内容和诊断 */
+  openPaths?: string[];
+  /** 要求定位到某个位置（例如点击“问题”里的条目）；行列从 1 开始，每次请求的 nonce 不同 */
+  reveal?: { path: string; line: number; column: number; nonce: number } | null;
   onLSPStatusChange?: (status: { connected: boolean; language: string | null }) => void; // LSP状态回调
   onAIEdit?: (
     prompt: string,
@@ -256,6 +260,8 @@ export const CodeEditor = forwardRef<CodeEditorHandle, CodeEditorProps>(function
     enableGhostText = true,
     completionModel: _completionModel,
     workspacePath,
+    openPaths,
+    reveal,
     onLSPStatusChange,
     onAIEdit,
   },
@@ -278,6 +284,8 @@ export const CodeEditor = forwardRef<CodeEditorHandle, CodeEditorProps>(function
   const isProgrammaticChangeRef = useRef(false);
   // 每文件独立 model：切 tab 用 setModel 而不是在同一 model 上 setValue，undo/选区才互不污染。
   const modelsRef = useRef<Map<string, monaco.editor.ITextModel>>(new Map());
+  /** 重新读取一遍诊断并写入 store（编辑器挂载后才有实际内容） */
+  const publishMarkersRef = useRef<() => void>(() => undefined);
   const lastSyncedPathRef = useRef<string | null>(null);
 
   // 向父组件暴露真实编辑器文本（菜单/命令面板保存据此取当前内容，而非陈旧 state）。
@@ -416,17 +424,18 @@ export const CodeEditor = forwardRef<CodeEditorHandle, CodeEditorProps>(function
     window.addEventListener("theme-changed", handleThemeChange as EventListener);
 
     // 诊断：供状态栏显示错误 / 警告数、“问题”面板列出明细。
-    // 模型没有文件地址（inmemory://），用 modelsRef 把模型换回文件路径。
-    const pathOfModel = (uri: string): string | undefined => {
-      for (const [path, model] of modelsRef.current) {
-        if (!model.isDisposed() && model.uri.toString() === uri) return path;
+    // 模型没有文件地址（inmemory://），用 modelsRef 把模型换回文件路径；只认还开着的文件。
+    const publishMarkers = (): void => {
+      const markers = monaco.editor.getModelMarkers({});
+      const pathByUri = new Map<string, string>();
+      if (markers.length > 0) {
+        for (const [path, model] of modelsRef.current) {
+          if (!model.isDisposed()) pathByUri.set(model.uri.toString(), path);
+        }
       }
-      return undefined;
+      useMarkerStore.getState().setProblems(toProblems(markers, (uri) => pathByUri.get(uri)));
     };
-    const publishMarkers = (): void =>
-      useMarkerStore
-        .getState()
-        .setProblems(toProblems(monaco.editor.getModelMarkers({}), pathOfModel));
+    publishMarkersRef.current = publishMarkers;
     publishMarkers();
     const markerSubscription = monaco.editor.onDidChangeMarkers(publishMarkers);
 
@@ -587,6 +596,39 @@ export const CodeEditor = forwardRef<CodeEditorHandle, CodeEditorProps>(function
       }
     }
   }, [file?.path, file?.content, file?.language]);
+
+  // 标签关掉后释放它的模型：内容不再留在内存里（重开时读到的是磁盘上的内容），诊断也随之消失。
+  // 放在上面的切换逻辑之后执行，这时编辑器显示的已经是当前文件的模型。
+  const openKey = openPaths ? openPaths.join("\n") : null;
+  useEffect(() => {
+    if (openKey === null) return;
+    const open = new Set(openKey.split("\n"));
+    let released = false;
+    for (const [path, model] of modelsRef.current) {
+      if (open.has(path) || path === file?.path || editorRef.current?.getModel() === model)
+        continue;
+      try {
+        model.dispose();
+      } catch {
+        /* already disposed */
+      }
+      modelsRef.current.delete(path);
+      released = true;
+    }
+    if (released) publishMarkersRef.current();
+  }, [openKey, file?.path]);
+
+  // 定位请求：等当前文件就是目标文件时，滚动到那一行并把光标放过去
+  const handledRevealRef = useRef<number | null>(null);
+  useEffect(() => {
+    const editor = editorRef.current;
+    if (!editor || !reveal || reveal.path !== file?.path) return;
+    if (handledRevealRef.current === reveal.nonce) return;
+    handledRevealRef.current = reveal.nonce;
+    editor.revealLineInCenter(reveal.line);
+    editor.setPosition({ lineNumber: reveal.line, column: reveal.column });
+    editor.focus();
+  }, [reveal, file?.path]);
 
   // 更新编辑器选项
   useEffect(() => {

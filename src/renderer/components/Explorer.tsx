@@ -132,6 +132,7 @@ export const Explorer: React.FC<ExplorerProps> = ({
         contextMenuPath={contextMenuPath}
         gitDecorations={gitDecorations}
         collapseSignal={collapseSignal}
+        resetKey={workspaceRoot}
         onSelect={onSelect}
         onContextMenu={onContextMenu}
         onLoadChildren={onLoadChildren}

@@ -10,6 +10,7 @@ import { CommandPalette, type CommandPaletteMode } from "./components/CommandPal
 import { FileContextMenu, InputDialog, ConfirmDialog } from "./components/FileContextMenu";
 import { GitPanel } from "./components/GitPanel";
 import { AIPanel } from "./components/AIPanel";
+import { requestAIInputFocus, startFreshConversation } from "./components/AIPanel/newConversation";
 import { DiffEditorPanel } from "./components/DiffEditorPanel";
 import { ComposerPanel } from "./components/ComposerPanel";
 import { DebugPanel } from "./components/Debugger";
@@ -491,6 +492,31 @@ const App: React.FC = () => {
 
   // --- Render ---
   const { activeFile, openFiles } = editor;
+
+  // 打开文件并定位到某一行（点击“问题”里的条目）
+  const [reveal, setReveal] = useState<{
+    path: string;
+    line: number;
+    column: number;
+    nonce: number;
+  } | null>(null);
+  const openFileAt = useCallback(
+    async (path: string, name: string, position?: { line: number; column: number }) => {
+      await openFileRef.current(path, name);
+      if (position) setReveal({ path, ...position, nonce: Date.now() });
+    },
+    [],
+  );
+
+  // 欢迎页页脚的版本号取自应用本身
+  const [appVersion, setAppVersion] = useState<string>();
+  useEffect(() => {
+    void Promise.resolve(window.mindcode?.getVersion?.())
+      .then((version) => {
+        if (typeof version === "string" && version) setAppVersion(version);
+      })
+      .catch(() => undefined);
+  }, []);
   const selected = activeFile?.path || "";
 
   return (
@@ -649,6 +675,8 @@ const App: React.FC = () => {
                 <CodeEditor
                   ref={editor.editorRef}
                   file={{ path: activeFile.path, content: activeFile.content }}
+                  openPaths={openFiles.map((file) => file.path)}
+                  reveal={reveal}
                   onContentChange={editor.updateFileContent}
                   onSave={editor.saveFile}
                   onCursorPositionChange={(line, column) => setCursorPosition({ line, column })}
@@ -659,7 +687,13 @@ const App: React.FC = () => {
               <WelcomePage
                 hasWorkspace={Boolean(workspace.workspaceRoot)}
                 workspaceName={workspace.workspaceRoot ? workspace.workspaceName : undefined}
-                onOpenAI={() => layout.setShowAI(true)}
+                version={appVersion}
+                onNewChat={() => {
+                  layout.setShowAI(true);
+                  startFreshConversation();
+                  // 面板可能刚被打开，等输入框挂载后再聚焦
+                  window.setTimeout(requestAIInputFocus, 60);
+                }}
                 onQuickOpen={() => {
                   setCommandPaletteMode("files");
                   setShowCommandPalette(true);
@@ -686,7 +720,7 @@ const App: React.FC = () => {
               onTabChange={layout.setBottomPanelTab}
               onClose={() => layout.setShowBottomPanel(false)}
               onResizeStart={layout.handleBottomPanelResizeStart}
-              onOpenFile={editor.openFile}
+              onOpenFile={openFileAt}
             />
           )}
 

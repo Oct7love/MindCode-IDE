@@ -7,13 +7,14 @@
  *   底部：模式、模型；附件、发送 / 停止
  * 状态都在外层（UnifiedChatView 的 useComposerState / useImageAttachments），这里只负责呈现。
  */
-import React, { memo, useCallback, useRef, useState } from "react";
+import React, { memo, useCallback, useEffect, useRef, useState } from "react";
 import type { AIMode, ContextItem } from "../../stores";
 import { McIcons } from "../McIcons";
 import { ContextChip } from "./ContextChip";
 import { ImagePreview } from "./ImagePreview";
 import { ModelPicker } from "./ModelPicker";
 import { ModeSelector } from "./ModeSelector";
+import { FOCUS_AI_INPUT_EVENT } from "./newConversation";
 import { QueueIndicator } from "./QueueIndicator";
 import type { ImageAttachments } from "./hooks/useImageAttachments";
 import "./ChatComposer.css";
@@ -70,6 +71,12 @@ export const ChatComposer: React.FC<ChatComposerProps> = memo(
     const [dragging, setDragging] = useState(false);
     const { images, supportsVision, addFiles, removeImage, undo } = attachments;
     const canSend = input.trim().length > 0 || images.length > 0;
+
+    useEffect(() => {
+      const focus = (): void => textareaRef.current?.focus();
+      window.addEventListener(FOCUS_AI_INPUT_EVENT, focus);
+      return () => window.removeEventListener(FOCUS_AI_INPUT_EVENT, focus);
+    }, [textareaRef]);
 
     const handlePaste = useCallback(
       (e: React.ClipboardEvent): void => {

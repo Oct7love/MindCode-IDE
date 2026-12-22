@@ -9,6 +9,7 @@ import { render, act } from "@testing-library/react";
 type Listener = () => void;
 
 interface FakeModel {
+  uri: { toString: () => string };
   getValue: () => string;
   setValue: (v: string) => void;
   isDisposed: () => boolean;
@@ -36,6 +37,8 @@ interface FakeEditor {
   getScrolledVisiblePosition: () => { top: number; left: number; height: number };
   trigger: ReturnType<typeof vi.fn>;
   executeEdits: ReturnType<typeof vi.fn>;
+  revealLineInCenter: ReturnType<typeof vi.fn>;
+  setPosition: ReturnType<typeof vi.fn>;
 }
 
 interface EditorHarness {
@@ -48,10 +51,13 @@ interface EditorHarness {
 
 const harness: { current: EditorHarness | null } = { current: null };
 
+let modelCount = 0;
 function createFakeModel(initial: string): FakeModel {
   let value = initial;
   let disposed = false;
+  const address = `inmemory://model/${++modelCount}`;
   return {
+    uri: { toString: () => address },
     getValue: () => value,
     setValue: (v: string) => {
       value = v;
@@ -126,6 +132,8 @@ vi.mock("monaco-editor", () => {
           getScrolledVisiblePosition: () => ({ top: 0, left: 0, height: 18 }),
           trigger: vi.fn(),
           executeEdits: vi.fn(),
+          revealLineInCenter: vi.fn(),
+          setPosition: vi.fn(),
         };
         harness.current = {
           editor,
@@ -181,7 +189,9 @@ vi.mock("../../../renderer/utils/logger", () => ({
   createNamedLogger: () => ({ debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() }),
 }));
 
+import * as monaco from "monaco-editor";
 import { CodeEditor } from "../../../renderer/components/CodeEditor";
+import { useMarkerStore } from "../../../renderer/stores/useMarkerStore";
 
 describe("CodeEditor M5 回调与抑制", () => {
   beforeEach(() => {
@@ -290,6 +300,130 @@ describe("CodeEditor M5 回调与抑制", () => {
     });
     expect(harness.current!.editor.getModel()).toBe(modelA);
     expect(harness.current!.editor.getValue()).toBe("AAA");
+  });
+});
+
+describe("CodeEditor 的诊断与定位", () => {
+  const markersOf = (models: FakeModel[]): unknown[] =>
+    models.map((model, i) => ({
+      resource: model.uri,
+      severity: 8,
+      message: `错误 ${i + 1}`,
+      startLineNumber: i + 1,
+      startColumn: 1,
+    }));
+
+  beforeEach(() => {
+    harness.current = null;
+    useMarkerStore.getState().setProblems([]);
+    vi.mocked(monaco.editor.getModelMarkers).mockReturnValue([]);
+  });
+
+  async function openTwoFiles(): Promise<{
+    rerender: (ui: React.ReactElement) => void;
+    modelA: FakeModel;
+    modelB: FakeModel;
+  }> {
+    const both = ["/ws/A.ts", "/ws/B.ts"];
+    const { rerender } = render(
+      <CodeEditor file={{ path: "/ws/A.ts", content: "A" }} openPaths={both} />,
+    );
+    await act(async () => {
+      await Promise.resolve();
+    });
+    const modelA = harness.current!.editor.getModel();
+    rerender(<CodeEditor file={{ path: "/ws/B.ts", content: "B" }} openPaths={both} />);
+    await act(async () => {
+      await Promise.resolve();
+    });
+    const modelB = harness.current!.editor.getModel();
+    return { rerender, modelA, modelB };
+  }
+
+  /** 让编辑器重新读取一遍诊断（真实环境里由 Monaco 的 onDidChangeMarkers 触发） */
+  function fireMarkersChanged(): void {
+    const calls = vi.mocked(monaco.editor.onDidChangeMarkers).mock.calls;
+    const listener = calls[calls.length - 1][0] as () => void;
+    act(() => listener());
+  }
+
+  it("两个打开的文件各有诊断时都列出", async () => {
+    const { modelA, modelB } = await openTwoFiles();
+    vi.mocked(monaco.editor.getModelMarkers).mockReturnValue(markersOf([modelA, modelB]) as never);
+    fireMarkersChanged();
+    expect(useMarkerStore.getState().problems.map((p) => p.file)).toEqual(["/ws/A.ts", "/ws/B.ts"]);
+    expect(useMarkerStore.getState().errors).toBe(2);
+  });
+
+  it("关掉一个标签后，它的模型被释放，它的问题和计数一起消失", async () => {
+    const { rerender, modelA, modelB } = await openTwoFiles();
+    vi.mocked(monaco.editor.getModelMarkers).mockReturnValue(markersOf([modelA, modelB]) as never);
+    fireMarkersChanged();
+
+    // 关掉 A：只剩 B 开着
+    rerender(<CodeEditor file={{ path: "/ws/B.ts", content: "B" }} openPaths={["/ws/B.ts"]} />);
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(modelA.isDisposed()).toBe(true);
+    expect(modelB.isDisposed()).toBe(false);
+    expect(useMarkerStore.getState().problems.map((p) => p.file)).toEqual(["/ws/B.ts"]);
+    expect(useMarkerStore.getState().errors).toBe(1);
+  });
+
+  it("重新打开刚关掉的文件时用的是新内容，而不是关掉前留在内存里的旧模型", async () => {
+    const { rerender } = await openTwoFiles();
+    rerender(<CodeEditor file={{ path: "/ws/B.ts", content: "B" }} openPaths={["/ws/B.ts"]} />);
+    await act(async () => {
+      await Promise.resolve();
+    });
+    rerender(
+      <CodeEditor
+        file={{ path: "/ws/A.ts", content: "磁盘上的新内容" }}
+        openPaths={["/ws/A.ts", "/ws/B.ts"]}
+      />,
+    );
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(harness.current!.editor.getValue()).toBe("磁盘上的新内容");
+  });
+
+  it("要求定位到某一行：当前文件就是它时，滚动到该行并把光标放过去", async () => {
+    const { rerender } = render(<CodeEditor file={{ path: "/ws/A.ts", content: "A" }} />);
+    await act(async () => {
+      await Promise.resolve();
+    });
+    const { editor } = harness.current!;
+    rerender(
+      <CodeEditor
+        file={{ path: "/ws/A.ts", content: "A" }}
+        reveal={{ path: "/ws/A.ts", line: 12, column: 5, nonce: 1 }}
+      />,
+    );
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(editor.revealLineInCenter).toHaveBeenCalledWith(12);
+    expect(editor.setPosition).toHaveBeenCalledWith({ lineNumber: 12, column: 5 });
+    expect(editor.focus).toHaveBeenCalled();
+  });
+
+  it("定位请求指向别的文件时先不动，等切到那个文件再定位", async () => {
+    const reveal = { path: "/ws/B.ts", line: 3, column: 1, nonce: 1 };
+    const { rerender } = render(
+      <CodeEditor file={{ path: "/ws/A.ts", content: "A" }} reveal={reveal} />,
+    );
+    await act(async () => {
+      await Promise.resolve();
+    });
+    const { editor } = harness.current!;
+    expect(editor.revealLineInCenter).not.toHaveBeenCalled();
+    rerender(<CodeEditor file={{ path: "/ws/B.ts", content: "B" }} reveal={reveal} />);
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(editor.revealLineInCenter).toHaveBeenCalledWith(3);
   });
 });
 

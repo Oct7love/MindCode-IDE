@@ -188,6 +188,8 @@ export interface GitFileStatus {
   path: string;
   status: string;
   staged: boolean;
+  /** 重命名前的路径（只有重命名才有） */
+  originalPath?: string;
 }
 
 export interface GitBranch {

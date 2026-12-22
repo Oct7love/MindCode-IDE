@@ -1,4 +1,4 @@
-import React, { useRef, useCallback } from "react";
+import React, { useRef, useCallback, useEffect } from "react";
 import { getFileColor } from "./icons";
 import { McIcons } from "./McIcons";
 import "./EditorTabs.css";
@@ -26,6 +26,13 @@ export const EditorTabs: React.FC<EditorTabsProps> = ({
   onCloseFile,
 }) => {
   const tabsScrollRef = useRef<HTMLDivElement>(null);
+
+  // 标签多到放不下时，切换后把当前标签滚进可见范围
+  useEffect(() => {
+    tabsScrollRef.current
+      ?.querySelector<HTMLElement>('.tab[aria-selected="true"]')
+      ?.scrollIntoView?.({ inline: "nearest", block: "nearest" });
+  }, [activeFileId, openFiles.length]);
 
   const handleTabsWheel = useCallback((e: React.WheelEvent<HTMLDivElement>) => {
     if (tabsScrollRef.current && e.deltaY !== 0) {

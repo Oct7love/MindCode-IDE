@@ -1687,8 +1687,8 @@
 }
 
 .inline-edit-input:focus {
-  border-color: var(--color-accent-primary);
-  box-shadow: 0 0 0 3px rgba(139, 92, 246, 0.15);
+  border-color: var(--mc-border-focus);
+  box-shadow: var(--mc-focus-ring);
 }
 
 .inline-edit-input::placeholder {
@@ -2315,8 +2315,8 @@
 }
 
 .input-dialog-input:focus {
-  border-color: var(--color-accent-blue);
-  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.15);
+  border-color: var(--mc-border-focus);
+  box-shadow: var(--mc-focus-ring);
 }
 
 .input-dialog-input::placeholder {
@@ -2482,8 +2482,8 @@
 }
 
 .git-commit-input:focus {
-  border-color: var(--color-accent-primary);
-  box-shadow: 0 0 0 2px rgba(139, 92, 246, 0.15);
+  border-color: var(--mc-border-focus);
+  box-shadow: var(--mc-focus-ring);
 }
 
 .git-commit-input::placeholder {

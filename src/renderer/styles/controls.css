@@ -103,10 +103,14 @@
     box-shadow var(--mc-duration-fast) var(--mc-ease);
 }
 
-:where(input[type="text"], input[type="search"], textarea):focus-visible {
+/* 伪类也要写在 :where() 里面，否则这条规则的优先级是 (0,1,0) 而不是 0。
+   焦点光环由 main.css 的全局 :focus-visible 提供，这里只把边框换成焦点色 */
+:where(
+  input[type="text"]:focus-visible,
+  input[type="search"]:focus-visible,
+  textarea:focus-visible
+) {
   border-color: var(--mc-border-focus);
-  outline: none;
-  box-shadow: var(--mc-focus-ring);
 }
 
 :where(input, textarea)::placeholder {

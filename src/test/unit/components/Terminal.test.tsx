@@ -25,7 +25,10 @@ describe("Terminal", () => {
     const lines = [...container.querySelectorAll(".terminal-line")].map((l) => l.textContent);
     expect(lines).toEqual(["$ pwd", "/ws"]);
 
+    (document.activeElement as HTMLElement | null)?.blur();
     act(() => ref.current?.clear());
     expect(container.querySelectorAll(".terminal-line")).toHaveLength(0);
+    // 清空后可以直接继续输入，不用再点一下终端
+    expect(document.activeElement).toBe(input);
   });
 });

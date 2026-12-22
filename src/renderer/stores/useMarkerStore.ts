@@ -82,9 +82,13 @@ interface MarkerState extends MarkerCounts {
   setProblems: (problems: Problem[]) => void;
 }
 
-export const useMarkerStore = create<MarkerState>((set) => ({
+export const useMarkerStore = create<MarkerState>((set, get) => ({
   problems: [],
   errors: 0,
   warnings: 0,
-  setProblems: (problems) => set({ problems, ...countProblems(problems) }),
+  setProblems: (problems) => {
+    // Monaco 的 marker 事件很频繁，多数时候前后都是“没有问题”，这时不通知订阅者
+    if (problems.length === 0 && get().problems.length === 0) return;
+    set({ problems, ...countProblems(problems) });
+  },
 }));

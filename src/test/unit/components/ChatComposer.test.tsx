@@ -1,7 +1,8 @@
 import { createRef } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { ChatComposer } from "../../../renderer/components/AIPanel/ChatComposer";
+import { FOCUS_AI_INPUT_EVENT } from "../../../renderer/components/AIPanel/newConversation";
 import type { ImageAttachments } from "../../../renderer/components/AIPanel/hooks/useImageAttachments";
 import type { ContextItem, ImageAttachment } from "../../../renderer/stores";
 import { iconGlyphs } from "../styles/css-helpers";
@@ -193,6 +194,16 @@ describe("ChatComposer", () => {
     expect(screen.getByText(/2 条消息排队中/)).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "清空队列" }));
     expect(props.onClearQueue).toHaveBeenCalledTimes(1);
+  });
+
+  it("收到“聚焦 AI 输入框”的请求时把光标放进输入框（欢迎页的“新建 AI 对话”用它）", () => {
+    const textareaRef = createRef<HTMLTextAreaElement>();
+    renderComposer({ textareaRef });
+    expect(document.activeElement).not.toBe(textareaRef.current);
+    act(() => {
+      window.dispatchEvent(new Event(FOCUS_AI_INPUT_EVENT));
+    });
+    expect(document.activeElement).toBe(textareaRef.current);
   });
 
   it("没有图标字形", () => {

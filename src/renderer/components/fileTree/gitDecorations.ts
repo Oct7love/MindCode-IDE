@@ -37,19 +37,14 @@ export function normalizePath(path: string): string {
   return path.replace(/\\/g, "/").replace(/\/+$/, "");
 }
 
-/** git status 输出里的路径：重命名取箭头后的新路径，带引号的去掉引号 */
-function relativePath(raw: string): string {
-  const target = raw.includes(" -> ") ? raw.slice(raw.lastIndexOf(" -> ") + 4) : raw;
-  return target.replace(/^"(.*)"$/, "$1");
-}
-
 export function buildGitDecorations(files: GitFileStatus[], workspaceRoot: string): GitDecorations {
   if (files.length === 0) return NO_DECORATIONS;
   const root = normalizePath(workspaceRoot);
   const result: GitDecorations = { files: new Map(), folders: new Set() };
 
   for (const file of files) {
-    const relative = normalizePath(relativePath(file.path));
+    // 主进程已经把路径还原好（去转义、重命名取新路径、换算成相对工作区），这里原样使用
+    const relative = file.path.replace(/\/+$/, "");
     result.files.set(`${root}/${relative}`, BY_STATUS[file.status] ?? MODIFIED);
 
     const segments = relative.split("/");

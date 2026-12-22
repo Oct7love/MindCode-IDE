@@ -57,11 +57,15 @@ describe("文本输入的全局规则", () => {
     expect(body).toContain("border-radius:var(--mc-radius-md)");
     expect(body).not.toContain("!important");
 
+    // 焦点规则同样是零优先级：伪类写在 :where() 里面
     const focus = blocks.find(
       (b) =>
         norm(b.selector) ===
-        norm(':where(input[type="text"], input[type="search"], textarea):focus-visible'),
+        norm(
+          ':where(input[type="text"]:focus-visible, input[type="search"]:focus-visible, textarea:focus-visible)',
+        ),
     );
     expect(norm(focus?.body)).toContain("border-color:var(--mc-border-focus)");
+    expect(blocks.some((b) => /:where\([^)]*\):focus/.test(b.selector))).toBe(false);
   });
 });

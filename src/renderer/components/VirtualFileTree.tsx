@@ -28,8 +28,13 @@ export interface VirtualFileTreeProps {
   gitDecorations?: GitDecorations;
   /** 数值变化时收起全部文件夹 */
   collapseSignal?: number;
+  /** 工作区根路径：它变了才把展开状态恢复成默认（只展开根级文件夹） */
+  resetKey?: string | null;
   className?: string;
 }
+
+/** 还没有为任何工作区设置过默认展开状态 */
+const UNINITIALIZED = "\u0000uninitialized";
 
 /** 扁平化后的单行数据 */
 interface FlatNode {
@@ -175,6 +180,7 @@ export const VirtualFileTree: React.FC<VirtualFileTreeProps> = React.memo(
     onLoadChildren,
     gitDecorations = NO_DECORATIONS,
     collapseSignal,
+    resetKey,
     className,
   }) => {
     // 已展开文件夹的路径集合；depth=0 的文件夹默认展开
@@ -184,11 +190,17 @@ export const VirtualFileTree: React.FC<VirtualFileTreeProps> = React.memo(
     // 正在异步加载子节点的路径集合
     const [loadingPaths, setLoadingPaths] = useState<Set<string>>(new Set());
 
-    // tree 根节点变化时（切换工作区）重置展开状态
+    // 展开状态只在“换了工作区”或“这个工作区的树第一次载入”时设成默认值。
+    // 保存文件、刷新都会让整棵树重新载入（tree 换成新数组），那时要保留用户展开 / 折叠的结果。
+    const initializedFor = useRef<string | null | undefined>(
+      tree.length > 0 ? resetKey : UNINITIALIZED,
+    );
     useEffect(() => {
+      if (tree.length === 0 || initializedFor.current === resetKey) return;
+      initializedFor.current = resetKey;
       setOpenPaths(new Set(collectRootFolderKeys(tree)));
       setLoadingPaths(new Set());
-    }, [tree]);
+    }, [tree, resetKey]);
 
     // 外部要求“全部折叠”：首次渲染不触发，只在数值变化时收起
     const collapseSeen = useRef(collapseSignal);
@@ -197,6 +209,39 @@ export const VirtualFileTree: React.FC<VirtualFileTreeProps> = React.memo(
       collapseSeen.current = collapseSignal;
       setOpenPaths(new Set());
     }, [collapseSignal]);
+
+    /** 读取一个文件夹的子节点并挂到节点上（节点是可变对象，读完后靠 loadingPaths 的变化触发重算） */
+    const loadChildren = useCallback(
+      (key: string, node: TreeNode): void => {
+        const finish = (): void =>
+          setLoadingPaths((lp) => {
+            const next = new Set(lp);
+            next.delete(key);
+            return next;
+          });
+        setLoadingPaths((lp) => new Set(lp).add(key));
+        onLoadChildren(key)
+          .then((children) => {
+            node.children = children;
+            finish();
+          })
+          .catch(finish);
+      },
+      [onLoadChildren],
+    );
+
+    // 整棵树重新载入时只带回前几层。仍然展开着、但子节点没带回来的文件夹，重新读取一次内容，
+    // 否则它们会显示成“展开但是空的”。只在 tree 换了的时候做，不会循环。
+    const openPathsRef = useRef(openPaths);
+    openPathsRef.current = openPaths;
+    useEffect(() => {
+      for (const key of openPathsRef.current) {
+        const node = findNodeByKey(tree, key);
+        if (node && node.type === "folder" && (!node.children || node.children.length === 0)) {
+          loadChildren(key, node);
+        }
+      }
+    }, [tree, loadChildren]);
 
     const handleToggle = useCallback(
       (key: string) => {
@@ -209,30 +254,11 @@ export const VirtualFileTree: React.FC<VirtualFileTreeProps> = React.memo(
           next.add(key);
           // 需要懒加载时触发，不阻塞 UI
           const node = findNodeByKey(tree, key);
-          if (node && (!node.children || node.children.length === 0)) {
-            setLoadingPaths((lp) => new Set(lp).add(key));
-            onLoadChildren(key)
-              .then((children) => {
-                node.children = children;
-                // 强制重新扁平化（通过更新 loadingPaths 触发 memo 重算）
-                setLoadingPaths((lp) => {
-                  const nl = new Set(lp);
-                  nl.delete(key);
-                  return nl;
-                });
-              })
-              .catch(() => {
-                setLoadingPaths((lp) => {
-                  const nl = new Set(lp);
-                  nl.delete(key);
-                  return nl;
-                });
-              });
-          }
+          if (node && (!node.children || node.children.length === 0)) loadChildren(key, node);
           return next;
         });
       },
-      [tree, onLoadChildren],
+      [tree, loadChildren],
     );
 
     // 扁平化结果随展开状态、加载状态变化重算
@@ -263,6 +289,8 @@ export const VirtualFileTree: React.FC<VirtualFileTreeProps> = React.memo(
         renderItem={renderItem}
         overscan={8}
         className={className}
+        role="tree"
+        ariaLabel="文件"
         style={{ flex: 1, minHeight: 0 }}
       />
     );

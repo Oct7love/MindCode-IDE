@@ -92,7 +92,7 @@
   position: absolute;
   left: var(--mc-space-2);
   right: var(--mc-space-2);
-  bottom: -1px;
+  bottom: 0;
   height: 1.5px;
   background: var(--mc-accent);
 }
@@ -107,4 +107,12 @@
   flex: 1;
   min-height: 0;
   overflow: hidden;
+}
+
+.bottom-panel-pane {
+  height: 100%;
+}
+
+.bottom-panel-pane[hidden] {
+  display: none;
 }

@@ -65,4 +65,30 @@ describe("EditorTabs", () => {
     const { container } = renderTabs();
     expect(container.querySelector(".tabs-wrapper .tab.active")).toBeTruthy();
   });
+
+  it("激活的标签会被滚进可见范围：标签多到放不下时也看得到当前是哪个", () => {
+    const scrollIntoView = vi.fn();
+    Element.prototype.scrollIntoView = scrollIntoView;
+    const { rerender } = render(
+      <EditorTabs
+        openFiles={FILES}
+        activeFileId="1"
+        onSwitchFile={vi.fn()}
+        onCloseFile={vi.fn()}
+      />,
+    );
+    scrollIntoView.mockClear();
+    rerender(
+      <EditorTabs
+        openFiles={FILES}
+        activeFileId="2"
+        onSwitchFile={vi.fn()}
+        onCloseFile={vi.fn()}
+      />,
+    );
+    expect(scrollIntoView).toHaveBeenCalledTimes(1);
+    const target = scrollIntoView.mock.contexts[0] as HTMLElement;
+    expect(target.getAttribute("aria-selected")).toBe("true");
+    expect(scrollIntoView.mock.calls[0][0]).toMatchObject({ inline: "nearest", block: "nearest" });
+  });
 });

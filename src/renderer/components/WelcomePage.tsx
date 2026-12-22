@@ -20,15 +20,14 @@ const MAX_RECENT_PROJECTS = 5;
 /** 路径超过这个长度时从开头截断，保留最有辨识度的末尾几段 */
 const MAX_PATH_LENGTH = 46;
 
-/** 应用版本号 - 集中管理 */
-export const APP_VERSION = "v0.3.0";
-
 export interface WelcomePageProps {
   hasWorkspace: boolean;
   workspaceName?: string;
   /** 默认取当前平台；测试里显式传入 */
   platform?: Platform;
-  onOpenAI: () => void;
+  /** 应用版本号（来自主进程）；还没取到时不显示 */
+  version?: string;
+  onNewChat: () => void;
   onQuickOpen: () => void;
   onOpenTerminal: () => void;
   onOpenFolder: () => void;
@@ -67,7 +66,8 @@ export const WelcomePage: React.FC<WelcomePageProps> = React.memo(
     hasWorkspace,
     workspaceName,
     platform = getPlatform(),
-    onOpenAI,
+    version,
+    onNewChat,
     onQuickOpen,
     onOpenTerminal,
     onOpenFolder,
@@ -81,7 +81,8 @@ export const WelcomePage: React.FC<WelcomePageProps> = React.memo(
       : { label: "打开文件夹", Icon: McIcons.Folder, run: onOpenFolder };
     const actions: StartAction[] = [
       firstAction,
-      { label: "新建 AI 对话", Icon: McIcons.MessagePlus, shortcut: "Mod+L", run: onOpenAI },
+      // 不挂快捷键：Mod+L 是开合 AI 面板，不是新建对话
+      { label: "新建 AI 对话", Icon: McIcons.MessagePlus, run: onNewChat },
       { label: "打开终端", Icon: McIcons.Terminal, shortcut: "Mod+J", run: onOpenTerminal },
     ];
 
@@ -152,7 +153,7 @@ export const WelcomePage: React.FC<WelcomePageProps> = React.memo(
             <span className="welcome-hint">
               终端 <kbd className="mc-kbd">{key("Mod+J")}</kbd>
             </span>
-            <span className="welcome-version">{APP_VERSION}</span>
+            {version && <span className="welcome-version">v{version}</span>}
           </footer>
         </div>
       </div>

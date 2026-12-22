@@ -21,9 +21,9 @@ describe("buildGitDecorations", () => {
     [
       file("src/a.ts", "modified"),
       file("src/new file.ts", "untracked"),
-      file("docs/old.md -> docs/guide/new.md", "renamed"),
+      file("docs/guide/new.md", "renamed"),
       file("gone.ts", "deleted"),
-      file('"quoted name.ts"', "added"),
+      file("quoted name.ts", "added"),
       file("x.ts", "conflicted"),
     ],
     "/ws",
@@ -39,16 +39,14 @@ describe("buildGitDecorations", () => {
     expect(decorations.files.get("/ws/x.ts")).toMatchObject({ letter: "C", tone: "conflict" });
   });
 
-  it("重命名落在新路径上", () => {
-    expect(decorations.files.get("/ws/docs/guide/new.md")).toMatchObject({
-      letter: "R",
-      tone: "modified",
-    });
-    expect(decorations.files.has("/ws/docs/old.md")).toBe(false);
-  });
-
-  it("带引号的路径去掉引号", () => {
-    expect(decorations.files.get("/ws/quoted name.ts")).toMatchObject({ letter: "A" });
+  it("路径原样使用：中文、空格、引号都不再加工（转义和重命名已在主进程处理）", () => {
+    const decorations = buildGitDecorations(
+      [file("docs/中文.md", "untracked"), file('src/with "quote" -> arrow.ts', "modified")],
+      "/ws",
+    );
+    expect(decorations.files.has("/ws/docs/中文.md")).toBe(true);
+    expect(decorations.files.has('/ws/src/with "quote" -> arrow.ts')).toBe(true);
+    expect(decorations.folders.has("/ws/docs")).toBe(true);
   });
 
   it("每个标记带中文说明", () => {

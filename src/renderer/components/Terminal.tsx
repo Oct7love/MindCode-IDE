@@ -36,7 +36,16 @@ export const Terminal = forwardRef<TerminalHandle, TerminalProps>(function Termi
   ref,
 ) {
   const [lines, setLines] = useState<TerminalLine[]>([]);
-  useImperativeHandle(ref, () => ({ clear: () => setLines([]) }), []);
+  useImperativeHandle(
+    ref,
+    () => ({
+      clear: () => {
+        setLines([]);
+        inputRef.current?.focus(); // 清空后可以直接继续输入
+      },
+    }),
+    [],
+  );
   const [input, setInput] = useState("");
   const [history, setHistory] = useState<string[]>([]);
   const [historyIndex, setHistoryIndex] = useState(-1);

@@ -7,7 +7,7 @@ import {
   within,
   type RenderResult,
 } from "@testing-library/react";
-import { APP_VERSION, WelcomePage } from "../../../renderer/components/WelcomePage";
+import { WelcomePage } from "../../../renderer/components/WelcomePage";
 import { getRecentWorkspaces } from "../../../renderer/services/recentWorkspaces";
 import type { Platform } from "../../../renderer/utils/platform";
 import { iconGlyphs, readText } from "../styles/css-helpers";
@@ -21,19 +21,21 @@ interface Options {
   hasWorkspace?: boolean;
   workspaceName?: string;
   platform?: Platform;
+  version?: string;
 }
 
 function renderPage({
   hasWorkspace = false,
   workspaceName,
   platform = "mac",
+  version,
 }: Options = {}): RenderResult &
   Record<
-    "onOpenAI" | "onQuickOpen" | "onOpenTerminal" | "onOpenFolder" | "onOpenRecentFolder",
+    "onNewChat" | "onQuickOpen" | "onOpenTerminal" | "onOpenFolder" | "onOpenRecentFolder",
     ReturnType<typeof vi.fn>
   > {
   const handlers = {
-    onOpenAI: vi.fn(),
+    onNewChat: vi.fn(),
     onQuickOpen: vi.fn(),
     onOpenTerminal: vi.fn(),
     onOpenFolder: vi.fn(),
@@ -44,6 +46,7 @@ function renderPage({
       hasWorkspace={hasWorkspace}
       workspaceName={workspaceName}
       platform={platform}
+      version={version}
       {...handlers}
     />,
   );
@@ -61,7 +64,7 @@ describe("WelcomePage", () => {
   afterEach(cleanup);
 
   it("没有打开文件夹：开始操作是打开文件夹、新建 AI 对话、打开终端", () => {
-    const { onOpenFolder, onOpenAI, onOpenTerminal } = renderPage();
+    const { onOpenFolder, onNewChat, onOpenTerminal } = renderPage();
     const items = startItems();
     expect(items.map((item) => item.querySelector(".welcome-action-label")?.textContent)).toEqual([
       "打开文件夹",
@@ -69,11 +72,11 @@ describe("WelcomePage", () => {
       "打开终端",
     ]);
     expect(items[0].querySelector(".mc-kbd")).toBeNull();
-    expect(items[1].querySelector(".mc-kbd")?.textContent).toBe("⌘L");
+    expect(items[1].querySelector(".mc-kbd")).toBeNull();
     expect(items[2].querySelector(".mc-kbd")?.textContent).toBe("⌘J");
     items.forEach((item) => fireEvent.click(item));
     expect(onOpenFolder).toHaveBeenCalledTimes(1);
-    expect(onOpenAI).toHaveBeenCalledTimes(1);
+    expect(onNewChat).toHaveBeenCalledTimes(1);
     expect(onOpenTerminal).toHaveBeenCalledTimes(1);
   });
 
@@ -91,7 +94,7 @@ describe("WelcomePage", () => {
   it("Windows 上键帽写 Ctrl+…", () => {
     renderPage({ platform: "win" });
     const kbds = startItems().map((item) => item.querySelector(".mc-kbd")?.textContent ?? null);
-    expect(kbds).toEqual([null, "Ctrl+L", "Ctrl+J"]);
+    expect(kbds).toEqual([null, null, "Ctrl+J"]);
   });
 
   it("最近打开：显示名称、路径、时间，点击或回车恢复工作区", () => {
@@ -137,9 +140,9 @@ describe("WelcomePage", () => {
   });
 
   it("页脚有快捷键提示和版本号，没有图标字形和旧的宣传语", () => {
-    const { container } = renderPage();
+    const { container } = renderPage({ version: "0.1.0" });
     const footer = screen.getByTestId("welcome-footer");
-    expect(footer.textContent).toContain(APP_VERSION);
+    expect(footer.textContent).toContain("v0.1.0");
     expect(footer.textContent).toContain("⇧⌘P");
     expect(footer.textContent).toContain("⌘K");
     expect(iconGlyphs((container.textContent ?? "").replace(/[⇧]/g, ""))).toEqual([]);
@@ -152,5 +155,20 @@ describe("WelcomePage", () => {
     expect(container.querySelector(".welcome")).toBeTruthy();
     const css = readText("src/renderer/components/WelcomePage.css");
     expect(css).not.toMatch(/position:\s*(absolute|fixed)/);
+  });
+
+  it("“新建 AI 对话”不挂 ⌘L：那个键是开合面板，不是新建对话", () => {
+    renderPage({ platform: "mac" });
+    const start = screen.getByTestId("welcome-start");
+    const row = within(start).getByRole("button", { name: /新建 AI 对话/ });
+    expect(row.textContent).toBe("新建 AI 对话");
+  });
+
+  it("版本号来自应用本身；还不知道时不显示", () => {
+    renderPage();
+    expect(screen.getByTestId("welcome-footer").textContent).not.toMatch(/v\d/);
+    cleanup();
+    renderPage({ version: "1.2.3" });
+    expect(screen.getByTestId("welcome-footer").textContent).toContain("v1.2.3");
   });
 });

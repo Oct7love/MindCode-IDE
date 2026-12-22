@@ -10,11 +10,15 @@ vi.mock("../../../renderer/components/VirtualList", () => ({
   VirtualList: ({
     items,
     renderItem,
+    role,
+    ariaLabel,
   }: {
     items: unknown[];
     renderItem: (item: unknown, index: number) => ReactNode;
+    role?: string;
+    ariaLabel?: string;
   }) => (
-    <div role="tree">
+    <div role={role} aria-label={ariaLabel} data-testid="virtual-list">
       {items.map((item, i) => (
         <div key={i}>{renderItem(item, i)}</div>
       ))}
@@ -110,5 +114,93 @@ describe("VirtualFileTree", () => {
     const root = screen.getByTestId("tree-node-README.md");
     expect(child.querySelectorAll(".tree-indent-guide")).toHaveLength(1);
     expect(root.querySelectorAll(".tree-indent-guide")).toHaveLength(0);
+  });
+
+  it("列表容器是 tree 角色（由组件自己提供，不是测试替身给的）", () => {
+    renderTree();
+    const list = screen.getByTestId("virtual-list");
+    expect(list.getAttribute("role")).toBe("tree");
+    expect(list.getAttribute("aria-label")).toBe("文件");
+  });
+
+  describe("文件变化后重新载入整棵树", () => {
+    const nested = (): TreeNode[] => [
+      {
+        name: "src",
+        type: "folder",
+        path: "/ws/src",
+        children: [
+          {
+            name: "utils",
+            type: "folder",
+            path: "/ws/src/utils",
+            children: [{ name: "greet.ts", type: "file", path: "/ws/src/utils/greet.ts" }],
+          },
+        ],
+      },
+    ];
+    const props = {
+      selected: "",
+      contextMenuPath: null,
+      onSelect: vi.fn(),
+      onContextMenu: vi.fn(),
+      onLoadChildren: vi.fn().mockResolvedValue([]),
+    };
+
+    it("展开过的嵌套文件夹保持展开（保存文件不会把树收起来）", () => {
+      const { rerender } = render(<VirtualFileTree tree={nested()} resetKey="/ws" {...props} />);
+      fireEvent.click(screen.getByTestId("tree-node-utils"));
+      expect(screen.getByTestId("tree-node-greet.ts")).toBeTruthy();
+      rerender(<VirtualFileTree tree={nested()} resetKey="/ws" {...props} />);
+      expect(screen.getByTestId("tree-node-greet.ts")).toBeTruthy();
+    });
+
+    it("重新载入的树只带回前几层：仍然展开着的深层文件夹会重新读取内容，不会变成“展开但是空的”", async () => {
+      const lazy = (): TreeNode[] => [
+        {
+          name: "src",
+          type: "folder",
+          path: "/ws/src",
+          children: [{ name: "utils", type: "folder", path: "/ws/src/utils" }],
+        },
+      ];
+      const onLoadChildren = vi
+        .fn()
+        .mockResolvedValue([{ name: "greet.ts", type: "file", path: "/ws/src/utils/greet.ts" }]);
+      const lazyProps = { ...props, onLoadChildren };
+      const { rerender } = render(<VirtualFileTree tree={lazy()} resetKey="/ws" {...lazyProps} />);
+      fireEvent.click(screen.getByTestId("tree-node-utils"));
+      expect(await screen.findByTestId("tree-node-greet.ts")).toBeTruthy();
+      expect(onLoadChildren).toHaveBeenCalledTimes(1);
+
+      rerender(<VirtualFileTree tree={lazy()} resetKey="/ws" {...lazyProps} />);
+      expect(await screen.findByTestId("tree-node-greet.ts")).toBeTruthy();
+      expect(onLoadChildren).toHaveBeenCalledTimes(2);
+      expect(onLoadChildren).toHaveBeenLastCalledWith("/ws/src/utils");
+    });
+
+    it("全部折叠之后保持折叠", () => {
+      const { rerender } = render(
+        <VirtualFileTree tree={nested()} resetKey="/ws" collapseSignal={0} {...props} />,
+      );
+      rerender(<VirtualFileTree tree={nested()} resetKey="/ws" collapseSignal={1} {...props} />);
+      expect(screen.getByTestId("tree-node-src").getAttribute("aria-expanded")).toBe("false");
+      rerender(<VirtualFileTree tree={nested()} resetKey="/ws" collapseSignal={1} {...props} />);
+      expect(screen.getByTestId("tree-node-src").getAttribute("aria-expanded")).toBe("false");
+    });
+
+    it("换了工作区才恢复成“只展开根级文件夹”", () => {
+      const { rerender } = render(<VirtualFileTree tree={nested()} resetKey="/ws" {...props} />);
+      fireEvent.click(screen.getByTestId("tree-node-src"));
+      expect(screen.getByTestId("tree-node-src").getAttribute("aria-expanded")).toBe("false");
+      rerender(<VirtualFileTree tree={nested()} resetKey="/other" {...props} />);
+      expect(screen.getByTestId("tree-node-src").getAttribute("aria-expanded")).toBe("true");
+    });
+
+    it("树一开始是空的、稍后才载入时，根级文件夹照常默认展开", () => {
+      const { rerender } = render(<VirtualFileTree tree={[]} resetKey="/ws" {...props} />);
+      rerender(<VirtualFileTree tree={nested()} resetKey="/ws" {...props} />);
+      expect(screen.getByTestId("tree-node-src").getAttribute("aria-expanded")).toBe("true");
+    });
   });
 });

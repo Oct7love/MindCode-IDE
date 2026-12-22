@@ -15,7 +15,8 @@ interface BottomPanelProps {
   onTabChange: (tab: BottomPanelTab) => void;
   onClose: () => void;
   onResizeStart: (e: React.MouseEvent) => void;
-  onOpenFile: (path: string, name: string) => void;
+  /** position：打开后定位到的行列（从 1 开始），点击“问题”里的条目时带上 */
+  onOpenFile: (path: string, name: string, position?: { line: number; column: number }) => void;
 }
 
 const TABS: { id: BottomPanelTab; label: string; Icon: React.FC<McIconProps> }[] = [
@@ -81,13 +82,20 @@ export const BottomPanel: React.FC<BottomPanelProps> = ({
         </div>
       </div>
       <div className="bottom-panel-content">
-        {activeTab === "terminal" && (
-          <Terminal ref={terminalRef} workspacePath={workspacePath} isVisible={isVisible} />
-        )}
+        {/* 终端一直挂着，只是在别的页签下隐藏：切走再切回，输出和命令历史都还在 */}
+        <div className="bottom-panel-pane" hidden={activeTab !== "terminal"}>
+          <Terminal
+            ref={terminalRef}
+            workspacePath={workspacePath}
+            isVisible={isVisible && activeTab === "terminal"}
+          />
+        </div>
         {activeTab === "diagnostics" && (
           <DiagnosticsPanel
             workspaceRoot={workspacePath}
-            onJumpToLocation={(file) => onOpenFile(file, file.split(/[/\\]/).pop() || file)}
+            onJumpToLocation={(file, line, column) =>
+              onOpenFile(file, file.split(/[/\\]/).pop() || file, { line, column })
+            }
           />
         )}
         {activeTab === "performance" && <MetricsDashboard />}

@@ -8,6 +8,9 @@ interface VirtualListProps<T> {
   overscan?: number; // 可视区域外额外渲染的项数
   className?: string;
   style?: React.CSSProperties;
+  /** 滚动容器的无障碍角色与名称（例如文件树用 tree） */
+  role?: string;
+  ariaLabel?: string;
 }
 
 export function VirtualList<T>({
@@ -17,6 +20,8 @@ export function VirtualList<T>({
   overscan = 5,
   className,
   style,
+  role,
+  ariaLabel,
 }: VirtualListProps<T>) {
   const containerRef = useRef<HTMLDivElement>(null);
   const [scrollTop, setScrollTop] = useState(0);
@@ -59,6 +64,8 @@ export function VirtualList<T>({
     <div
       ref={containerRef}
       className={className}
+      role={role}
+      aria-label={ariaLabel}
       style={{ ...style, overflow: "auto", position: "relative" }}
       onScroll={handleScroll}
     >

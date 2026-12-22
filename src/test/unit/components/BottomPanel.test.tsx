@@ -15,7 +15,16 @@ vi.mock("../../../renderer/components/Terminal", async () => {
   };
 });
 vi.mock("../../../renderer/components/LSP", () => ({
-  DiagnosticsPanel: () => <div data-testid="diagnostics-stub" />,
+  DiagnosticsPanel: ({
+    onJumpToLocation,
+  }: {
+    onJumpToLocation?: (file: string, line: number, column: number) => void;
+  }) => (
+    <button
+      data-testid="diagnostics-stub"
+      onClick={() => onJumpToLocation?.("/ws/src/a.ts", 3, 5)}
+    />
+  ),
 }));
 vi.mock("../../../renderer/components/MetricsDashboard", () => ({
   MetricsDashboard: () => <div data-testid="metrics-stub" />,
@@ -63,7 +72,7 @@ describe("BottomPanel", () => {
       "false",
     ]);
     expect(screen.getByTestId("diagnostics-stub")).toBeTruthy();
-    expect(screen.queryByTestId("terminal-stub")).toBeNull();
+    expect(screen.queryByTestId("metrics-stub")).toBeNull();
   });
 
   it("点击页签切换", () => {
@@ -87,6 +96,21 @@ describe("BottomPanel", () => {
     fireEvent.click(screen.getByTestId("bottom-panel-close"));
     expect(onClose).toHaveBeenCalledTimes(1);
     expect(screen.getByRole("button", { name: "关闭面板" })).toBeTruthy();
+  });
+
+  it("切到别的页签时终端只是隐藏，不卸载：切回来输出和历史都还在", () => {
+    renderPanel("diagnostics");
+    const terminal = screen.getByTestId("terminal-stub");
+    expect(terminal.closest("[hidden]")).toBeTruthy();
+    cleanup();
+    renderPanel("terminal");
+    expect(screen.getByTestId("terminal-stub").closest("[hidden]")).toBeNull();
+  });
+
+  it("点击一条问题：打开文件并带上行列号", () => {
+    const { onOpenFile } = renderPanel("diagnostics");
+    fireEvent.click(screen.getByTestId("diagnostics-stub"));
+    expect(onOpenFile).toHaveBeenCalledWith("/ws/src/a.ts", "a.ts", { line: 3, column: 5 });
   });
 
   it("没有图标字形", () => {

@@ -88,8 +88,15 @@ export function registerGitHandlers(ctx: IPCContext): void {
     "git:status",
     guarded<"git:status">(async (_event, workspacePath) => {
       try {
-        const { stdout } = await execGit(["status", "--porcelain", "-u"], workspacePath);
-        return { success: true, data: parseGitStatus(stdout) };
+        // 路径相对仓库根；工作区可能是仓库的子目录，用 --show-prefix 换算回相对工作区
+        const [{ stdout }, prefix] = await Promise.all([
+          execGit(["-c", "core.quotePath=false", "status", "--porcelain", "-u"], workspacePath),
+          execGit(["rev-parse", "--show-prefix"], workspacePath).then(
+            (result) => result.stdout.trim(),
+            () => "",
+          ),
+        ]);
+        return { success: true, data: parseGitStatus(stdout, prefix) };
       } catch (error: unknown) {
         return { success: false, error: (error as Error).message };
       }
