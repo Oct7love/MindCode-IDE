@@ -11,8 +11,6 @@
   --accent-color: var(--mc-accent);
   --accent-hover: var(--mc-accent-hover);
   --accent-primary: var(--mc-accent);
-  --accent-subtle: var(--mc-accent-subtle);
-  --accent-text: var(--mc-text-on-accent);
   --backdrop-blur: none;
   --background-hover: var(--mc-bg-hover);
   --background-primary: var(--mc-bg-editor);
@@ -23,16 +21,11 @@
   --bg-3: var(--mc-bg-elevated);
   --bg-active: var(--mc-bg-active);
   --bg-app: var(--mc-bg-editor);
-  --bg-base: var(--mc-bg-editor);
-  --bg-highlight: var(--mc-bg-hover);
   --bg-hover: var(--mc-bg-hover);
-  --bg-overlay: var(--mc-bg-elevated);
   --bg-primary: var(--mc-bg-editor);
   --bg-secondary: var(--mc-bg-sidebar);
-  --bg-selected: var(--mc-bg-active);
   --bg-sidebar: var(--mc-bg-sidebar);
   --bg-surface: var(--mc-bg-elevated);
-  --border: var(--mc-border-default);
   --border-active: var(--mc-border-focus);
   --border-color: var(--mc-border-default);
   --border-default: var(--mc-border-default);
@@ -118,8 +111,6 @@
   --color-text-primary: var(--mc-text-primary);
   --color-text-secondary: var(--mc-text-secondary);
   --color-text-tertiary: var(--mc-text-muted);
-  --color-warn: var(--mc-warning);
-  --color-warn-bg: var(--mc-warning-bg);
   --color-warning: var(--mc-warning);
   --color-warning-bg: var(--mc-warning-bg);
   --color-warning-border: color-mix(in srgb, var(--mc-warning) 30%, transparent);
@@ -138,7 +129,6 @@
   --cursor-border-default: var(--mc-border-default);
   --cursor-border-strong: var(--mc-border-strong);
   --cursor-border-subtle: var(--mc-border-subtle);
-  --cursor-error: var(--mc-danger);
   --cursor-focus-ring: 0 0 0 1px var(--mc-border-focus), var(--mc-focus-ring);
   --cursor-glow-ai: 0 0 #0000;
   --cursor-success-muted: var(--mc-success-bg);
@@ -169,7 +159,6 @@
   --msg-user-border: var(--mc-border-subtle);
   --premium-accent: var(--mc-accent);
   --premium-accent-glow: var(--mc-accent);
-  --premium-bg-base: var(--mc-bg-sidebar);
   --premium-bg-deep: var(--mc-bg-editor);
   --premium-bg-deepest: var(--mc-bg-editor);
   --premium-bg-elevated: var(--mc-bg-elevated);
@@ -188,11 +177,7 @@
   --shadow-glow-ai-intense: 0 0 #0000;
   --space-3-5: 14px;
   --success: var(--mc-success);
-  --text-disabled: var(--mc-text-muted);
-  --text-faint: var(--mc-text-muted);
-  --text-inverse: var(--mc-text-primary);
   --text-muted: var(--mc-text-secondary);
-  --text-normal: var(--mc-text-primary);
   --text-primary: var(--mc-text-primary);
   --text-secondary: var(--mc-text-secondary);
   --vscode-activityBar-background: var(--mc-bg-app);
@@ -222,7 +207,6 @@
   --vscode-focusBorder: var(--mc-border-focus);
   --vscode-foreground: var(--mc-text-primary);
   --vscode-icon-foreground: var(--mc-text-secondary);
-  --vscode-infoForeground: var(--mc-accent);
   --vscode-input-background: var(--mc-bg-input);
   --vscode-input-border: var(--mc-border-default);
   --vscode-input-foreground: var(--mc-text-primary);
@@ -247,7 +231,6 @@
   --vscode-tab-activeBorderTop: var(--mc-accent);
   --vscode-tab-activeForeground: var(--mc-text-primary);
   --vscode-tab-border: var(--mc-border-subtle);
-  --vscode-tab-hoverBackground: var(--mc-bg-hover);
   --vscode-tab-inactiveBackground: transparent;
   --vscode-tab-inactiveForeground: var(--mc-text-muted);
   --vscode-testing-iconPassed: var(--mc-success);
@@ -256,7 +239,6 @@
   --vscode-titleBar-activeBackground: var(--mc-bg-app);
   --vscode-titleBar-activeForeground: var(--mc-text-secondary);
   --vscode-toolbar-hoverBackground: var(--mc-bg-hover);
-  --vscode-warningForeground: var(--mc-warning);
   --vscode-widget-border: var(--mc-border-default);
   --warning: var(--mc-warning);
   --z-contextmenu: 1000;
@@ -291,7 +273,6 @@
   --cursor-ease-in: cubic-bezier(0.4, 0, 1, 1);
   --cursor-ease-out: cubic-bezier(0, 0, 0.2, 1);
   --cursor-ease-spring: cubic-bezier(0.175, 0.885, 0.32, 1.275);
-  --cursor-radius-lg: 8px;
   --cursor-radius-md: 6px;
   --cursor-radius-sm: 4px;
   --cursor-shadow-lg: 0 8px 24px #0009, 0 4px 8px #0006;
@@ -304,7 +285,6 @@
   --ease-in-out: cubic-bezier(0.45, 0, 0.55, 1);
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
   --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
-  --font-size-4xl: 28px;
   --font-size-base: 12px;
   --font-size-lg: 14px;
   --font-size-md: 13px;
@@ -317,7 +297,6 @@
   --font-weight-semibold: 600;
   --letter-spacing-normal: 0;
   --letter-spacing-tight: -0.015em;
-  --letter-spacing-tighter: -0.03em;
   --letter-spacing-wide: 0.025em;
   --line-height-code: 1.5;
   --line-height-normal: 1.4;
@@ -333,7 +312,6 @@
   --shadow-2xl: 0 25px 50px -12px #000c;
   --shadow-lg: 0 10px 15px -3px #00000080, 0 4px 6px -2px #0006;
   --shadow-md: 0 4px 8px rgba(0, 0, 0, 0.3);
-  --shadow-sm: 0 2px 4px rgba(0, 0, 0, 0.2);
   --shadow-xl: 0 20px 25px -5px #0009, 0 10px 10px -5px #0006;
   --size-avatar-md: 26px;
   --size-button-height-lg: 38px;
@@ -341,14 +319,10 @@
   --size-button-height-sm: 24px;
   --size-input-height: 32px;
   --size-statusbar: 22px;
-  --size-tab-height: 35px;
-  --size-tree-row: 24px;
   --space-0-5: 2px;
-  --space-0_5: 2px;
   --space-1: 4px;
   --space-1-5: 6px;
   --space-10: 40px;
-  --space-12: 48px;
   --space-2: 8px;
   --space-2-5: 10px;
   --space-3: 12px;
@@ -358,13 +332,11 @@
   --space-8: 32px;
   --text-base: 13px;
   --text-lg: 16px;
-  --text-md: 14px;
   --text-sm: 12px;
   --text-xs: 11px;
   --z-dropdown: 100;
   --z-max: 9999;
   --z-modal: 400;
-  --z-sticky: 200;
   --z-toast: 700;
   --z-tooltip: 600;
 
