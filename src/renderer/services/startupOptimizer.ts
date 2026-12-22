@@ -84,9 +84,9 @@ export class StartupTracker {
 
     // 检查是否达到性能目标
     if (total < 2000) {
-      console.log("✅ 启动性能达标 (<2s)");
+      console.log("启动性能达标 (<2s)");
     } else {
-      console.warn(`⚠️ 启动时间 ${total.toFixed(0)}ms 超过目标 2000ms`);
+      console.warn(`启动时间 ${total.toFixed(0)}ms 超过目标 2000ms`);
     }
   }
 }

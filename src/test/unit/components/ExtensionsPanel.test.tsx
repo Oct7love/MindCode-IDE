@@ -55,8 +55,8 @@ beforeEach(() => {
   service.uninstall.mockResolvedValue(true);
   service.checkUpdates.mockResolvedValue([]);
   service.getCategories.mockReturnValue([
-    { id: "all", name: "全部", icon: "📦" },
-    { id: "theme", name: "主题", icon: "🎨" },
+    { id: "all", name: "全部" },
+    { id: "theme", name: "主题" },
   ]);
 });
 afterEach(cleanup);

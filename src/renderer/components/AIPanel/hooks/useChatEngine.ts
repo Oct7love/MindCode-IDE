@@ -102,22 +102,23 @@ const isModelIdentityQuestion = (text: string): boolean => {
 };
 
 // 检测消息是否包含模型身份声明（用于过滤历史）
-const containsModelIdentity = (text: string): boolean => {
+export const containsModelIdentity = (text: string): boolean => {
   const patterns = [
     /^(?:你好[！!]?\s*)?我是\s*\**\s*(?:Claude|GPT|Gemini|DeepSeek|GLM|Qwen|通义|文心|星火|MindCode)/im,
     /^(?:Hi[,.]?\s*)?I(?:'m| am)\s*(?:Claude|GPT|Gemini|DeepSeek|GLM)/im,
     /我是.*(?:由|开发的).*(?:AI|助手|模型)/i,
     /I am an? AI (?:assistant|model)/i,
-    /📊\s*\*\*模型信息\*\*/, // 我们追加的模型信息块
+    // 我们追加的模型信息块；以前保存的对话里它前面带一个 Emoji（U+1F4CA）
+    /(?:\u{1F4CA}\s*)?\*\*模型信息\*\*/u,
   ];
   return patterns.some((p) => p.test(text));
 };
 
 // 生成模型身份信息后缀
-const getModelInfoSuffix = (modelId: string, modelName: string): string => {
+export const getModelInfoSuffix = (modelId: string, modelName: string): string => {
   const family = familyOf(modelId);
   const provider = family ? PROVIDER_LABELS[family] : "未知";
-  return `\n\n---\n📊 **模型信息**\n- 显示名称: ${modelName}\n- 实际模型: \`${modelId}\`\n- 服务商: ${provider}`;
+  return `\n\n---\n**模型信息**\n- 显示名称: ${modelName}\n- 实际模型: \`${modelId}\`\n- 服务商: ${provider}`;
 };
 
 interface ToolResult {
@@ -1085,7 +1086,7 @@ ${thinkingProtocol}`;
         }
         // 如果达到最大迭代次数，提示用户
         if (iterations >= maxIterations) {
-          const limitWarning = `\n\n> ⚠️ 工具调用已达上限（${maxIterations}次），任务可能未完成。请继续对话让我完成剩余工作。`;
+          const limitWarning = `\n\n> 工具调用已达上限（${maxIterations}次），任务可能未完成。请继续对话让我完成剩余工作。`;
           appendStreamingText(limitWarning);
           const thinkingContent = useAIStore.getState().thinkingText;
           const currentContent = useAIStore.getState().streamingText || "";

@@ -8,6 +8,7 @@
  * - 支持单个文件接受/拒绝
  */
 import React, { useState, useCallback, memo } from "react";
+import { McIcons } from "../McIcons";
 import { DiffPreview } from "./DiffPreview";
 import "./MultiFileChanges.css";
 
@@ -140,7 +141,7 @@ export const MultiFileChanges: React.FC<MultiFileChangesProps> = memo(
               <div className="mfc-item-header" onClick={() => toggleExpand(change.id)}>
                 <div className="mfc-item-left">
                   <span className={`mfc-expand ${expandedIds.has(change.id) ? "expanded" : ""}`}>
-                    ▶
+                    <McIcons.ChevronRight size={12} />
                   </span>
                   <FileIcon isNew={change.isNewFile} />
                   <span className="mfc-item-path">{change.filePath}</span>

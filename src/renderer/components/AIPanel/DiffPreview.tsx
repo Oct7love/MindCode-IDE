@@ -7,6 +7,7 @@
  * - 支持新建文件预览
  */
 import React, { useRef, useEffect, useState, useCallback, memo } from "react";
+import { McIcons } from "../McIcons";
 import * as monaco from "monaco-editor";
 import "./DiffPreview.css";
 
@@ -125,7 +126,9 @@ export const DiffPreview: React.FC<DiffPreviewProps> = memo(
           {/* Header */}
           <div className="diff-preview-header">
             <div className="diff-preview-title">
-              <span className="diff-preview-icon">{isNewFile ? "✚" : "✎"}</span>
+              <span className="diff-preview-icon">
+                {isNewFile ? <McIcons.FilePlus size={14} /> : <McIcons.Pencil size={14} />}
+              </span>
               <span className="diff-preview-path">{filePath}</span>
               {isNewFile && <span className="diff-preview-badge new">NEW</span>}
             </div>

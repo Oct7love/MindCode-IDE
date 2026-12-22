@@ -312,7 +312,7 @@ export const DiffBlock: React.FC<DiffBlockProps> = memo(
                         <svg viewBox="0 0 16 16" width="14" height="14" fill="currentColor">
                           <path d="M13.78 4.22a.75.75 0 010 1.06l-7.25 7.25a.75.75 0 01-1.06 0L2.22 9.28a.75.75 0 011.06-1.06L6 10.94l6.72-6.72a.75.75 0 011.06 0z" />
                         </svg>
-                        Apply
+                        应用
                       </>
                     )}
                   </button>
@@ -327,7 +327,7 @@ export const DiffBlock: React.FC<DiffBlockProps> = memo(
                     <svg viewBox="0 0 16 16" width="14" height="14" fill="currentColor">
                       <path d="M3.72 3.72a.75.75 0 011.06 0L8 6.94l3.22-3.22a.75.75 0 111.06 1.06L9.06 8l3.22 3.22a.75.75 0 11-1.06 1.06L8 9.06l-3.22 3.22a.75.75 0 01-1.06-1.06L6.94 8 3.72 4.78a.75.75 0 010-1.06z" />
                     </svg>
-                    Reject
+                    拒绝
                   </button>
                 )}
                 {onOpenInEditor && (
@@ -340,7 +340,7 @@ export const DiffBlock: React.FC<DiffBlockProps> = memo(
                     <svg viewBox="0 0 16 16" width="14" height="14" fill="currentColor">
                       <path d="M4.708 5.578L2.061 8.224l2.647 2.646-.708.708-3-3V7.87l3-3 .708.708zm7-.708L11 5.578l2.647 2.646L11 10.87l.708.708 3-3v-.708l-3-3zM4.908 13l.894.448 5-10L9.908 3l-5 10z" />
                     </svg>
-                    Open in Editor
+                    在编辑器中打开
                   </button>
                 )}
               </>

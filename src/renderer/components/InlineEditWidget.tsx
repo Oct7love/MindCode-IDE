@@ -10,6 +10,7 @@
  */
 
 import React, { useState, useRef, useEffect, useCallback, useMemo } from "react";
+import { McIcons } from "./McIcons";
 
 interface InlineEditWidgetProps {
   isOpen: boolean;
@@ -222,7 +223,9 @@ ${selectedCode}
         {/* 头部 */}
         <div className="inline-edit-header">
           <div className="inline-edit-header-left">
-            <span className="inline-edit-icon">✦</span>
+            <span className="inline-edit-icon">
+              <McIcons.Sparkle size={14} />
+            </span>
             <span className="inline-edit-title">AI 编辑</span>
             {showDiff && (
               <span className="inline-edit-stats">

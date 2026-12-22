@@ -3,6 +3,7 @@
  */
 
 import React, { useState, useEffect, useCallback } from "react";
+import { McIcons } from "./McIcons";
 
 interface PerfMetric {
   name: string;
@@ -145,7 +146,7 @@ export const PerformancePanel: React.FC<{ onClose?: () => void }> = ({ onClose }
               onClick={onClose}
               className="text-[var(--color-text-muted)] hover:text-[var(--color-text-primary)]"
             >
-              ✕
+              <McIcons.Close size={14} />
             </button>
           )}
         </div>

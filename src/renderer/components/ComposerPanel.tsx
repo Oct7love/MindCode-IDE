@@ -4,6 +4,7 @@
  */
 
 import React, { useState, useCallback, useMemo } from "react";
+import { McIcons } from "./McIcons";
 import { getComposer, type ComposerPlan } from "../../core/agent";
 import { getRawErrorMessage } from "../../shared/utils/errors";
 
@@ -119,7 +120,7 @@ export const ComposerPanel: React.FC<ComposerPanelProps> = ({ isOpen, onClose, w
             justifyContent: "space-between",
           }}
         >
-          <h2 style={{ margin: 0, fontSize: 16, fontWeight: 500 }}>🔧 Composer - 多文件重构</h2>
+          <h2 style={{ margin: 0, fontSize: 16, fontWeight: 500 }}>Composer：多文件重构</h2>
           <button
             onClick={onClose}
             style={{
@@ -130,7 +131,7 @@ export const ComposerPanel: React.FC<ComposerPanelProps> = ({ isOpen, onClose, w
               fontSize: 18,
             }}
           >
-            ✕
+            <McIcons.Close size={14} />
           </button>
         </div>
 

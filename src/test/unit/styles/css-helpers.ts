@@ -149,9 +149,9 @@ export function norm(value: string | undefined): string {
   return (value ?? "").replace(/\s+/g, "").toLowerCase();
 }
 
-/** Emoji、杂项符号、装饰符号、技术符号、几何图形、箭头补充，以及 ∞ */
+/** Emoji、杂项符号、装饰符号、技术符号、几何图形、箭头补充、∞，以及只会被当作图标用的四个回转箭头（↩ ↪ ↺ ↻） */
 const GLYPH_RE =
-  /[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{2300}-\u{23FF}\u{25A0}-\u{25FF}\u{2B00}-\u{2BFF}\u{221E}]/gu;
+  /[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{2300}-\u{23FF}\u{25A0}-\u{25FF}\u{2B00}-\u{2BFF}\u{221E}\u{21A9}\u{21AA}\u{21BA}\u{21BB}]/gu;
 /** 键帽符号是规格要求的写法，不算图标字形 */
 const KEYCAPS = new Set(["⌘", "⌥", "⌃", "⌫", "⏎"]);
 
