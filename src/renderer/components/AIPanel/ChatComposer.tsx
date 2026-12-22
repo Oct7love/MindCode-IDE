@@ -1,222 +1,234 @@
 /**
- * ChatComposer - Cursor 风格输入区
+ * ChatComposer - AI 输入框
  *
- * 特性:
- * - 一体化卡片设计
- * - focus 时发光边框
- * - 自动增高 textarea
- * - 上下文芯片显示
- * - 图片粘贴/拖拽支持
- * - 底栏: 模式选择 + 模型选择 + 发送按钮
+ * 整个输入区只有一层表面（.ai-composer-surface），里面依次是：
+ *   顶部：@ 按钮、已引用的上下文、待发送的图片
+ *   中间：输入文字的 textarea（透明、无边框）
+ *   底部：模式、模型；附件、发送 / 停止
+ * 状态都在外层（UnifiedChatView 的 useComposerState / useImageAttachments），这里只负责呈现。
  */
-import React, { memo, useCallback } from "react";
-import type { ImageAttachment } from "../../stores";
-import { useAIStore } from "../../stores";
+import React, { memo, useCallback, useRef, useState } from "react";
+import type { AIMode, ContextItem } from "../../stores";
+import { McIcons } from "../McIcons";
 import { ContextChip } from "./ContextChip";
-import { ModelPicker, TOOL_CAPABLE_MODELS } from "./ModelPicker";
+import { ImagePreview } from "./ImagePreview";
+import { ModelPicker } from "./ModelPicker";
 import { ModeSelector } from "./ModeSelector";
-import { SendButton } from "./SendButton";
 import { QueueIndicator } from "./QueueIndicator";
+import type { ImageAttachments } from "./hooks/useImageAttachments";
 import "./ChatComposer.css";
 
 interface ChatComposerProps {
   input: string;
+  textareaRef: React.RefObject<HTMLTextAreaElement>;
   onInputChange: (e: React.ChangeEvent<HTMLTextAreaElement>) => void;
-  onKeyDown: (e: React.KeyboardEvent) => void;
+  onKeyDown: (e: React.KeyboardEvent<HTMLTextAreaElement>) => void;
   onSend: () => void;
   onStop: () => void;
-  onPickerToggle: () => void;
-  textareaRef: React.RefObject<HTMLTextAreaElement>;
   isLoading: boolean;
-  isResizing?: boolean;
+  contexts: ContextItem[];
+  onRemoveContext: (id: string) => void;
+  attachments: ImageAttachments;
+  /** 打开上下文选择器（@） */
+  onOpenPicker: () => void;
+  mode: AIMode;
+  onModeChange: (mode: AIMode) => void;
+  model: string;
+  onModelChange: (model: string) => void;
+  /** 限定可选的模型（Agent 模式只列出支持工具调用的） */
+  modelWhitelist?: string[];
   queueCount: number;
   onClearQueue: () => void;
-  // 图片相关
-  images?: ImageAttachment[];
-  onImagesChange?: (images: ImageAttachment[]) => void;
+  isResizing?: boolean;
 }
+
+const NO_VISION = "当前模型暂不支持图片输入";
 
 export const ChatComposer: React.FC<ChatComposerProps> = memo(
   ({
     input,
+    textareaRef,
     onInputChange,
     onKeyDown,
     onSend,
     onStop,
-    onPickerToggle,
-    textareaRef,
     isLoading,
-    isResizing,
+    contexts,
+    onRemoveContext,
+    attachments,
+    onOpenPicker,
+    mode,
+    onModeChange,
+    model,
+    onModelChange,
+    modelWhitelist,
     queueCount,
     onClearQueue,
-    images = [],
-    onImagesChange,
+    isResizing,
   }) => {
-    const { mode, setMode, model, setModel, contexts, removeContext } = useAIStore();
+    const fileInputRef = useRef<HTMLInputElement>(null);
+    const [dragging, setDragging] = useState(false);
+    const { images, supportsVision, addFiles, removeImage, undo } = attachments;
+    const canSend = input.trim().length > 0 || images.length > 0;
 
-    // 处理粘贴图片
     const handlePaste = useCallback(
-      (e: React.ClipboardEvent) => {
-        const items = e.clipboardData?.items;
-        if (!items || !onImagesChange) return;
-
-        const _newImages: ImageAttachment[] = [];
-        for (let i = 0; i < items.length; i++) {
-          const item = items[i];
-          if (item.type.startsWith("image/")) {
-            e.preventDefault();
-            const file = item.getAsFile();
-            if (file) {
-              const reader = new FileReader();
-              reader.onload = (event) => {
-                const base64 = event.target?.result as string;
-                const img: ImageAttachment = {
-                  id: `img-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
-                  data: base64,
-                  mimeType: item.type as ImageAttachment["mimeType"],
-                  name: file.name || "pasted-image",
-                  size: file.size,
-                };
-                onImagesChange([...images, img]);
-              };
-              reader.readAsDataURL(file);
-            }
-          }
+      (e: React.ClipboardEvent): void => {
+        const files: File[] = [];
+        for (const item of Array.from(e.clipboardData?.items ?? [])) {
+          if (!item.type.startsWith("image/")) continue;
+          const file = item.getAsFile();
+          if (file) files.push(file);
         }
-      },
-      [images, onImagesChange],
-    );
-
-    // 处理拖拽图片
-    const handleDrop = useCallback(
-      (e: React.DragEvent) => {
+        if (files.length === 0) return; // 纯文本照常粘贴
         e.preventDefault();
-        e.stopPropagation();
-        if (!onImagesChange) return;
-
-        const files = e.dataTransfer?.files;
-        if (!files) return;
-
-        for (let i = 0; i < files.length; i++) {
-          const file = files[i];
-          if (file.type.startsWith("image/")) {
-            const reader = new FileReader();
-            reader.onload = (event) => {
-              const base64 = event.target?.result as string;
-              const img: ImageAttachment = {
-                id: `img-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
-                data: base64,
-                mimeType: file.type as ImageAttachment["mimeType"],
-                name: file.name,
-                size: file.size,
-              };
-              onImagesChange([...images, img]);
-            };
-            reader.readAsDataURL(file);
-          }
-        }
+        addFiles(files);
       },
-      [images, onImagesChange],
+      [addFiles],
     );
 
-    const handleDragOver = useCallback((e: React.DragEvent) => {
-      e.preventDefault();
-      e.stopPropagation();
-    }, []);
-
-    // 移除图片
-    const removeImage = useCallback(
-      (id: string) => {
-        if (onImagesChange) {
-          onImagesChange(images.filter((img) => img.id !== id));
-        }
+    const handleDrop = useCallback(
+      (e: React.DragEvent): void => {
+        e.preventDefault();
+        setDragging(false);
+        const files = Array.from(e.dataTransfer?.files ?? []);
+        if (files.length > 0) addFiles(files);
       },
-      [images, onImagesChange],
+      [addFiles],
+    );
+
+    const handleKeyDown = useCallback(
+      (e: React.KeyboardEvent<HTMLTextAreaElement>): void => {
+        // 撤销键：输入框为空或光标在开头时，先撤销图片的添加 / 移除
+        if ((e.metaKey || e.ctrlKey) && !e.shiftKey && e.key.toLowerCase() === "z") {
+          const textarea = e.currentTarget;
+          if ((textarea.value === "" || textarea.selectionStart === 0) && undo()) {
+            e.preventDefault();
+            return;
+          }
+        }
+        onKeyDown(e);
+      },
+      [onKeyDown, undo],
     );
 
     return (
-      <div
-        className={`chat-composer ${isLoading ? "loading" : ""}`}
-        onDrop={handleDrop}
-        onDragOver={handleDragOver}
-      >
-        {/* 队列指示器 */}
+      <div className="ai-composer">
         <QueueIndicator count={queueCount} onClear={onClearQueue} />
-
-        {/* 上下文芯片 */}
-        {contexts.length > 0 && (
-          <div className="composer-contexts">
+        <div
+          className={`ai-composer-surface${dragging ? " dragging" : ""}`}
+          onDragOver={(e) => {
+            e.preventDefault();
+            setDragging(true);
+          }}
+          onDragLeave={() => setDragging(false)}
+          onDrop={handleDrop}
+        >
+          <div className="ai-composer-top">
+            <button
+              type="button"
+              className="ai-composer-at"
+              data-testid="composer-context"
+              title="添加上下文 (@)"
+              aria-label="添加上下文"
+              // 选择器靠“在它外面按下鼠标”来关闭；这里拦住，否则会先被关掉、再被这次点击重新打开
+              onMouseDown={(e) => e.stopPropagation()}
+              onClick={(e) => {
+                e.stopPropagation();
+                onOpenPicker();
+              }}
+            >
+              <McIcons.At size={13} />
+            </button>
             {contexts.map((ctx) => (
-              <ContextChip key={ctx.id} item={ctx} onRemove={() => removeContext(ctx.id)} />
+              <ContextChip key={ctx.id} item={ctx} onRemove={() => onRemoveContext(ctx.id)} />
             ))}
-          </div>
-        )}
-
-        {/* 图片预览 */}
-        {images.length > 0 && (
-          <div className="composer-images">
-            {images.map((img) => (
-              <div key={img.id} className="composer-image-preview">
-                <img src={img.data} alt={img.name || "图片"} />
+            {images.map((image) => (
+              <div key={image.id} className="ai-composer-img">
+                <ImagePreview src={image.data} blobUrl={image.blobUrl} alt={image.name} />
                 <button
-                  className="composer-image-remove"
-                  onClick={() => removeImage(img.id)}
-                  title="移除图片"
                   type="button"
+                  className="ai-composer-img-rm"
+                  title="移除图片"
+                  aria-label={`移除图片 ${image.name ?? ""}`.trim()}
+                  onClick={() => removeImage(image.id)}
                 >
-                  ✕
+                  <McIcons.Close size={10} />
                 </button>
               </div>
             ))}
           </div>
-        )}
 
-        {/* 输入区 */}
-        <div className="composer-input-area">
-          <textarea
-            ref={textareaRef}
-            value={input}
-            onChange={onInputChange}
-            onKeyDown={onKeyDown}
-            onPaste={handlePaste}
-            placeholder={isLoading ? "消息将排队执行..." : "发送消息... (可粘贴图片)"}
-            rows={1}
-            aria-label="消息输入"
-          />
-        </div>
-
-        {/* 底栏 */}
-        <div className="composer-footer">
-          <div className="composer-footer-left">
-            <ModeSelector mode={mode} onModeChange={setMode} disabled={isLoading} />
-            <ModelPicker
-              model={model}
-              onModelChange={setModel}
-              whitelist={mode === "agent" ? TOOL_CAPABLE_MODELS : undefined}
-              disabled={isLoading}
-              compact
-              isResizing={isResizing}
+          <div className="ai-composer-input">
+            <textarea
+              ref={textareaRef}
+              value={input}
+              onChange={onInputChange}
+              onKeyDown={handleKeyDown}
+              onPaste={handlePaste}
+              placeholder={isLoading ? "继续输入，回复结束后发送" : "问点什么，@ 引用文件"}
+              aria-label="给 AI 的消息"
+              rows={1}
             />
-            <button
-              className="composer-ctx-btn"
-              onClick={onPickerToggle}
-              title="添加上下文 (@)"
-              type="button"
-              aria-label="添加上下文"
-            >
-              <svg viewBox="0 0 16 16" width="14" height="14" fill="currentColor">
-                <path d="M8 2a.5.5 0 01.5.5v5h5a.5.5 0 010 1h-5v5a.5.5 0 01-1 0v-5h-5a.5.5 0 010-1h5v-5A.5.5 0 018 2z" />
-              </svg>
-            </button>
           </div>
 
-          <div className="composer-footer-right">
-            <SendButton
-              isLoading={isLoading}
-              disabled={!input.trim() && images.length === 0 && !isLoading}
-              onSend={onSend}
-              onStop={onStop}
-            />
+          <div className="ai-composer-footer">
+            <div className="ai-composer-tools">
+              <ModeSelector mode={mode} onChange={onModeChange} />
+              <ModelPicker
+                model={model}
+                onModelChange={onModelChange}
+                whitelist={modelWhitelist}
+                disabled={isLoading}
+                compact
+                isResizing={isResizing}
+              />
+            </div>
+            <div className="ai-composer-actions">
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept="image/*"
+                multiple
+                hidden
+                onChange={(e) => {
+                  addFiles(Array.from(e.target.files ?? []));
+                  e.target.value = "";
+                }}
+              />
+              <button
+                type="button"
+                className="ai-composer-attach"
+                data-testid="composer-attach"
+                title={supportsVision ? "添加图片" : NO_VISION}
+                aria-label={supportsVision ? "添加图片" : NO_VISION}
+                disabled={!supportsVision}
+                onClick={() => fileInputRef.current?.click()}
+              >
+                <McIcons.Image size={15} />
+              </button>
+              {isLoading ? (
+                <button
+                  type="button"
+                  className="ai-composer-stop"
+                  title="停止 (Esc)"
+                  aria-label="停止生成"
+                  onClick={onStop}
+                >
+                  <McIcons.Stop size={15} />
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  className="ai-composer-send"
+                  title="发送 (Enter)"
+                  aria-label="发送"
+                  disabled={!canSend}
+                  onClick={onSend}
+                >
+                  <McIcons.ArrowUp size={15} />
+                </button>
+              )}
+            </div>
           </div>
         </div>
       </div>

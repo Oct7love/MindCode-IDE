@@ -12,57 +12,6 @@
   overflow: hidden;
 }
 
-/* === 模式下拉 (Cursor 风格) === */
-.ai-mode-dropdown {
-  position: relative;
-}
-
-.ai-mode-trigger {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  padding: 2px 8px;
-  height: 24px;
-  background: transparent;
-  border: 1px solid var(--mc-border-default);
-  border-radius: var(--mc-radius-sm);
-  color: var(--mc-text-secondary);
-  font-size: var(--mc-fs-xs);
-  font-weight: 500;
-  cursor: pointer;
-  transition: all var(--mc-duration-fast);
-  white-space: nowrap;
-}
-
-.ai-mode-trigger:hover {
-  background: var(--mc-bg-hover);
-  border-color: var(--mc-border-strong);
-  color: var(--mc-text-primary);
-}
-
-.ai-mode-trigger-icon {
-  font-size: 12px;
-}
-.ai-mode-trigger-label {
-  font-size: 11px;
-}
-
-/* 下拉菜单 */
-.ai-mode-menu {
-  position: absolute;
-  bottom: 100%;
-  left: 0;
-  margin-bottom: 4px;
-  background: var(--mc-bg-elevated);
-  border: 1px solid var(--mc-border-default);
-  border-radius: var(--mc-radius-md);
-  box-shadow: var(--mc-shadow-overlay);
-  min-width: 160px;
-  padding: 4px;
-  z-index: 200;
-  animation: modeMenuIn 0.1s ease-out;
-}
-
 @keyframes modeMenuIn {
   from {
     opacity: 0;
@@ -72,51 +21,6 @@
     opacity: 1;
     transform: translateY(0);
   }
-}
-
-.ai-mode-option {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  width: 100%;
-  padding: 6px 10px;
-  background: transparent;
-  border: none;
-  border-radius: var(--mc-radius-sm);
-  color: var(--mc-text-primary);
-  font-size: var(--mc-fs-sm);
-  cursor: pointer;
-  transition: background var(--mc-duration-fast);
-  text-align: left;
-}
-
-.ai-mode-option:hover {
-  background: var(--mc-bg-hover);
-}
-
-.ai-mode-option.active {
-  background: var(--mc-accent-subtle);
-}
-
-.ai-mode-option-icon {
-  font-size: 14px;
-  width: 18px;
-  text-align: center;
-  flex-shrink: 0;
-}
-.ai-mode-option-label {
-  flex: 1;
-  font-weight: 500;
-}
-.ai-mode-option-shortcut {
-  font-size: 10px;
-  color: var(--mc-text-muted);
-  font-family: var(--mc-font-mono);
-}
-.ai-mode-option-check {
-  color: var(--mc-accent);
-  font-size: 12px;
-  flex-shrink: 0;
 }
 
 /* === 消息滚动区 === */
@@ -239,159 +143,6 @@
   color: var(--mc-text-primary);
 }
 
-/* === Composer (底部固定) === */
-.ai-composer {
-  flex-shrink: 0;
-  padding: 8px;
-  background: var(--mc-bg-elevated);
-  border-top: 1px solid var(--mc-border-subtle);
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.ai-composer-ctx {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
-}
-
-/* 输入行 — textarea + 动作按钮在同一行 */
-.ai-composer-input {
-  display: flex;
-  align-items: flex-end;
-  background: var(--mc-bg-sidebar);
-  border: 1px solid var(--mc-border-default);
-  border-radius: var(--mc-radius-md);
-  transition: border-color var(--mc-duration-fast);
-  overflow: hidden;
-}
-
-.ai-composer-input:focus-within {
-  border-color: var(--mc-border-focus);
-}
-
-.ai-composer-input textarea {
-  flex: 1;
-  min-height: 32px;
-  max-height: 120px;
-  padding: 6px 10px;
-  background: transparent;
-  border: none;
-  outline: none;
-  color: var(--mc-text-primary);
-  font-family: inherit;
-  font-size: var(--mc-fs-base);
-  line-height: 1.45;
-  resize: none;
-}
-
-.ai-composer-input textarea::placeholder {
-  color: var(--mc-text-muted);
-}
-
-.ai-composer-actions {
-  display: flex;
-  align-items: center;
-  gap: 2px;
-  padding: 4px;
-  flex-shrink: 0;
-}
-
-.ai-composer-attach,
-.ai-composer-send,
-.ai-composer-stop {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 26px;
-  height: 26px;
-  border: none;
-  border-radius: var(--mc-radius-sm);
-  cursor: pointer;
-  transition: all var(--mc-duration-fast);
-  padding: 0;
-}
-
-.ai-composer-attach {
-  background: transparent;
-  color: var(--mc-text-muted);
-}
-.ai-composer-attach:hover {
-  background: var(--mc-bg-hover);
-  color: var(--mc-text-secondary);
-}
-
-.ai-composer-send {
-  background: var(--mc-accent);
-  color: white;
-}
-.ai-composer-send:hover:not(:disabled) {
-  background: var(--mc-accent-hover);
-}
-.ai-composer-send:disabled {
-  background: var(--mc-bg-hover);
-  color: var(--mc-text-muted);
-  cursor: default;
-}
-
-.ai-composer-stop {
-  background: var(--mc-danger-bg);
-  color: var(--mc-danger);
-  border: 1px solid rgba(241, 76, 76, 0.3);
-}
-.ai-composer-stop:hover {
-  background: rgba(241, 76, 76, 0.2);
-}
-
-/* Composer footer (模式+模型选择器) */
-.ai-composer-footer {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-}
-
-/* 图片预览 */
-.ai-composer-images {
-  display: flex;
-  gap: 4px;
-  flex-wrap: wrap;
-}
-.ai-composer-img {
-  position: relative;
-  width: 48px;
-  height: 48px;
-  border-radius: var(--mc-radius-sm);
-  overflow: hidden;
-  border: 1px solid var(--mc-border-default);
-}
-.ai-composer-img img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-.ai-composer-img-rm {
-  position: absolute;
-  top: -2px;
-  right: -2px;
-  width: 14px;
-  height: 14px;
-  background: var(--mc-danger);
-  border: 1px solid var(--mc-bg-elevated);
-  border-radius: 50%;
-  color: white;
-  font-size: 8px;
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  opacity: 0;
-  transition: opacity 80ms;
-}
-.ai-composer-img:hover .ai-composer-img-rm {
-  opacity: 1;
-}
-
 /* 消息图片 */
 .unified-msg-images {
   display: flex;
@@ -409,43 +160,10 @@
   cursor: pointer;
 }
 
-/* 图片状态 */
-.image-preview-wrapper {
-  width: 100%;
-  height: 100%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-.image-preview-wrapper img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-.image-loading-spinner {
-  width: 16px;
-  height: 16px;
-  border: 2px solid var(--mc-border-default);
-  border-top-color: var(--mc-accent);
-  border-radius: 50%;
-  animation: spin 0.6s linear infinite;
-}
 @keyframes spin {
   to {
     transform: rotate(360deg);
   }
-}
-.image-error-placeholder {
-  padding: 8px;
-  text-align: center;
-}
-.image-error-icon {
-  font-size: 16px;
-  opacity: 0.4;
-}
-.image-error-text {
-  font-size: 9px;
-  color: var(--mc-text-muted);
 }
 
 /* 确认对话框 */

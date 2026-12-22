@@ -572,55 +572,6 @@
   flex-wrap: wrap;
 }
 
-.ai-context-chip {
-  display: flex;
-  align-items: center;
-  gap: var(--space-1);
-  padding: var(--space-1) var(--space-2);
-  font-size: var(--font-size-sm);
-  font-weight: var(--font-weight-medium);
-  color: var(--color-text-secondary);
-  background: var(--color-bg-base);
-  border: 1px solid var(--color-border-default);
-  border-radius: var(--radius-md);
-  cursor: pointer;
-  transition: all var(--duration-fast) var(--ease-out);
-}
-
-.ai-context-chip:hover {
-  color: var(--color-text-primary);
-  border-color: var(--color-border-strong);
-  background: var(--color-bg-hover);
-}
-
-.ai-context-chip.active {
-  color: var(--color-accent-primary);
-  background: rgba(139, 92, 246, 0.1);
-  border-color: rgba(139, 92, 246, 0.3);
-}
-
-.ai-context-chip svg {
-  width: 12px;
-  height: 12px;
-}
-
-.ai-context-chip .remove {
-  width: 14px;
-  height: 14px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  margin-left: var(--space-1);
-  border-radius: var(--radius-full);
-  color: var(--color-text-tertiary);
-  transition: all var(--duration-micro) var(--ease-out);
-}
-
-.ai-context-chip .remove:hover {
-  color: var(--color-error);
-  background: var(--color-error-bg);
-}
-
 /* Input Box - Cursor Style */
 .ai-input-box {
   position: relative;

@@ -2,6 +2,8 @@
 export { useChatEngine } from "./useChatEngine";
 export { useComposerState } from "./useComposerState";
 export { useScrollAnchor } from "./useScrollAnchor";
+export { useImageAttachments } from "./useImageAttachments";
+export type { ImageAttachments } from "./useImageAttachments";
 export { useCopyWithFeedback } from "./useCopyWithFeedback";
 export type { CopyState, CopyFeedback, UseCopyWithFeedbackReturn } from "./useCopyWithFeedback";
 export { useThinkingUI } from "./useThinkingUI";

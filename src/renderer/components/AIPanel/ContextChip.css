@@ -1,1 +1,57 @@
-/* Context Chip 样式已在 design-system-v2.css 中定义 */
+/* 已引用的上下文：20px 高的药丸，图标 + 名称 + 移除 */
+.ai-context-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--mc-space-1);
+  max-width: 180px;
+  height: 20px;
+  padding: 0 var(--mc-space-1) 0 var(--mc-space-1-5);
+  background: var(--mc-bg-elevated);
+  border: 1px solid var(--mc-border-subtle);
+  border-radius: var(--mc-radius-sm);
+  color: var(--mc-text-secondary);
+  font-family: var(--mc-font-sans);
+  font-size: var(--mc-fs-xs);
+  line-height: 1;
+  cursor: default;
+}
+
+.ai-context-chip.locked {
+  padding-right: var(--mc-space-1-5);
+}
+
+.ai-context-chip > svg {
+  flex-shrink: 0;
+  color: var(--mc-text-muted);
+}
+
+.ai-context-chip-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ai-context-chip-remove {
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  width: 14px;
+  height: 14px;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  border-radius: var(--mc-radius-sm);
+  color: var(--mc-text-muted);
+  cursor: pointer;
+}
+
+.ai-context-chip-remove:hover {
+  background: var(--mc-bg-hover);
+  color: var(--mc-text-primary);
+}
+
+.ai-context-chip-remove:focus-visible {
+  outline: 1px solid var(--mc-border-focus);
+  box-shadow: none;
+}

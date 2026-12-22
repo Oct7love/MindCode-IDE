@@ -1,0 +1,43 @@
+/* 图片预览：填满所在的格子；加载中转圈，失败显示占位 */
+.image-preview-wrapper {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  min-height: 40px;
+  background: var(--mc-bg-elevated);
+}
+
+.image-preview-wrapper img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: opacity var(--mc-duration-normal) var(--mc-ease);
+}
+
+.image-loading-spinner {
+  position: absolute;
+  width: 14px;
+  height: 14px;
+  border: 1.5px solid var(--mc-border-default);
+  border-top-color: var(--mc-accent);
+  border-radius: 50%;
+  animation: image-preview-spin 0.8s linear infinite;
+}
+
+@keyframes image-preview-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.image-error-placeholder {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--mc-space-0-5);
+  color: var(--mc-text-muted);
+  font-size: var(--mc-fs-xs);
+}

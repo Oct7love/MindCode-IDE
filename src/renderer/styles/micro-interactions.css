@@ -323,16 +323,6 @@ select,
   backdrop-filter: blur(2px);
 }
 
-/* ============================================
- * 🖼️ 图片/媒体效果
- * ============================================ */
-
-/* 图片加载效果 */
-.image-loading {
-  background: var(--cursor-bg-muted);
-  animation: cursor-shimmer 1.5s ease-in-out infinite;
-}
-
 /* 图片淡入 */
 .image-fade-in {
   animation: image-fade-in 0.3s ease-out;
