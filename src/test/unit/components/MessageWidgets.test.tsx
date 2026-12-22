@@ -3,6 +3,7 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { MessageContextMenu } from "../../../renderer/components/AIPanel/MessageContextMenu";
 import { CopyMenu } from "../../../renderer/components/AIPanel/CopyMenu";
 import { CopyFeedback } from "../../../renderer/components/AIPanel/CopyFeedback";
+import { CopyButton } from "../../../renderer/components/AIPanel/CopyButton";
 import { iconGlyphs } from "../styles/css-helpers";
 
 const WITH_CODE = "说明\n\n```ts\nconst a = 1;\n```\n";
@@ -53,5 +54,16 @@ describe("复制成功的提示", () => {
     const { container } = render(<CopyFeedback show message="已复制到剪贴板" />);
     expect(container.textContent).toBe("已复制到剪贴板");
     expect(container.querySelector(".copy-feedback svg")).toBeTruthy();
+  });
+});
+
+describe("复制按钮", () => {
+  afterEach(cleanup);
+
+  it("文字和提示是中文", () => {
+    render(<CopyButton content="x" />);
+    const button = screen.getByRole("button", { name: "复制到剪贴板" });
+    expect(button.textContent).toBe("复制");
+    expect(button.title).toBe("复制到剪贴板");
   });
 });

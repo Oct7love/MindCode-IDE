@@ -1975,6 +1975,13 @@
   margin-left: 2px;
 }
 
+/* 原先定义在 ai-panel.css 里，那个文件已删除 */
+@keyframes cursorBlink {
+  50% {
+    opacity: 0;
+  }
+}
+
 @keyframes contextPickerSlideUp {
   from {
     opacity: 0;
