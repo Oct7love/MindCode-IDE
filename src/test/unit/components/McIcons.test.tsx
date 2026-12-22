@@ -58,6 +58,9 @@ const AI_ICONS = [
   "Brain",
 ];
 
+/** 调试工具行用到的图标（第五阶段新增）；停止沿用 Stop */
+const DEBUG_ICONS = ["Play", "Pause", "StepOver", "StepInto", "StepOut", "Restart"];
+
 describe("McIcons", () => {
   it("包含外壳需要的全部图标", () => {
     expect(Object.keys(McIcons)).toEqual(expect.arrayContaining(EXPECTED));
@@ -65,6 +68,10 @@ describe("McIcons", () => {
 
   it("包含 AI 面板需要的全部图标", () => {
     expect(Object.keys(McIcons)).toEqual(expect.arrayContaining(AI_ICONS));
+  });
+
+  it("包含调试工具行需要的全部图标", () => {
+    expect(Object.keys(McIcons)).toEqual(expect.arrayContaining(DEBUG_ICONS));
   });
 
   for (const [name, Icon] of Object.entries(McIcons)) {

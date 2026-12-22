@@ -6,6 +6,7 @@
 import React, { useState, useRef, useEffect } from "react";
 import type { DebugSessionInfo } from "@shared/types/ipc";
 import { getRawErrorMessage } from "@shared/utils/errors";
+import { McIcons } from "../McIcons";
 
 interface DebugConsoleProps {
   session: DebugSessionInfo | null;
@@ -73,7 +74,7 @@ export const DebugConsole: React.FC<DebugConsoleProps> = ({ session, onEvaluate 
         {
           id: entryId + "-error",
           type: "error",
-          content: getRawErrorMessage(error) || "Evaluation failed",
+          content: getRawErrorMessage(error) || "求值失败",
           timestamp: Date.now(),
         },
       ]);
@@ -81,6 +82,8 @@ export const DebugConsole: React.FC<DebugConsoleProps> = ({ session, onEvaluate 
   };
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
+    // 输入法正在选字：这次回车是确认候选词，不是求值
+    if (e.nativeEvent?.isComposing || e.keyCode === 229) return;
     if (e.key === "Enter") {
       handleEvaluate();
     } else if (e.key === "ArrowUp") {
@@ -109,36 +112,38 @@ export const DebugConsole: React.FC<DebugConsoleProps> = ({ session, onEvaluate 
 
   return (
     <div className="debug-console">
-      <div className="console-header">
-        <span className="console-title">Debug Console</span>
-        <button className="clear-btn" onClick={clearConsole} title="Clear Console">
-          <svg viewBox="0 0 16 16" width="14" height="14" fill="currentColor">
-            <path d="M8 1L1 8l7 7 7-7-7-7zM7 11H6V6h1v5zm2 0H8V6h1v5z" />
-          </svg>
-        </button>
-      </div>
-
-      <div className="console-entries" ref={listRef}>
+      <div className="debug-console-entries" ref={listRef}>
         {entries.map((entry) => (
-          <div key={entry.id} className={`console-entry entry-${entry.type}`}>
-            {entry.type === "input" && <span className="entry-prompt">&gt; </span>}
-            <span className="entry-content">{entry.content}</span>
+          <div key={entry.id} className={`debug-console-entry is-${entry.type}`}>
+            {entry.type === "input" && <span className="debug-console-prompt">&gt;</span>}
+            <span className="debug-console-text">{entry.content}</span>
           </div>
         ))}
       </div>
 
-      <div className="console-input-area">
-        <span className="input-prompt">&gt; </span>
+      <div className="debug-console-input-row">
+        <span className="debug-console-prompt">&gt;</span>
         <input
           ref={inputRef}
           type="text"
-          className="console-input"
+          className="debug-console-input"
           value={input}
           onChange={(e) => setInput(e.target.value)}
           onKeyDown={handleKeyDown}
-          placeholder={session ? "Evaluate expression..." : "Start debugging to use console"}
+          placeholder={session ? "输入表达式求值" : "开始调试后可用"}
+          aria-label="表达式"
           disabled={!session}
         />
+        <button
+          type="button"
+          className="mc-icon-button"
+          onClick={clearConsole}
+          disabled={entries.length === 0}
+          title="清空控制台"
+          aria-label="清空控制台"
+        >
+          <McIcons.Trash size={14} />
+        </button>
       </div>
     </div>
   );

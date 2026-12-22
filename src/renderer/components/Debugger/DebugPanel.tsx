@@ -1,6 +1,6 @@
 /**
  * 调试面板 - 主组件
- * 包含工具栏、变量、调用栈、断点等子面板
+ * 工具行、会话列表、四个页签（变量、调用栈、断点、控制台）
  */
 
 import React, { useState, useEffect } from "react";
@@ -11,7 +11,25 @@ import { BreakpointsView } from "./BreakpointsView";
 import { DebugConsole } from "./DebugConsole";
 import type { Breakpoint, Variable, StackFrame } from "../../../core/debugger";
 import type { DebugBreakpoint, DebugSessionInfo } from "@shared/types/ipc";
+import { getRawErrorMessage } from "@shared/utils/errors";
+import { McIcons } from "../McIcons";
 import "./DebugPanel.css";
+
+type PanelId = "variables" | "callstack" | "breakpoints" | "console";
+
+const TABS: Array<{ id: PanelId; label: string }> = [
+  { id: "variables", label: "变量" },
+  { id: "callstack", label: "调用栈" },
+  { id: "breakpoints", label: "断点" },
+  { id: "console", label: "控制台" },
+];
+
+const STATE_LABELS: Record<DebugSessionInfo["state"], string> = {
+  initializing: "正在启动",
+  running: "运行中",
+  paused: "已暂停",
+  stopped: "已停止",
+};
 
 /**
  * debug:getBreakpoints 返回 DAP 断点，映射为断点视图使用的核心 Breakpoint 形状。
@@ -41,9 +59,9 @@ export const DebugPanel: React.FC = () => {
   const [activeSession, setActiveSession] = useState<DebugSessionInfo | null>(null);
   const [sessions, setSessions] = useState<DebugSessionInfo[]>([]);
   const [breakpoints, setBreakpoints] = useState<Breakpoint[]>([]);
-  const [selectedPanel, setSelectedPanel] = useState<
-    "variables" | "callstack" | "breakpoints" | "console"
-  >("variables");
+  const [selectedPanel, setSelectedPanel] = useState<PanelId>("variables");
+  const [starting, setStarting] = useState(false);
+  const [startError, setStartError] = useState<string | null>(null);
 
   // 加载调试会话
   useEffect(() => {
@@ -124,17 +142,37 @@ export const DebugPanel: React.FC = () => {
       cwd: "${workspaceFolder}",
     };
 
-    const result = await window.mindcode.debug.start(config);
-    if (result.success) {
-      loadSessions();
+    setStarting(true);
+    setStartError(null);
+    try {
+      const result = await window.mindcode.debug.start(config);
+      if (result.success) {
+        loadSessions();
+      } else {
+        setStartError(result.error || "未知原因");
+      }
+    } catch (error: unknown) {
+      setStartError(getRawErrorMessage(error) || "未知原因");
+    } finally {
+      setStarting(false);
     }
   };
 
+  // 没有手动刷新：会话每秒读取一次，断点在每次切到“断点”页签时重新读取
+  const selectPanel = (id: PanelId): void => {
+    setSelectedPanel(id);
+    if (id === "breakpoints") void loadBreakpoints();
+  };
+
+  // 变量和调用栈只在调试进行时才有内容；断点和控制台各有自己的空状态
+  const showSessionEmpty =
+    !activeSession && (selectedPanel === "variables" || selectedPanel === "callstack");
+
   return (
     <div className="debug-panel">
-      {/* 工具栏 */}
       <DebugToolbar
         session={activeSession}
+        starting={starting}
         onStart={handleStart}
         onContinue={handleContinue}
         onPause={handlePause}
@@ -145,58 +183,73 @@ export const DebugPanel: React.FC = () => {
         onRestart={handleRestart}
       />
 
-      {/* 会话选择 */}
+      {startError && (
+        <p className="debug-error" role="alert">
+          启动失败：{startError}
+        </p>
+      )}
+
       {sessions.length > 0 && (
         <div className="debug-sessions">
           {sessions.map((session) => (
-            <div
+            <button
+              type="button"
               key={session.id}
-              className={`session-item ${session.id === activeSession?.id ? "active" : ""}`}
+              className={`debug-session${session.id === activeSession?.id ? " active" : ""}`}
+              aria-pressed={session.id === activeSession?.id}
               onClick={() => setActiveSession(session)}
             >
-              <span className="session-name" title={session.id}>
+              <span className="debug-session-name" title={session.id}>
                 {session.language}
               </span>
-              <span className={`session-state state-${session.state}`}>{session.state}</span>
-            </div>
+              <span className={`debug-session-state is-${session.state}`}>
+                {STATE_LABELS[session.state]}
+              </span>
+            </button>
           ))}
         </div>
       )}
 
-      {/* 标签页切换 */}
-      <div className="debug-tabs">
-        <button
-          className={`tab ${selectedPanel === "variables" ? "active" : ""}`}
-          onClick={() => setSelectedPanel("variables")}
-        >
-          Variables
-        </button>
-        <button
-          className={`tab ${selectedPanel === "callstack" ? "active" : ""}`}
-          onClick={() => setSelectedPanel("callstack")}
-        >
-          Call Stack
-        </button>
-        <button
-          className={`tab ${selectedPanel === "breakpoints" ? "active" : ""}`}
-          onClick={() => setSelectedPanel("breakpoints")}
-        >
-          Breakpoints
-        </button>
-        <button
-          className={`tab ${selectedPanel === "console" ? "active" : ""}`}
-          onClick={() => setSelectedPanel("console")}
-        >
-          Debug Console
-        </button>
+      <div className="debug-tabs" role="tablist" aria-label="调试视图">
+        {TABS.map(({ id, label }) => {
+          const count = id === "breakpoints" ? breakpoints.length : 0;
+          return (
+            <button
+              type="button"
+              key={id}
+              id={`debug-tab-${id}`}
+              role="tab"
+              aria-selected={selectedPanel === id}
+              aria-label={count > 0 ? `${label}，${count} 个` : undefined}
+              className={`debug-tab${selectedPanel === id ? " active" : ""}`}
+              onClick={() => selectPanel(id)}
+            >
+              {label}
+              {count > 0 && <span className="debug-tab-count">{count}</span>}
+            </button>
+          );
+        })}
       </div>
 
-      {/* 内容区域 */}
-      <div className="debug-content">
-        {selectedPanel === "variables" && (
-          <VariablesView variables={EMPTY_VARIABLES} onRefresh={loadSessions} />
+      <div className="debug-content" role="tabpanel" aria-labelledby={`debug-tab-${selectedPanel}`}>
+        {showSessionEmpty && (
+          <div className="debug-empty">
+            <McIcons.Debug size={20} className="debug-empty-icon" />
+            <p className="debug-empty-text">没有正在进行的调试</p>
+            <button
+              type="button"
+              className="mc-button mc-button--primary"
+              onClick={handleStart}
+              disabled={starting}
+            >
+              {starting ? "正在启动…" : "开始调试"}
+            </button>
+          </div>
         )}
-        {selectedPanel === "callstack" && (
+        {!showSessionEmpty && selectedPanel === "variables" && (
+          <VariablesView variables={EMPTY_VARIABLES} />
+        )}
+        {!showSessionEmpty && selectedPanel === "callstack" && (
           <CallStackView
             frames={EMPTY_STACK_FRAMES}
             onFrameClick={(frame) => {
@@ -208,7 +261,6 @@ export const DebugPanel: React.FC = () => {
         {selectedPanel === "breakpoints" && (
           <BreakpointsView
             breakpoints={breakpoints}
-            onRefresh={loadBreakpoints}
             onToggle={async (bp) => {
               await window.mindcode.debug.toggleBreakpoint(bp.file, bp.line);
               loadBreakpoints();
@@ -224,22 +276,12 @@ export const DebugPanel: React.FC = () => {
             session={activeSession}
             onEvaluate={async (expr) => {
               const result = await window.mindcode.debug.evaluate(expr);
-              return result.success && result.result ? result.result.value : "Error";
+              if (!result.success || !result.result) throw new Error(result.error || "求值失败");
+              return result.result.value;
             }}
           />
         )}
       </div>
-
-      {/* 空状态 */}
-      {!activeSession && sessions.length === 0 && (
-        <div className="debug-empty">
-          <div className="empty-icon">🐛</div>
-          <div className="empty-text">No active debug session</div>
-          <button className="start-debug-btn" onClick={handleStart}>
-            Start Debugging
-          </button>
-        </div>
-      )}
     </div>
   );
 };

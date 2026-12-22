@@ -236,7 +236,7 @@ ol.md-list {
   line-height: 1.55;
 }
 
-/* 限定在代码行里：调试面板也有自己的 .line-number */
+/* 限定在代码行里，不碰别处同名的类 */
 .code-line .line-number {
   flex-shrink: 0;
   width: 32px;

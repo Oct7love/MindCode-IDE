@@ -332,6 +332,36 @@ export const McIcons = {
     <path d="M12 4c.6 4.2 3.8 7.4 8 8-4.2.6-7.4 3.8-8 8-.6-4.2-3.8-7.4-8-8 4.2-.6 7.4-3.8 8-8z" />,
   ),
   Dot: icon(<circle cx="12" cy="12" r="3" fill="currentColor" stroke="none" />),
+  Play: icon(<path d="M8 5.5 18.5 12 8 18.5z" />),
+  Pause: icon(<path d="M9.25 6.5v11M14.75 6.5v11" />),
+  StepOver: icon(
+    <>
+      <path d="M5.5 12.5a6 6 0 0 1 12 0" />
+      <path d="M14.25 9.5l3.25 3.25 3.25-3.25" />
+      <circle cx="11.5" cy="17.75" r="1.5" fill="currentColor" stroke="none" />
+    </>,
+  ),
+  StepInto: icon(
+    <>
+      <path d="M12 4.75v9" />
+      <path d="M8.25 10.25 12 14l3.75-3.75" />
+      <circle cx="12" cy="18.5" r="1.5" fill="currentColor" stroke="none" />
+    </>,
+  ),
+  StepOut: icon(
+    <>
+      <path d="M12 14V5" />
+      <path d="M8.25 8.5 12 4.75l3.75 3.75" />
+      <circle cx="12" cy="18.5" r="1.5" fill="currentColor" stroke="none" />
+    </>,
+  ),
+  Restart: icon(
+    <>
+      <path d="M19 12a7 7 0 1 1-2.05-4.95" />
+      <path d="M19.5 4.5V8H16" />
+      <path d="M10.75 9.5 14.75 12l-4 2.5z" fill="currentColor" />
+    </>,
+  ),
 } satisfies Record<string, React.FC<McIconProps>>;
 
 export type McIconName = keyof typeof McIcons;
