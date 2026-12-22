@@ -40,28 +40,6 @@ body {
 }
 
 /* ============================================
- * Sidebar 主题同步
- * ============================================ */
-
-.sidebar {
-  background: var(--vscode-sideBar-background, var(--color-bg-surface));
-  border-right-color: var(--color-border-subtle);
-}
-
-.sidebar-title {
-  color: var(--vscode-sideBar-foreground, var(--color-text-tertiary));
-}
-
-.tree-header {
-  background: var(--vscode-sideBarSectionHeader-background, transparent);
-  border-bottom-color: var(--color-border-subtle);
-}
-
-.tree-header-label {
-  color: var(--vscode-sideBar-foreground, var(--color-text-secondary));
-}
-
-/* ============================================
  * Editor Area 主题同步
  * ============================================ */
 

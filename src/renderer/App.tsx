@@ -38,8 +38,8 @@ import { BottomPanel } from "./components/BottomPanel";
 import { LanguageSelector } from "./components/LanguageSelector";
 
 // Extracted Components
-import { AppIcons } from "./components/icons";
-import { VirtualFileTree } from "./components/VirtualFileTree";
+import { McIcons } from "./components/McIcons";
+import { Explorer } from "./components/Explorer";
 import { WelcomePage } from "./components/WelcomePage";
 import { ExtensionsPanel } from "./components/ExtensionsPanel";
 
@@ -50,8 +50,17 @@ import { useEditorAutoSave } from "./hooks/useEditorAutoSave";
 import { useExternalFileGuard } from "./hooks/useExternalFileGuard";
 import { useFileStore } from "./stores";
 import { usePanelLayout } from "./hooks/usePanelLayout";
-import { useGitStatus } from "./hooks/useGitStatus";
+import { requestGitRefresh, useGitStatus } from "./hooks/useGitStatus";
 import { useFileOperations } from "./hooks/useFileOperations";
+
+const SIDEBAR_TITLES: Record<SidebarTab, string> = {
+  files: "资源管理器",
+  search: "搜索",
+  git: "源代码管理",
+  debug: "运行和调试",
+  ext: "扩展",
+  settings: "设置",
+};
 
 // ==================== App ====================
 const App: React.FC = () => {
@@ -512,62 +521,31 @@ const App: React.FC = () => {
             onDragLeave={fileOps.handleDragLeave}
             onDragOver={fileOps.handleDragOver}
             onDrop={handleDrop}
-            style={{ position: "relative", width: layout.sidebarWidth }}
+            style={{ width: layout.sidebarWidth }}
           >
-            <div className="sidebar-title">
-              {tab === "files" && "Explorer"}
-              {tab === "search" && "Search"}
-              {tab === "git" && "Source Control"}
-              {tab === "debug" && "Run and Debug"}
-              {tab === "ext" && "Extensions"}
-              {tab === "settings" && "Settings"}
-            </div>
+            <div className="sidebar-title">{SIDEBAR_TITLES[tab]}</div>
             <div className="sidebar-body">
               {tab === "files" && (
-                <>
-                  <div
-                    className="tree-header"
-                    style={{ cursor: "pointer" }}
-                    onClick={workspace.handleOpenFolder}
-                    onContextMenu={(e) => {
-                      e.preventDefault();
-                      if (workspace.workspaceRoot) {
-                        fileOps.handleContextMenu(
-                          e,
-                          workspace.workspaceRoot,
-                          workspace.workspaceName,
-                          true,
-                        );
-                      }
-                    }}
-                    title="点击打开文件夹"
-                  >
-                    <span className="tree-header-icon">
-                      <AppIcons.ChevronDown16 />
-                    </span>
-                    <span className="tree-header-label">{workspace.workspaceName}</span>
-                    <button
-                      className="tree-header-action"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        workspace.handleOpenFolder();
-                      }}
-                      title="打开文件夹"
-                    >
-                      <AppIcons.Folder16 />
-                    </button>
-                  </div>
-                  <VirtualFileTree
-                    tree={workspace.fileTree}
-                    selected={selected}
-                    contextMenuPath={
-                      fileOps.contextMenu.isOpen ? fileOps.contextMenu.targetPath : null
-                    }
-                    onSelect={editor.openFile}
-                    onContextMenu={fileOps.handleContextMenu}
-                    onLoadChildren={workspace.loadDirectory}
-                  />
-                </>
+                <Explorer
+                  workspaceRoot={workspace.workspaceRoot}
+                  workspaceName={workspace.workspaceName}
+                  tree={workspace.fileTree}
+                  selectedPath={selected}
+                  contextMenuPath={
+                    fileOps.contextMenu.isOpen ? fileOps.contextMenu.targetPath : null
+                  }
+                  gitFiles={git.files}
+                  onOpenFolder={workspace.handleOpenFolder}
+                  onSelect={editor.openFile}
+                  onContextMenu={fileOps.handleContextMenu}
+                  onLoadChildren={workspace.loadDirectory}
+                  onNewFile={fileOps.handleNewFile}
+                  onNewFolder={fileOps.handleNewFolder}
+                  onRefresh={() => {
+                    void workspace.refreshFileTree();
+                    requestGitRefresh();
+                  }}
+                />
               )}
               {tab === "git" && <GitPanel workspacePath={workspace.workspaceRoot} />}
               {tab === "search" && (
@@ -580,7 +558,7 @@ const App: React.FC = () => {
             {fileOps.isDragging && (
               <div className="drop-zone-overlay">
                 <div className="drop-zone-icon">
-                  <AppIcons.Folder16 />
+                  <McIcons.Folder size={20} />
                 </div>
                 <div className="drop-zone-text">拖拽文件夹到此处打开</div>
               </div>

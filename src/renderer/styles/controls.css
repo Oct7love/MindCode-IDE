@@ -1,0 +1,90 @@
+/**
+ * 通用控件：按钮、图标按钮、键帽。新界面里同类控件只用这一套，不各写各的。
+ */
+.mc-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--mc-space-1-5);
+  height: 26px;
+  padding: 0 var(--mc-space-3);
+  background: var(--mc-bg-elevated);
+  border: 1px solid var(--mc-border-default);
+  border-radius: var(--mc-radius-md);
+  color: var(--mc-text-primary);
+  font-family: var(--mc-font-sans);
+  font-size: var(--mc-fs-sm);
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background var(--mc-duration-fast) var(--mc-ease),
+    border-color var(--mc-duration-fast) var(--mc-ease),
+    color var(--mc-duration-fast) var(--mc-ease);
+}
+
+.mc-button:hover {
+  background: var(--mc-bg-overlay);
+  border-color: var(--mc-border-strong);
+}
+
+.mc-button:focus-visible,
+.mc-icon-button:focus-visible {
+  outline: 1px solid var(--mc-border-focus);
+  outline-offset: 1px;
+  box-shadow: none;
+}
+
+.mc-button:disabled,
+.mc-icon-button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.mc-button--primary {
+  background: var(--mc-accent);
+  border-color: transparent;
+  color: var(--mc-text-on-accent);
+  font-weight: 500;
+}
+
+.mc-button--primary:hover {
+  background: var(--mc-accent-hover);
+  border-color: transparent;
+}
+
+.mc-icon-button {
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  border-radius: var(--mc-radius-sm);
+  color: var(--mc-text-muted);
+  cursor: pointer;
+  transition:
+    background var(--mc-duration-fast) var(--mc-ease),
+    color var(--mc-duration-fast) var(--mc-ease);
+}
+
+.mc-icon-button:hover {
+  background: var(--mc-bg-hover);
+  color: var(--mc-text-secondary);
+}
+
+.mc-kbd {
+  flex-shrink: 0;
+  display: inline-block;
+  height: 16px;
+  padding: 0 5px;
+  border: 1px solid var(--mc-border-subtle);
+  border-radius: var(--mc-radius-sm);
+  color: var(--mc-text-muted);
+  font-family: var(--mc-font-sans);
+  font-size: var(--mc-fs-xs);
+  line-height: 14px;
+  white-space: nowrap;
+}

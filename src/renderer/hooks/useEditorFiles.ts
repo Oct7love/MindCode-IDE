@@ -3,6 +3,7 @@
  * 权威状态在 useFileStore；此处只保留 Monaco editorRef。
  */
 import { useCallback, useRef } from "react";
+import { requestGitRefresh } from "./useGitStatus";
 import { useFileStore, type EditorFile } from "../stores";
 
 export function useEditorFiles(_workspaceRoot: string | null) {
@@ -45,10 +46,12 @@ export function useEditorFiles(_workspaceRoot: string | null) {
     const file = files.find((f) => f.id === id);
     if (!file) return;
     await saveFileById(file.id, file.path, content);
+    requestGitRefresh();
   }, []);
 
   const saveAllFiles = useCallback(async () => {
     await useFileStore.getState().saveAllDirty();
+    requestGitRefresh();
   }, []);
 
   const saveUntitledFile = useCallback(
@@ -56,6 +59,7 @@ export function useEditorFiles(_workspaceRoot: string | null) {
       useFileStore.getState().updateFileContent(file.id, content);
       const ok = await useFileStore.getState().saveFile(file.id);
       if (ok && refreshTreeFn) await refreshTreeFn();
+      if (ok) requestGitRefresh();
       return ok;
     },
     [],

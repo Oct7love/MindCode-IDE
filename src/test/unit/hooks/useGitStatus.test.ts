@@ -1,6 +1,11 @@
 import { renderHook, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { NO_GIT, summarizeGit, useGitStatus } from "../../../renderer/hooks/useGitStatus";
+import {
+  NO_GIT,
+  requestGitRefresh,
+  summarizeGit,
+  useGitStatus,
+} from "../../../renderer/hooks/useGitStatus";
 
 const git = window.mindcode.git;
 const ok = <T>(data: T) => ({ success: true as const, data });
@@ -85,6 +90,26 @@ describe("useGitStatus", () => {
     await waitFor(() => expect(git.isRepo).toHaveBeenCalled());
     expect(result.current).toEqual(NO_GIT);
     warn.mockRestore();
+  });
+
+  it("收到刷新请求或窗口重新获得焦点时立即再取一次", async () => {
+    vi.mocked(git.isRepo).mockResolvedValue(ok(true));
+    renderHook(() => useGitStatus("/ws"));
+    await waitFor(() => expect(git.status).toHaveBeenCalledTimes(1));
+    requestGitRefresh();
+    await waitFor(() => expect(git.status).toHaveBeenCalledTimes(2));
+    window.dispatchEvent(new Event("focus"));
+    await waitFor(() => expect(git.status).toHaveBeenCalledTimes(3));
+  });
+
+  it("卸载后不再响应刷新请求", async () => {
+    vi.mocked(git.isRepo).mockResolvedValue(ok(true));
+    const { unmount } = renderHook(() => useGitStatus("/ws"));
+    await waitFor(() => expect(git.status).toHaveBeenCalledTimes(1));
+    unmount();
+    requestGitRefresh();
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(git.status).toHaveBeenCalledTimes(1);
   });
 
   it("换到不是仓库的工作区后清掉上一个仓库的状态", async () => {

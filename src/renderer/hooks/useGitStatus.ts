@@ -25,6 +25,12 @@ export const NO_GIT: GitSummary = {
 };
 
 const REFRESH_INTERVAL_MS = 5000;
+const REFRESH_EVENT = "mindcode:git-refresh";
+
+/** 文件保存、文件树刷新等操作之后调用，让 Git 状态立即更新而不是等下一次轮询 */
+export function requestGitRefresh(): void {
+  window.dispatchEvent(new Event(REFRESH_EVENT));
+}
 
 export function summarizeGit(branch: string, files: GitFileStatus[]): GitSummary {
   const staged = files.filter((file) => file.staged).length;
@@ -83,11 +89,16 @@ export function useGitStatus(workspaceRoot: string | null): GitSummary {
       }
     };
 
-    void refresh();
-    const timer = setInterval(refresh, REFRESH_INTERVAL_MS);
+    const refreshNow = (): void => void refresh();
+    refreshNow();
+    const timer = setInterval(refreshNow, REFRESH_INTERVAL_MS);
+    window.addEventListener(REFRESH_EVENT, refreshNow);
+    window.addEventListener("focus", refreshNow);
     return () => {
       cancelled = true;
       clearInterval(timer);
+      window.removeEventListener(REFRESH_EVENT, refreshNow);
+      window.removeEventListener("focus", refreshNow);
     };
   }, [workspaceRoot]);
 

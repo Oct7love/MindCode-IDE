@@ -11,34 +11,6 @@ body {
 }
 
 /* ============================================
- * Sidebar - 侧边栏
- * ============================================ */
-
-.sidebar {
-  background: var(--premium-bg-base) !important;
-  border-right: 1px solid var(--premium-border) !important;
-}
-
-.sidebar-title {
-  color: var(--premium-text-tertiary) !important;
-  font-size: 11px !important;
-  font-weight: 600 !important;
-  letter-spacing: 0.5px !important;
-}
-
-/* 树形视图头部 */
-.tree-header {
-  background: transparent !important;
-  border-bottom: 1px solid var(--premium-border);
-}
-
-.tree-header-label {
-  color: var(--premium-text-secondary) !important;
-  font-weight: 500 !important;
-  font-size: 12px !important;
-}
-
-/* ============================================
  * Editor Tabs - 标签栏
  * ============================================ */
 
@@ -854,22 +826,6 @@ select:focus {
 body {
   font-size: 12px !important;
   line-height: 1.4 !important;
-}
-
-/* 侧边栏紧凑 */
-.sidebar-title {
-  height: 30px !important;
-  font-size: 10px !important;
-  padding: 0 12px !important;
-}
-
-.tree-header {
-  height: 24px !important;
-  padding: 0 6px 0 8px !important;
-}
-
-.tree-header-label {
-  font-size: 11px !important;
 }
 
 /* 标签栏紧凑 */
