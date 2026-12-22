@@ -15,7 +15,7 @@ export { KeybindingManager, useKeybindings } from "./KeybindingManager";
 export type { Keybinding } from "./KeybindingManager";
 
 // 命令面板 & 快速打开
-export { CommandPalette, createDefaultCommands } from "./CommandPalette";
+export { CommandPalette } from "./CommandPalette";
 export type { Command } from "./CommandPalette";
 export { QuickOpen } from "./QuickOpen";
 export type { FileItem } from "./QuickOpen";

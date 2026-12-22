@@ -84,6 +84,58 @@ describe("App 编辑已保存的文件", () => {
   });
 });
 
+describe("App 窄窗口下的面板", () => {
+  const originalWidth = window.innerWidth;
+
+  function setWidth(width: number): void {
+    Object.defineProperty(window, "innerWidth", { configurable: true, value: width });
+  }
+
+  beforeEach(() => {
+    useFileStore.setState(useFileStore.getInitialState());
+    vi.mocked(window.mindcode.onMenuEvent).mockClear();
+    Element.prototype.scrollIntoView = vi.fn();
+    setWidth(800);
+  });
+
+  afterEach(() => {
+    cleanup();
+    setWidth(originalWidth);
+  });
+
+  it("被自动让出的资源管理器仍在页面里，只是不显示；AI 面板照常显示", async () => {
+    render(<App />);
+    await act(async () => {
+      await Promise.resolve();
+    });
+    const sidebar = document.querySelector<HTMLElement>(".sidebar");
+    expect(sidebar).not.toBeNull();
+    expect(sidebar?.hidden).toBe(true);
+    expect(document.querySelector(".ai-panel")).not.toBeNull();
+    expect(document.querySelector(".sidebar-resizer")).toBeNull();
+  });
+
+  it("通过菜单切到某个侧栏页签时，侧栏会显示出来", async () => {
+    render(<App />);
+    await act(async () => {
+      await menuHandler()("menu:showSearch");
+    });
+    const sidebar = document.querySelector<HTMLElement>(".sidebar");
+    expect(sidebar?.hidden).toBe(false);
+    expect(document.querySelector(".sidebar-title")?.textContent).toBe("搜索");
+  });
+
+  it("按 F5 切到调试页签时，侧栏会显示出来", async () => {
+    render(<App />);
+    await act(async () => {
+      window.dispatchEvent(new KeyboardEvent("keydown", { key: "F5" }));
+    });
+    const sidebar = document.querySelector<HTMLElement>(".sidebar");
+    expect(sidebar?.hidden).toBe(false);
+    expect(document.querySelector(".sidebar-title")?.textContent).toBe("运行和调试");
+  });
+});
+
 /** App 注册给菜单的回调；实现是 async 函数，返回的 Promise 可以等待。 */
 function menuHandler(): (event: string, data?: unknown) => Promise<void> {
   const call = vi.mocked(window.mindcode.onMenuEvent).mock.lastCall;

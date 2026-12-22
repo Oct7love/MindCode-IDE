@@ -53,6 +53,40 @@ describe("usePanelLayout", () => {
     expect(result.current.showAI).toBe(true);
   });
 
+  it("被自动让出的一侧保持挂载（只是不显示），手动关掉的才卸载", () => {
+    const { result } = renderHook(() => usePanelLayout());
+    resizeTo(800);
+    expect(result.current.explorerVisible).toBe(false);
+    expect(result.current.explorerMounted).toBe(true);
+    expect(result.current.aiMounted).toBe(true);
+    act(() => result.current.toggleSidebar());
+    expect(result.current.showAI).toBe(false);
+    expect(result.current.aiMounted).toBe(true);
+    act(() => result.current.setSidebarCollapsed(true));
+    expect(result.current.explorerMounted).toBe(false);
+  });
+
+  it("在宽窗口里开合过侧栏，之后窗口变窄仍然先让出资源管理器", () => {
+    const { result } = renderHook(() => usePanelLayout());
+    act(() => result.current.toggleSidebar());
+    act(() => result.current.toggleSidebar());
+    expect(result.current.explorerVisible).toBe(true);
+    resizeTo(800);
+    expect(result.current.explorerVisible).toBe(false);
+    expect(result.current.showAI).toBe(true);
+  });
+
+  it("窄窗口里的优先顺序只在冲突期间有效：变宽放下两侧后，再变窄回到默认规则", () => {
+    const { result } = renderHook(() => usePanelLayout());
+    resizeTo(800);
+    act(() => result.current.toggleSidebar());
+    expect(result.current.showAI).toBe(false);
+    resizeTo(1440);
+    resizeTo(800);
+    expect(result.current.explorerVisible).toBe(false);
+    expect(result.current.showAI).toBe(true);
+  });
+
   it("原有的 setSidebarCollapsed 与 setShowAI 写法仍然可用", () => {
     const { result } = renderHook(() => usePanelLayout());
     act(() => result.current.setSidebarCollapsed((prev: boolean) => !prev));

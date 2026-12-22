@@ -6,7 +6,7 @@ import "./styles/components.css";
 import "./styles/markdown.css";
 import "./styles/editor.css";
 import CodeEditor from "./components/CodeEditor";
-import { CommandPalette } from "./components/CommandPalette";
+import { CommandPalette, type CommandPaletteMode } from "./components/CommandPalette";
 import { FileContextMenu, InputDialog, ConfirmDialog } from "./components/FileContextMenu";
 import { GitPanel } from "./components/GitPanel";
 import { AIPanel } from "./components/AIPanel";
@@ -89,9 +89,7 @@ const App: React.FC = () => {
   const [tab, setTab] = useState<SidebarTab>("files");
   const [cursorPosition, setCursorPosition] = useState({ line: 1, column: 1 });
   const [showCommandPalette, setShowCommandPalette] = useState(false);
-  const [_commandPaletteMode, setCommandPaletteMode] = useState<"files" | "commands" | "search">(
-    "files",
-  );
+  const [commandPaletteMode, setCommandPaletteMode] = useState<CommandPaletteMode>("files");
   const [showLanguageSelector, setShowLanguageSelector] = useState(false);
   const [languageSelectorTarget, setLanguageSelectorTarget] = useState<string | null>(null);
 
@@ -190,12 +188,15 @@ const App: React.FC = () => {
           break;
         case "menu:showExplorer":
           setTab("files");
+          layout.openSidebar();
           break;
         case "menu:showSearch":
           setTab("search");
+          layout.openSidebar();
           break;
         case "menu:showGit":
           setTab("git");
+          layout.openSidebar();
           break;
         case "menu:toggleTerminal":
           layout.setShowBottomPanel((prev) => !prev);
@@ -205,8 +206,8 @@ const App: React.FC = () => {
           layout.setShowAI((prev) => !prev);
           break;
         case "menu:findInFiles":
-          setCommandPaletteMode("search");
-          setShowCommandPalette(true);
+          setTab("search");
+          layout.openSidebar();
           break;
       }
     });
@@ -268,6 +269,7 @@ const App: React.FC = () => {
       if (e.key === "F5" && !ctrl && !e.shiftKey) {
         e.preventDefault();
         setTabRef.current("debug");
+        ly.setSidebarCollapsed(false);
         return;
       }
       if (ctrl && e.key === "w") {
@@ -327,13 +329,22 @@ const App: React.FC = () => {
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, []); // 所有引用通过 ref 访问，无需额外依赖
 
+  // 切到某个侧栏页签并确保侧栏显示出来（窄窗口下侧栏可能被自动让出）
+  const { openSidebar } = layout;
+  const showTab = useCallback(
+    (next: SidebarTab): void => {
+      setTab(next);
+      openSidebar();
+    },
+    [openSidebar],
+  );
+
   // --- Command list ---
   const commands = useMemo(
     () => [
       {
         id: "file.open",
         label: "打开文件夹",
-        keybinding: "Ctrl+O",
         handler: () => {
           workspace.handleOpenFolder();
         },
@@ -341,7 +352,7 @@ const App: React.FC = () => {
       {
         id: "file.save",
         label: "保存文件",
-        keybinding: "Ctrl+S",
+        keybinding: "Mod+S",
         handler: () => {
           if (editor.activeFile && editor.editorRef.current)
             editor.saveFile(editor.editorRef.current.getValue());
@@ -350,7 +361,7 @@ const App: React.FC = () => {
       {
         id: "file.close",
         label: "关闭文件",
-        keybinding: "Ctrl+W",
+        keybinding: "Mod+W",
         handler: () => {
           if (editor.activeFileId) requestCloseFile(editor.activeFileId);
         },
@@ -358,13 +369,13 @@ const App: React.FC = () => {
       {
         id: "ai.toggle",
         label: "打开/关闭 AI 面板",
-        keybinding: "Ctrl+L",
+        keybinding: "Mod+L",
         handler: () => layout.setShowAI((prev) => !prev),
       },
       {
         id: "search.files",
         label: "搜索文件",
-        keybinding: "Ctrl+P",
+        keybinding: "Mod+P",
         handler: () => {
           setCommandPaletteMode("files");
           setShowCommandPalette(true);
@@ -373,20 +384,17 @@ const App: React.FC = () => {
       {
         id: "search.content",
         label: "在文件中搜索",
-        keybinding: "Ctrl+Shift+F",
-        handler: () => {
-          setCommandPaletteMode("search");
-          setShowCommandPalette(true);
-        },
+        keybinding: "Mod+Shift+F",
+        handler: () => showTab("search"),
       },
-      { id: "view.explorer", label: "显示资源管理器", handler: () => setTab("files") },
-      { id: "view.search", label: "显示搜索", handler: () => setTab("search") },
-      { id: "view.git", label: "显示源代码管理", handler: () => setTab("git") },
-      { id: "view.extensions", label: "显示扩展", handler: () => setTab("ext") },
+      { id: "view.explorer", label: "显示资源管理器", handler: () => showTab("files") },
+      { id: "view.search", label: "显示搜索", handler: () => showTab("search") },
+      { id: "view.git", label: "显示源代码管理", handler: () => showTab("git") },
+      { id: "view.extensions", label: "显示扩展", handler: () => showTab("ext") },
       {
         id: "terminal.toggle",
         label: "打开/关闭底部面板",
-        keybinding: "Ctrl+`",
+        keybinding: "Mod+J",
         handler: () => layout.setShowBottomPanel((prev) => !prev),
       },
       {
@@ -397,7 +405,7 @@ const App: React.FC = () => {
           layout.setBottomPanelTab("terminal");
         },
       },
-      { id: "debug.start", label: "启动调试", keybinding: "F5", handler: () => setTab("debug") },
+      { id: "debug.start", label: "启动调试", keybinding: "F5", handler: () => showTab("debug") },
     ],
     [
       workspace.handleOpenFolder,
@@ -498,26 +506,20 @@ const App: React.FC = () => {
         onToggleBottomPanel={() => layout.setShowBottomPanel((prev) => !prev)}
         onToggleAI={layout.toggleAI}
         onSearchClick={() => {
-          setCommandPaletteMode("files");
+          setCommandPaletteMode(workspace.workspaceRoot ? "files" : "commands");
           setShowCommandPalette(true);
         }}
       />
 
       <div className="main-layout">
         {/* Activity Bar */}
-        <ActivityBar
-          gitChangeCount={git.changed}
-          tab={tab}
-          onTabChange={(next) => {
-            setTab(next);
-            layout.openSidebar();
-          }}
-        />
+        <ActivityBar gitChangeCount={git.changed} tab={tab} onTabChange={showTab} />
 
         {/* Sidebar */}
-        {!layout.sidebarCollapsed && (
+        {layout.explorerMounted && (
           <div
             className="sidebar"
+            hidden={!layout.explorerVisible}
             onDragEnter={fileOps.handleDragEnter}
             onDragLeave={fileOps.handleDragLeave}
             onDragOver={fileOps.handleDragOver}
@@ -568,7 +570,7 @@ const App: React.FC = () => {
         )}
 
         {/* Sidebar Resizer */}
-        {!layout.sidebarCollapsed && (
+        {layout.explorerVisible && (
           <div
             className={`sidebar-resizer${layout.isResizingSidebar ? " resizing" : ""}`}
             onMouseDown={layout.handleSidebarResizeStart}
@@ -719,8 +721,8 @@ const App: React.FC = () => {
         </div>
 
         {/* AI Panel */}
-        {layout.showAI && (
-          <div style={{ position: "relative", height: "100%", display: "flex" }}>
+        {layout.aiMounted && (
+          <div className="ai-panel-wrap" hidden={!layout.aiVisible}>
             <div
               className={`ai-panel-resizer${layout.isResizingAI ? " resizing" : ""}`}
               onMouseDown={layout.handleAIResizeStart}
@@ -748,6 +750,9 @@ const App: React.FC = () => {
       {/* Command Palette */}
       <CommandPalette
         isOpen={showCommandPalette}
+        mode={commandPaletteMode}
+        workspaceRoot={workspace.workspaceRoot}
+        onOpenFile={editor.openFile}
         onClose={() => setShowCommandPalette(false)}
         commands={commands}
       />

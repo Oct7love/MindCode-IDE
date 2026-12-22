@@ -469,3 +469,15 @@ body {
 .ai-panel-resizer.resizing::after {
   background: var(--mc-accent);
 }
+
+/* AI 面板的容器。面板被自动让出时仍然挂载，只是不显示，面板里未发送的内容不会丢 */
+.ai-panel-wrap {
+  position: relative;
+  display: flex;
+  height: 100%;
+}
+
+.ai-panel-wrap[hidden],
+.sidebar[hidden] {
+  display: none;
+}

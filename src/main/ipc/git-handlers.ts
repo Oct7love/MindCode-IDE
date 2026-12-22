@@ -5,6 +5,7 @@
  * 使用 spawn 直接执行 git 命令，避免 shell 注入。
  */
 import { spawn } from "child_process";
+import { parseGitStatus } from "./git-status";
 import { type IPCContext, validateSender } from "./types";
 import { typedHandle, type InvokeHandler } from "./_typed";
 import type { InvokeChannel, InvokeResult } from "../../shared/types/ipc";
@@ -88,28 +89,7 @@ export function registerGitHandlers(ctx: IPCContext): void {
     guarded<"git:status">(async (_event, workspacePath) => {
       try {
         const { stdout } = await execGit(["status", "--porcelain", "-u"], workspacePath);
-        const files = stdout
-          .trim()
-          .split("\n")
-          .filter(Boolean)
-          .map((line) => {
-            const status = line.substring(0, 2);
-            const filePath = line.substring(3);
-            let state: "modified" | "added" | "deleted" | "renamed" | "untracked" | "conflicted" =
-              "modified";
-            if (status.includes("?")) state = "untracked";
-            else if (status.includes("A")) state = "added";
-            else if (status.includes("D")) state = "deleted";
-            else if (status.includes("R")) state = "renamed";
-            else if (status.includes("U")) state = "conflicted";
-            else if (status.includes("M")) state = "modified";
-            return {
-              path: filePath,
-              status: state,
-              staged: status[0] !== " " && status[0] !== "?",
-            };
-          });
-        return { success: true, data: files };
+        return { success: true, data: parseGitStatus(stdout) };
       } catch (error: unknown) {
         return { success: false, error: (error as Error).message };
       }

@@ -83,6 +83,21 @@ describe("useGitStatus", () => {
     expect(result.current).toMatchObject({ branch: "main", staged: 1, unstaged: 1, changed: 2 });
   });
 
+  it("git 接口返回失败（success: false）时按不是仓库处理，不当成干净的仓库", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    vi.mocked(git.isRepo).mockResolvedValue(ok(true));
+    vi.mocked(git.status).mockResolvedValue({ success: false, error: "fatal: not a git repo" });
+    const { result } = renderHook(() => useGitStatus("/ws"));
+    await waitFor(() => expect(git.status).toHaveBeenCalled());
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    expect(result.current).toEqual(NO_GIT);
+    vi.mocked(git.isRepo).mockResolvedValue({ success: false, error: "spawn git ENOENT" });
+    const second = renderHook(() => useGitStatus("/other"));
+    await waitFor(() => expect(git.isRepo).toHaveBeenCalledWith("/other"));
+    expect(second.result.current).toEqual(NO_GIT);
+    warn.mockRestore();
+  });
+
   it("git 接口抛错时返回 NO_GIT，不向外抛", async () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     vi.mocked(git.isRepo).mockRejectedValue(new Error("git not found"));

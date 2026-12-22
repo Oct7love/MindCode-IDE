@@ -30,14 +30,27 @@ const INITIAL_INTENT: PanelIntent = {
   lastOpened: null,
 };
 
-/** 把“想让某一侧可见 / 不可见”落到意图上；从不可见变为可见时，这一侧成为最近主动打开的一侧 */
+/** 两侧都想开着、而且当前宽度放得下 */
+function bothFit(intent: PanelIntent, windowWidth: number): boolean {
+  const resolved = resolveLayout({ ...intent, lastOpened: null, windowWidth });
+  return resolved.explorerVisible && resolved.aiVisible;
+}
+
+/**
+ * 把“想让某一侧可见 / 不可见”落到意图上。
+ * lastOpened 只在“打开这一侧时两侧放不下”的情况下记录：它表示冲突期间用户要的是哪一侧，
+ * 放得下的时候没有冲突，不记录，之后窗口变窄仍按默认规则先让出资源管理器。
+ */
 function withSide(intent: PanelIntent, side: Side, update: BoolUpdate): PanelIntent {
-  const resolved = resolveLayout({ ...intent, windowWidth: window.innerWidth });
+  const windowWidth = window.innerWidth;
+  const resolved = resolveLayout({ ...intent, windowWidth });
   const visible = side === "explorer" ? resolved.explorerVisible : resolved.aiVisible;
   const next = typeof update === "function" ? update(visible) : update;
   const openKey = side === "explorer" ? "explorerOpen" : "aiOpen";
   if (next) {
-    return { ...intent, [openKey]: true, lastOpened: visible ? intent.lastOpened : side };
+    const opened = { ...intent, [openKey]: true };
+    if (visible) return opened;
+    return { ...opened, lastOpened: bothFit(opened, windowWidth) ? null : side };
   }
   return {
     ...intent,
@@ -59,7 +72,14 @@ export function usePanelLayout() {
   intentRef.current = intent;
 
   useEffect(() => {
-    const onResize = (): void => setWindowWidth(window.innerWidth);
+    const onResize = (): void => {
+      const width = window.innerWidth;
+      setWindowWidth(width);
+      // 两侧重新放得下时冲突结束，之前的优先顺序作废
+      setIntent((prev) =>
+        prev.lastOpened && bothFit(prev, width) ? { ...prev, lastOpened: null } : prev,
+      );
+    };
     window.addEventListener("resize", onResize);
     return () => window.removeEventListener("resize", onResize);
   }, []);
@@ -186,7 +206,9 @@ export function usePanelLayout() {
   }, []);
 
   return {
-    // 侧边栏（实际显示状态与宽度）
+    // 侧边栏（实际显示状态与宽度）。Mounted：用户想让它开着；被自动让出时仍挂载、只是不显示，
+    // 这样面板里的输入（提交说明、搜索词、未发送的消息）不会因为窗口变窄而丢失
+    explorerMounted: intent.explorerOpen,
     explorerVisible: resolved.explorerVisible,
     sidebarWidth: resolved.explorerWidth,
     sidebarCollapsed: !resolved.explorerVisible,
@@ -197,6 +219,7 @@ export function usePanelLayout() {
     handleSidebarResizeStart,
 
     // AI 面板（实际显示状态与宽度）
+    aiMounted: intent.aiOpen,
     aiVisible: resolved.aiVisible,
     showAI: resolved.aiVisible,
     setShowAI,

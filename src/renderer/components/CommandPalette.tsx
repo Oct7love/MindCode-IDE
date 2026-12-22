@@ -1,81 +1,167 @@
 /**
- * CommandPalette - 命令面板
- * Ctrl+Shift+P 快速执行命令
+ * CommandPalette - 命令面板与文件快速打开。
+ *
+ * 两种模式共用一个输入框和列表：
+ * - files：按名称搜索工作区里的文件并打开（⌘P / Ctrl+P）
+ * - commands：搜索并执行命令（⇧⌘P / Ctrl+Shift+P）
  */
 
 import React, { useState, useEffect, useMemo, useCallback, useRef } from "react";
+import type { FileListEntry } from "@shared/types/ipc";
+import { McIcons } from "./McIcons";
+import { rankFiles } from "./commandPalette/rankFiles";
+import { formatShortcut, getPlatform, type Platform } from "../utils/platform";
+import "./CommandPalette.css";
 
 export interface Command {
   id: string;
   label: string;
   category?: string;
+  /** formatShortcut 的写法，例如 "Mod+S"；只写真的能触发的快捷键 */
   keybinding?: string;
-  icon?: string;
   handler: () => void;
 }
+
+export type CommandPaletteMode = "files" | "commands";
 
 interface CommandPaletteProps {
   isOpen: boolean;
   onClose: () => void;
   commands: Command[];
+  mode?: CommandPaletteMode;
+  workspaceRoot?: string | null;
+  onOpenFile?: (path: string, name: string) => void;
+  /** 默认取当前平台；测试里显式传入 */
+  platform?: Platform;
 }
 
-export const CommandPalette: React.FC<CommandPaletteProps> = ({ isOpen, onClose, commands }) => {
+/** 文件模式一次最多显示的条数 */
+const MAX_FILE_RESULTS = 50;
+
+type FileState =
+  | { status: "idle" | "loading" | "error" }
+  | { status: "ready"; files: FileListEntry[] };
+
+function filterCommands(commands: Command[], search: string): Command[] {
+  if (!search) return commands;
+  const lower = search.toLowerCase();
+  return commands
+    .filter(
+      (cmd) =>
+        cmd.label.toLowerCase().includes(lower) ||
+        cmd.category?.toLowerCase().includes(lower) ||
+        cmd.id.toLowerCase().includes(lower),
+    )
+    .sort((a, b) => {
+      const aStart = a.label.toLowerCase().startsWith(lower) ? 0 : 1;
+      const bStart = b.label.toLowerCase().startsWith(lower) ? 0 : 1;
+      return aStart - bStart;
+    });
+}
+
+function parentDir(relativePath: string): string {
+  const cut = relativePath.lastIndexOf("/");
+  return cut > 0 ? relativePath.slice(0, cut) : "";
+}
+
+export const CommandPalette: React.FC<CommandPaletteProps> = ({
+  isOpen,
+  onClose,
+  commands,
+  mode = "commands",
+  workspaceRoot = null,
+  onOpenFile,
+  platform = getPlatform(),
+}) => {
   const [search, setSearch] = useState("");
   const [selectedIndex, setSelectedIndex] = useState(0);
+  const [fileState, setFileState] = useState<FileState>({ status: "idle" });
   const inputRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
+  const isFiles = mode === "files";
 
-  // 重置状态
+  // 每次打开时重置输入与选中项
   useEffect(() => {
     if (isOpen) {
       setSearch("");
       setSelectedIndex(0);
       inputRef.current?.focus();
     }
-  }, [isOpen]);
+  }, [isOpen, mode]);
 
-  // 过滤命令
-  const filtered = useMemo(() => {
-    if (!search) return commands;
-    const lower = search.toLowerCase();
-    return commands
-      .filter(
-        (cmd) =>
-          cmd.label.toLowerCase().includes(lower) ||
-          cmd.category?.toLowerCase().includes(lower) ||
-          cmd.id.toLowerCase().includes(lower),
-      )
-      .sort((a, b) => {
-        // 优先完全匹配
-        const aStart = a.label.toLowerCase().startsWith(lower) ? 0 : 1;
-        const bStart = b.label.toLowerCase().startsWith(lower) ? 0 : 1;
-        return aStart - bStart;
+  // 文件模式：打开时读取一次工作区的文件列表
+  useEffect(() => {
+    if (!isOpen || !isFiles || !workspaceRoot) {
+      setFileState({ status: "idle" });
+      return;
+    }
+    let cancelled = false;
+    setFileState({ status: "loading" });
+    window.mindcode.fs
+      .getAllFiles(workspaceRoot)
+      .then((result) => {
+        if (cancelled) return;
+        setFileState(
+          result?.success ? { status: "ready", files: result.data ?? [] } : { status: "error" },
+        );
+      })
+      .catch(() => {
+        if (!cancelled) setFileState({ status: "error" });
       });
-  }, [commands, search]);
+    return () => {
+      cancelled = true;
+    };
+  }, [isOpen, isFiles, workspaceRoot]);
+
+  const filteredCommands = useMemo(
+    () => (isFiles ? [] : filterCommands(commands, search)),
+    [isFiles, commands, search],
+  );
+  const filteredFiles = useMemo(
+    () =>
+      isFiles && fileState.status === "ready"
+        ? rankFiles(fileState.files, search, MAX_FILE_RESULTS)
+        : [],
+    [isFiles, fileState, search],
+  );
+  const count = isFiles ? filteredFiles.length : filteredCommands.length;
 
   // 确保选中项可见
   useEffect(() => {
-    if (selectedIndex >= filtered.length) setSelectedIndex(Math.max(0, filtered.length - 1));
-    const item = listRef.current?.children[selectedIndex] as HTMLElement;
+    if (selectedIndex >= count) setSelectedIndex(Math.max(0, count - 1));
+    const item = listRef.current?.querySelector<HTMLElement>('[aria-selected="true"]');
     item?.scrollIntoView({ block: "nearest" });
-  }, [selectedIndex, filtered.length]);
+  }, [selectedIndex, count]);
 
-  // 执行命令
   const executeCommand = useCallback(
-    (cmd: Command) => {
+    (cmd: Command): void => {
       onClose();
       setTimeout(() => cmd.handler(), 50);
     },
     [onClose],
   );
 
-  // 键盘导航
-  const handleKeyDown = (e: React.KeyboardEvent) => {
+  const openFile = useCallback(
+    (file: FileListEntry): void => {
+      onClose();
+      onOpenFile?.(file.path, file.name);
+    },
+    [onClose, onOpenFile],
+  );
+
+  const activate = (index: number): void => {
+    if (isFiles) {
+      if (filteredFiles[index]) openFile(filteredFiles[index]);
+    } else if (filteredCommands[index]) {
+      executeCommand(filteredCommands[index]);
+    }
+  };
+
+  const handleKeyDown = (e: React.KeyboardEvent): void => {
     switch (e.key) {
       case "ArrowDown":
         e.preventDefault();
-        setSelectedIndex((i) => Math.min(i + 1, filtered.length - 1));
+        setSelectedIndex((i) => Math.min(i + 1, count - 1));
         break;
       case "ArrowUp":
         e.preventDefault();
@@ -83,7 +169,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({ isOpen, onClose,
         break;
       case "Enter":
         e.preventDefault();
-        if (filtered[selectedIndex]) executeCommand(filtered[selectedIndex]);
+        activate(selectedIndex);
         break;
       case "Escape":
         onClose();
@@ -93,109 +179,83 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({ isOpen, onClose,
 
   if (!isOpen) return null;
 
+  let emptyText: string | null = null;
+  if (isFiles) {
+    if (!workspaceRoot) emptyText = "还没有打开文件夹";
+    else if (fileState.status === "loading") emptyText = "正在读取文件列表…";
+    else if (fileState.status === "error") emptyText = "读取文件列表失败";
+    else if (count === 0) emptyText = "没有匹配的文件";
+  } else if (count === 0) {
+    emptyText = "没有匹配的命令";
+  }
+
   return (
-    <div
-      data-testid="command-palette"
-      style={{
-        position: "fixed",
-        inset: 0,
-        background: "rgba(0,0,0,0.5)",
-        display: "flex",
-        alignItems: "flex-start",
-        justifyContent: "center",
-        paddingTop: "15vh",
-        zIndex: 1000,
-      }}
-      onClick={onClose}
-    >
+    <div className="command-palette-backdrop" data-testid="command-palette" onClick={onClose}>
       <div
+        className="command-palette"
+        role="dialog"
+        aria-modal="true"
+        aria-label={isFiles ? "搜索文件" : "命令面板"}
         onClick={(e) => e.stopPropagation()}
-        style={{
-          width: "50vw",
-          maxWidth: 600,
-          background: "var(--color-bg-elevated)",
-          borderRadius: 8,
-          overflow: "hidden",
-          border: "1px solid var(--color-border)",
-          boxShadow: "0 8px 32px rgba(0,0,0,0.3)",
-        }}
       >
-        {/* 搜索框 */}
-        <div style={{ padding: 12, borderBottom: "1px solid var(--color-border)" }}>
+        <div className="command-palette-input-row">
+          <McIcons.Search size={15} />
           <input
             ref={inputRef}
+            className="command-palette-input"
             type="text"
+            role="combobox"
+            aria-expanded="true"
+            aria-controls="command-palette-list"
+            aria-autocomplete="list"
             value={search}
             onChange={(e) => {
               setSearch(e.target.value);
               setSelectedIndex(0);
             }}
             onKeyDown={handleKeyDown}
-            placeholder="> 输入命令..."
-            style={{
-              width: "100%",
-              padding: "10px 12px",
-              background: "var(--color-bg-base)",
-              border: "1px solid var(--color-border)",
-              borderRadius: 6,
-              fontSize: 14,
-              color: "inherit",
-              outline: "none",
-            }}
+            placeholder={isFiles ? "按名称搜索文件" : "输入命令"}
+            spellCheck={false}
           />
         </div>
 
-        {/* 命令列表 */}
-        <div ref={listRef} style={{ maxHeight: 400, overflow: "auto" }}>
-          {filtered.length === 0 ? (
-            <div
-              style={{
-                padding: 16,
-                textAlign: "center",
-                color: "var(--color-text-muted)",
-                fontSize: 13,
-              }}
-            >
-              无匹配命令
-            </div>
+        <div
+          className="command-palette-list"
+          id="command-palette-list"
+          role="listbox"
+          ref={listRef}
+        >
+          {emptyText ? (
+            <div className="command-palette-empty">{emptyText}</div>
+          ) : isFiles ? (
+            filteredFiles.map((file, idx) => (
+              <div
+                key={file.path}
+                className="command-palette-item"
+                role="option"
+                aria-selected={idx === selectedIndex}
+                onClick={() => openFile(file)}
+                onMouseEnter={() => setSelectedIndex(idx)}
+              >
+                <McIcons.File size={14} />
+                <span className="command-palette-label">{file.name}</span>
+                <span className="command-palette-detail">{parentDir(file.relativePath)}</span>
+              </div>
+            ))
           ) : (
-            filtered.map((cmd, idx) => (
+            filteredCommands.map((cmd, idx) => (
               <div
                 key={cmd.id}
+                className="command-palette-item"
+                role="option"
+                aria-selected={idx === selectedIndex}
                 onClick={() => executeCommand(cmd)}
                 onMouseEnter={() => setSelectedIndex(idx)}
-                style={{
-                  display: "flex",
-                  alignItems: "center",
-                  gap: 10,
-                  padding: "10px 16px",
-                  cursor: "pointer",
-                  background: idx === selectedIndex ? "var(--color-bg-hover)" : "transparent",
-                }}
               >
-                {cmd.icon && (
-                  <span style={{ fontSize: 16, width: 20, textAlign: "center" }}>{cmd.icon}</span>
-                )}
-                <div style={{ flex: 1 }}>
-                  <div style={{ fontSize: 13 }}>{cmd.label}</div>
-                  {cmd.category && (
-                    <div style={{ fontSize: 10, color: "var(--color-text-muted)" }}>
-                      {cmd.category}
-                    </div>
-                  )}
-                </div>
+                <span className="command-palette-label">{cmd.label}</span>
+                {cmd.category && <span className="command-palette-detail">{cmd.category}</span>}
                 {cmd.keybinding && (
-                  <code
-                    style={{
-                      padding: "2px 6px",
-                      background: "var(--color-bg-base)",
-                      borderRadius: 3,
-                      fontSize: 10,
-                      color: "var(--color-text-muted)",
-                    }}
-                  >
-                    {cmd.keybinding}
-                  </code>
+                  <kbd className="mc-kbd">{formatShortcut(cmd.keybinding, platform)}</kbd>
                 )}
               </div>
             ))
@@ -205,134 +265,5 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({ isOpen, onClose,
     </div>
   );
 };
-
-// 默认命令生成器
-export function createDefaultCommands(handlers: Partial<Record<string, () => void>>): Command[] {
-  return [
-    {
-      id: "file.new",
-      label: "新建文件",
-      category: "文件",
-      keybinding: "Ctrl+N",
-      icon: "📄",
-      handler: handlers["file.new"] || (() => {}),
-    },
-    {
-      id: "file.open",
-      label: "打开文件",
-      category: "文件",
-      keybinding: "Ctrl+O",
-      icon: "📂",
-      handler: handlers["file.open"] || (() => {}),
-    },
-    {
-      id: "file.save",
-      label: "保存",
-      category: "文件",
-      keybinding: "Ctrl+S",
-      icon: "💾",
-      handler: handlers["file.save"] || (() => {}),
-    },
-    {
-      id: "view.sidebar",
-      label: "切换侧边栏",
-      category: "视图",
-      keybinding: "Ctrl+B",
-      icon: "📋",
-      handler: handlers["view.sidebar"] || (() => {}),
-    },
-    {
-      id: "view.terminal",
-      label: "切换终端",
-      category: "视图",
-      keybinding: "Ctrl+`",
-      icon: "💻",
-      handler: handlers["view.terminal"] || (() => {}),
-    },
-    {
-      id: "view.theme",
-      label: "更换主题",
-      category: "视图",
-      icon: "🎨",
-      handler: handlers["view.theme"] || (() => {}),
-    },
-    {
-      id: "view.keybindings",
-      label: "键盘快捷方式",
-      category: "视图",
-      icon: "⌨️",
-      handler: handlers["view.keybindings"] || (() => {}),
-    },
-    {
-      id: "view.settings",
-      label: "打开设置",
-      category: "视图",
-      keybinding: "Ctrl+,",
-      icon: "⚙️",
-      handler: handlers["view.settings"] || (() => {}),
-    },
-    {
-      id: "edit.find",
-      label: "查找",
-      category: "编辑",
-      keybinding: "Ctrl+F",
-      icon: "🔍",
-      handler: handlers["edit.find"] || (() => {}),
-    },
-    {
-      id: "edit.replace",
-      label: "替换",
-      category: "编辑",
-      keybinding: "Ctrl+H",
-      icon: "🔄",
-      handler: handlers["edit.replace"] || (() => {}),
-    },
-    {
-      id: "edit.format",
-      label: "格式化文档",
-      category: "编辑",
-      keybinding: "Shift+Alt+F",
-      icon: "✨",
-      handler: handlers["edit.format"] || (() => {}),
-    },
-    {
-      id: "ai.chat",
-      label: "AI 对话",
-      category: "AI",
-      keybinding: "Ctrl+L",
-      icon: "🤖",
-      handler: handlers["ai.chat"] || (() => {}),
-    },
-    {
-      id: "ai.composer",
-      label: "Composer",
-      category: "AI",
-      keybinding: "Ctrl+Shift+I",
-      icon: "🎼",
-      handler: handlers["ai.composer"] || (() => {}),
-    },
-    {
-      id: "git.commit",
-      label: "Git: 提交",
-      category: "Git",
-      icon: "📝",
-      handler: handlers["git.commit"] || (() => {}),
-    },
-    {
-      id: "git.push",
-      label: "Git: 推送",
-      category: "Git",
-      icon: "⬆️",
-      handler: handlers["git.push"] || (() => {}),
-    },
-    {
-      id: "git.pull",
-      label: "Git: 拉取",
-      category: "Git",
-      icon: "⬇️",
-      handler: handlers["git.pull"] || (() => {}),
-    },
-  ];
-}
 
 export default CommandPalette;

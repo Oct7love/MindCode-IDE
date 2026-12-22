@@ -7,7 +7,7 @@ export type Platform = "mac" | "win" | "linux";
 
 /** 认不出的 UA 按 Linux 处理：显示 Ctrl+…，渲染自绘窗口按钮 */
 export function detectPlatform(userAgent: string): Platform {
-  if (/Mac/i.test(userAgent)) return "mac";
+  if (/Macintosh|Mac OS X/.test(userAgent)) return "mac";
   if (/Windows/i.test(userAgent)) return "win";
   return "linux";
 }

@@ -19,6 +19,7 @@ describe("detectPlatform", () => {
   it("未知或空的 UA 不崩溃，按 Linux 处理", () => {
     expect(detectPlatform("")).toBe("linux");
     expect(detectPlatform("SomethingNew/1.0")).toBe("linux");
+    expect(detectPlatform("MachineBrowser/2.0 (X11; Linux x86_64)")).toBe("linux");
   });
 });
 

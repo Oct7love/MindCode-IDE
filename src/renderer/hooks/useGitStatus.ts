@@ -74,7 +74,7 @@ export function useGitStatus(workspaceRoot: string | null): GitSummary {
     const refresh = async (): Promise<void> => {
       try {
         const repo = await window.mindcode?.git?.isRepo(workspaceRoot);
-        if (!repo?.data) {
+        if (!repo?.success || !repo.data) {
           apply(NO_GIT);
           return;
         }
@@ -82,7 +82,13 @@ export function useGitStatus(workspaceRoot: string | null): GitSummary {
           window.mindcode.git.currentBranch(workspaceRoot),
           window.mindcode.git.status(workspaceRoot),
         ]);
-        apply(summarizeGit(branch?.data || "HEAD", status?.data || []));
+        // 接口用 { success: false } 表示失败而不是抛错；读不到状态时不能当成“没有改动”
+        if (!status?.success) {
+          console.warn("[useGitStatus] 读取 Git 状态失败:", status?.error);
+          apply(NO_GIT);
+          return;
+        }
+        apply(summarizeGit((branch?.success && branch.data) || "HEAD", status.data ?? []));
       } catch (err) {
         console.warn("[useGitStatus] 读取 Git 状态失败:", err instanceof Error ? err.message : err);
         apply(NO_GIT);
