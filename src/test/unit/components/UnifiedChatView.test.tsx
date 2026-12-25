@@ -20,6 +20,7 @@ interface Callbacks {
 }
 let requests: { messages: { role: string; content: string }[]; cb: Callbacks }[] = [];
 const writeFile = vi.fn();
+const execute = vi.fn();
 
 const send = async (text: string): Promise<void> => {
   const count = requests.length;
@@ -32,17 +33,27 @@ const answer = (text: string): Promise<void> =>
     requests[requests.length - 1].cb.onToken(text);
     requests[requests.length - 1].cb.onComplete(text);
   });
-const askToWrite = (): Promise<void> =>
+const call = (id: string, name: string, args: object): object => ({ id, name, arguments: args });
+const askFor = (...calls: object[]): Promise<void> =>
   act(async () => {
-    const args = { path: "src/a.ts", content: "new\n" };
     const { cb } = requests[requests.length - 1];
-    cb.onToolCall([{ id: "w1", name: "workspace_writeFile", arguments: args }]);
+    cb.onToolCall(calls);
     cb.onComplete("");
   });
+const askToWrite = (): Promise<void> =>
+  askFor(call("w1", "workspace_writeFile", { path: "src/a.ts", content: "new\n" }));
+/** 等确认卡片出现，并等过刚出现时不接受点击的那一会儿 */
+const card = async (name: string): Promise<HTMLElement> => {
+  const found = await screen.findByRole("group", { name });
+  vi.advanceTimersByTime(1000);
+  return found;
+};
 
 beforeEach(() => {
+  vi.useFakeTimers({ toFake: ["performance"] });
   requests = [];
   writeFile.mockReset().mockResolvedValue({ success: true });
+  execute.mockReset().mockResolvedValue({ success: true, data: { stdout: "" } });
   // jsdom 没有实现滚动
   Element.prototype.scrollIntoView = vi.fn();
   Element.prototype.scrollTo = vi.fn();
@@ -58,6 +69,7 @@ beforeEach(() => {
       exists: async () => ({ success: true, data: true }),
       writeFile,
     },
+    terminal: { execute },
   });
   useFileStore.setState({ workspaceRoot: "/ws", openFiles: [] });
   useAIStore.setState({
@@ -79,6 +91,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   cleanup();
+  vi.useRealTimers();
   vi.unstubAllGlobals();
 });
 
@@ -87,8 +100,8 @@ describe("写文件", () => {
     const { container } = render(<UnifiedChatView />);
     await send("改一下");
     await askToWrite();
-    const card = await screen.findByRole("group", { name: "请求写入文件" });
-    expect(container.querySelector(".unified-messages")?.contains(card)).toBe(true);
+    const asking = await card("请求写入文件");
+    expect(container.querySelector(".unified-messages")?.contains(asking)).toBe(true);
     expect(container.querySelector(".unified-loading-wrapper")).toBeNull();
     expect(writeFile).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", { name: "允许写入" }));
@@ -110,6 +123,29 @@ describe("写文件", () => {
     expect(writeFile).not.toHaveBeenCalled();
     expect(screen.getByText("已拒绝")).toBeTruthy();
     expect(screen.getByText("好，不改了。")).toBeTruthy();
+  });
+});
+
+describe("运行命令", () => {
+  it("读过两个文件之后，同一轮里既要运行命令又要写文件：两次都问得到，各做各的", async () => {
+    render(<UnifiedChatView />);
+    await send("加上校验");
+    await askFor(
+      call("r1", "workspace_readFile", { path: "src/a.ts" }),
+      call("r2", "workspace_readFile", { path: "package.json" }),
+    );
+    await waitFor(() => expect(requests).toHaveLength(2));
+    await askFor(
+      call("t1", "terminal_execute", { command: "npm install zod" }),
+      call("w1", "workspace_writeFile", { path: "src/a.ts", content: "new\n" }),
+    );
+    expect((await card("请求运行命令")).textContent).toContain("npm install zod");
+    fireEvent.click(screen.getByRole("button", { name: "运行命令" }));
+    await waitFor(() => expect(execute).toHaveBeenCalledWith("npm install zod", "/ws"));
+    await card("请求写入文件");
+    expect(writeFile).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "允许写入" }));
+    await waitFor(() => expect(writeFile).toHaveBeenCalledTimes(1));
   });
 });
 

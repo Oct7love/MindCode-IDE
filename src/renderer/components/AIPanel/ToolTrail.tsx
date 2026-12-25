@@ -51,14 +51,15 @@ const Step: React.FC<StepProps> = ({ call, confirm, onCopy }) => (
 const StepGroup: React.FC<ToolTrailProps> = ({ calls, active, confirm, onCopy }) => {
   const [open, setOpen] = useState(false);
   const { text, failed } = summarizeSteps(calls);
-  // 进行到哪一步：同一轮里后面可能还排着别的调用，不能只看最后一个，否则等待确认的那一步会被藏起来
+  // 正在执行或等着确认的那一步，不管排在哪里都要露在外面：确认卡片就在它上面，藏起来任务就卡死了
   const current = calls.find((c) => c.status === "running" || c.status === "pending");
   let visible: ToolCallStatus[] = [];
   if (open) visible = calls;
-  else if (active) visible = [current ?? calls[calls.length - 1]];
+  else if (current) visible = [current];
+  else if (active) visible = calls.slice(-1);
 
   let status = "success";
-  if (active) status = "running";
+  if (active || current) status = "running";
   else if (failed === calls.length) status = "failed";
   else if (failed > 0) status = "warn";
 

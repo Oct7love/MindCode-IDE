@@ -153,6 +153,75 @@ describe("工具调用", () => {
   });
 });
 
+describe("哪些调用能执行", () => {
+  const ask = (name: string, args: object): Promise<void> =>
+    act(async () => {
+      streams[0].cb.onToolCall([{ id: "t1", name, arguments: args }]);
+      streams[0].cb.onComplete("");
+    });
+  const execute = vi.fn();
+  const writeFile = vi.fn();
+  beforeEach(() => {
+    execute.mockReset().mockResolvedValue({ success: true, data: { stdout: "" } });
+    writeFile.mockReset().mockResolvedValue({ success: true });
+    Object.assign(window.mindcode, { terminal: { execute }, fs: { readFile, writeFile } });
+  });
+
+  it.each([
+    ["chat", "workspace_writeFile", { path: "a.ts", content: "x" }],
+    ["chat", "terminal_execute", { command: "rm -r src" }],
+    ["plan", "workspace_writeFile", { path: "a.ts", content: "x" }],
+    ["plan", "terminal_execute", { command: "rm -r src" }],
+  ] as const)("%s 模式没有给出 %s：模型硬要用也不执行，把原因告诉它", async (mode, name, args) => {
+    useAIStore.setState({ mode });
+    const hook = setup(true);
+    await send(hook, "看看这个项目");
+    await ask(name, args);
+    await waitFor(() => expect(streams).toHaveLength(2));
+    expect(writeFile).not.toHaveBeenCalled();
+    expect(execute).not.toHaveBeenCalled();
+    expect(last("A").toolCalls?.[0]).toMatchObject({ status: "failed" });
+    expect(last("A").toolCalls?.[0].error).toContain("当前模式");
+  });
+
+  it.each(["agent", "debug"] as const)("%s 模式执行命令前先问用户", async (mode) => {
+    useAIStore.setState({ mode });
+    const hook = setup(true);
+    await send(hook, "跑一下测试");
+    await ask("terminal_execute", { command: "npm test" });
+    await waitFor(() => expect(onPendingConfirm).toHaveBeenCalledTimes(1));
+    expect(execute).not.toHaveBeenCalled();
+    await act(async () => onPendingConfirm.mock.calls[0][0].resolve(true));
+    await waitFor(() => expect(execute).toHaveBeenCalledWith("npm test", "/ws"));
+  });
+
+  it("等待确认时打开了另一个项目：不执行，否则会写进新项目里", async () => {
+    useAIStore.setState({ mode: "agent" });
+    const hook = setup(true);
+    await send(hook, "改一下");
+    await ask("workspace_writeFile", { path: "a.ts", content: "x" });
+    await waitFor(() => expect(onPendingConfirm).toHaveBeenCalledTimes(1));
+    act(() => useFileStore.setState({ workspaceRoot: "/other" }));
+    expect(onPendingConfirm).toHaveBeenLastCalledWith(null);
+    await act(async () => onPendingConfirm.mock.calls[0][0].resolve(true));
+    expect(writeFile).not.toHaveBeenCalled();
+    expect(last("A").toolCalls?.[0]).toMatchObject({ status: "failed", error: "已停止" });
+    expect(streams).toHaveLength(1);
+    expect(useAIStore.getState().isLoading).toBe(false);
+  });
+
+  it("不用工具的普通回答不受换项目影响", async () => {
+    const hook = setup(false);
+    await send(hook, "解释一下闭包");
+    act(() => useFileStore.setState({ workspaceRoot: "/other" }));
+    await act(async () => {
+      streams[0].cb.onToken("答案");
+      streams[0].cb.onComplete("答案");
+    });
+    expect(last("A").content).toBe("答案");
+  });
+});
+
 describe("多轮工具调用", () => {
   /** 第 i 个请求：先说一段话，再要求调用一个工具，然后结束这一轮 */
   const round = (i: number, text: string, id: string, path: string): Promise<void> =>

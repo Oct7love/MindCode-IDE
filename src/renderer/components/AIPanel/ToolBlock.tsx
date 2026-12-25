@@ -38,17 +38,19 @@ interface ToolBlockProps {
 
 /**
  * 命令在哪个目录里执行，dir 是真正传给执行的那个路径。明显在工作区里的写成相对路径，其余写完整路径。
+ * 就是工作区时不写文件夹的名字：它里面可能有个同名的子目录，看着就分不清了。
  * 带 .. 的不替用户换算：遇到符号链接，算出来的会和系统实际进入的目录不一样。
  */
 function describeCwd(dir: string, root: string | null): string {
-  if (!root) return dir;
+  if (!root) return ` ${dir} `;
   const segments = (path: string): string[] =>
     pathSegments(path).filter((part) => part && part !== ".");
   const base = segments(root);
   const parts = segments(dir);
   const inside = base.every((part, i) => parts[i] === part) && !parts.includes("..");
-  if (!inside) return dir;
-  return parts.slice(base.length).join("/") || base[base.length - 1];
+  if (!inside) return ` ${dir} `;
+  const relative = parts.slice(base.length).join("/");
+  return relative ? ` ${relative} ` : "项目根目录";
 }
 
 /** 展开后显示的参数：写文件的正文另起一节显示，这里只留占位 */
@@ -102,14 +104,12 @@ export const ToolBlock: React.FC<ToolBlockProps> = memo(
     if (confirm) {
       const command = name === "terminal_execute" ? argStr(args.command) : "";
       if (command) {
-        const cwd = revealHidden(
-          describeCwd(resolveWorkspacePath(argStr(args.cwd), workspaceRoot), workspaceRoot),
-        );
+        const dir = resolveWorkspacePath(argStr(args.cwd), workspaceRoot);
         return (
           <ToolConfirmCard confirm={confirm} title="请求运行命令" allowLabel="运行命令">
-            {cwd && (
-              <div className="tool-confirm-cwd" title={cwd}>
-                在 {cwd} 中运行
+            {dir && (
+              <div className="tool-confirm-cwd" title={revealHidden(dir)}>
+                在{revealHidden(describeCwd(dir, workspaceRoot))}中运行
               </div>
             )}
             <pre className="tool-confirm-command mc-scroll">
@@ -145,7 +145,7 @@ export const ToolBlock: React.FC<ToolBlockProps> = memo(
           type="button"
           className="tool-block-compact"
           aria-expanded={expanded}
-          aria-label={target ? `${label} ${target}` : label}
+          aria-label={[target ? `${label} ${target}` : label, detail].filter(Boolean).join("，")}
           onClick={() => setExpanded(!expanded)}
         >
           <StatusMark status={declined ? "declined" : status} />

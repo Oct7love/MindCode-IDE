@@ -170,6 +170,8 @@ interface Run {
   cancel: (() => void) | null;
   /** 关掉正在等待的工具确认（按取消处理） */
   dismissConfirm: (() => void) | null;
+  /** 会读写项目里的文件：路径都是相对开始时的那个项目 */
+  usesTools: boolean;
 }
 
 /** 工具循环的次数上限 */
@@ -238,6 +240,7 @@ export function useChatEngine(options: ChatEngineOptions) {
       text: "",
       cancel: null,
       dismissConfirm: null,
+      usesTools: false,
     };
     runRef.current = run;
     return run;
@@ -885,6 +888,9 @@ ${thinkingProtocol}`;
       let systemPrompt = getSystemPrompt();
       const modelInfo = MODELS.find((m) => m.id === model) || MODELS[0];
       const tools = getTools();
+      // 是否会使用工具（基于用户选择的主模型）
+      const willUseTools = tools.length > 0 && TOOL_CAPABLE_MODELS.includes(model);
+      run.usesTools = willUseTools;
 
       // @codebase 上下文注入 — 自动收集相关代码
       // 在 Agent 模式下始终注入；在 Chat 模式下当消息包含 @codebase 时注入
@@ -908,9 +914,6 @@ ${thinkingProtocol}`;
         // 收集期间用户可能已经停止，或切到了别的对话
         if (run.stopped || !isCurrent(run)) return false;
       }
-
-      // 先检查是否会使用工具（基于用户选择的主模型）
-      const willUseTools = tools.length > 0 && TOOL_CAPABLE_MODELS.includes(model);
 
       // 不换模型：用户选了哪个模型就用哪个
       const effectiveModel = model;
@@ -998,8 +1001,6 @@ ${thinkingProtocol}`;
       // 所有模式都可以使用工具（工具已按 MODE_TOOLS 过滤），只要模型支持
       // 注意：这里用 effectiveModel 检查，因为路由后的模型也需要支持工具
       const useTools = willUseTools && TOOL_CAPABLE_MODELS.includes(effectiveModel);
-      // 只有 Agent 和 Debug 模式下的危险操作需要确认
-      const requiresConfirm = mode === "agent" || mode === "debug" ? CONFIRMED_TOOLS : [];
       log.debug("模式:", mode, ", 可用工具数:", tools.length, ", 使用工具:", useTools);
 
       /** 写进这次发送所属的对话；已经作废就什么都不写 */
@@ -1205,20 +1206,20 @@ ${thinkingProtocol}`;
           for (const [i, call] of calls.entries()) {
             if (!accepts(run)) break;
             const toolCallId = toolCalls[i].id; // 回给模型的要用它自己给的 id
-            if (requiresConfirm.includes(call.name)) {
+            const refuse = (error: string): void => {
+              updateLastMessageToolCall(call.id, { status: "failed", error }, run.conversationId);
+              apiMessages.push({ role: "tool", toolCallId, content: JSON.stringify({ error }) });
+            };
+            // 模型可能点名一个没给它的工具（例如读到的文件里藏着指令）：没给的一律不执行
+            if (!tools.some((tool) => tool.name === call.name)) {
+              refuse(`当前模式没有提供这个工具：${call.name}`);
+              continue;
+            }
+            if (CONFIRMED_TOOLS.includes(call.name)) {
               const confirmed = await confirmTool(run, call);
               if (!accepts(run)) break; // 等待确认时切走了，状态已经标好
               if (!confirmed) {
-                updateLastMessageToolCall(
-                  call.id,
-                  { status: "failed", error: REJECTED },
-                  run.conversationId,
-                );
-                apiMessages.push({
-                  role: "tool",
-                  toolCallId,
-                  content: JSON.stringify({ error: REJECTED }),
-                });
+                refuse(REJECTED);
                 continue;
               }
             }
@@ -1364,6 +1365,14 @@ ${thinkingProtocol}`;
     resetThinkingState();
     setLoading(false);
   }, [closeInterrupted, setStreamingText, resetThinkingState, setLoading]);
+
+  // 打开了另一个项目：正在用工具的任务到此为止，接着做就会读写到新项目里
+  const projectRef = useRef(workspaceRoot);
+  useEffect(() => {
+    if (projectRef.current === workspaceRoot) return;
+    projectRef.current = workspaceRoot;
+    if (runRef.current?.usesTools) handleStop();
+  }, [workspaceRoot, handleStop]);
 
   return {
     handleSend,

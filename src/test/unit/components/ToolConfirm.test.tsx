@@ -4,7 +4,7 @@
  */
 import React from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import type * as RealService from "../../../renderer/services/agentToolService";
 import { ToolBlock } from "../../../renderer/components/AIPanel/ToolBlock";
 import { ToolTrail } from "../../../renderer/components/AIPanel/ToolTrail";
@@ -41,9 +41,16 @@ const command = (args: Record<string, unknown>, extra: Props = {}): React.ReactE
     {...extra}
   />
 );
-const card = (name: string): Promise<HTMLElement> => screen.findByRole("group", { name });
+/** 卡片刚出现的一小会儿不接受点击；测试里等它过去 */
+const settle = (): void => void vi.advanceTimersByTime(1000);
+const card = async (name: string): Promise<HTMLElement> => {
+  const found = await screen.findByRole("group", { name });
+  settle();
+  return found;
+};
 
 beforeEach(() => {
+  vi.useFakeTimers({ toFake: ["performance"] });
   fs.readFile.mockReset().mockResolvedValue({ success: true, data: "a\nb\nc\n" });
   fs.exists.mockReset().mockResolvedValue({ success: true, data: false });
   fs.writeFile.mockReset();
@@ -55,6 +62,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   cleanup();
+  vi.useRealTimers();
   vi.unstubAllGlobals();
 });
 
@@ -81,8 +89,8 @@ describe("写文件前的确认", () => {
     const allow = screen.getByRole("button", { name: "允许写入" });
     expect(allow.classList.contains("mc-button--primary")).toBe(true);
     fireEvent.click(allow);
+    await waitFor(() => expect(onAllow).toHaveBeenCalledTimes(1));
     fireEvent.click(screen.getByRole("button", { name: "拒绝" }));
-    expect(onAllow).toHaveBeenCalledTimes(1);
     expect(onReject).toHaveBeenCalledTimes(1);
     expect(fs.writeFile).not.toHaveBeenCalled();
   });
@@ -96,13 +104,15 @@ describe("写文件前的确认", () => {
     expect((await card("请求创建文件")).textContent).toContain("空文件");
   });
 
-  it("文件在但读不出来时照实说明，不冒充新文件", async () => {
+  it("文件在但读不出来时照实说明，不冒充新文件；要写入的内容仍然全部列出来", async () => {
     fs.readFile.mockResolvedValue({ success: false, error: "EACCES" });
     fs.exists.mockResolvedValue({ success: true, data: true });
     render(write());
     const root = await card("请求写入文件");
-    expect(root.textContent).toContain("读不到现在的内容，没法显示差异");
-    expect(root.querySelector(".diff-view")).toBeNull();
+    expect(root.textContent).toContain("读不到现在的内容");
+    expect(root.querySelector(".diff-stat")).toBeNull();
+    const shown = [...root.querySelectorAll(".diff-text")].map((el) => el.textContent);
+    expect(shown).toEqual(["a", "B", "c"]);
   });
 
   it("以确认时磁盘上的内容为准：写完之后差异不变，也不再去读（那时读到的已经是新内容）", async () => {
@@ -148,7 +158,7 @@ describe("执行命令前的确认", () => {
     const line = `node scripts/check.js ${"--flag ".repeat(30)}--last`;
     render(command({ command: line }));
     const root = await card("请求运行命令");
-    expect(root.querySelector(".tool-confirm-cwd")?.textContent).toBe("在 task-board 中运行");
+    expect(root.querySelector(".tool-confirm-cwd")?.textContent).toBe("在项目根目录中运行");
     expect(root.querySelector(".tool-confirm-command")?.textContent).toBe(`$ ${line}`);
     expect(screen.getByRole("button", { name: "运行命令" })).toBeTruthy();
   });
@@ -164,8 +174,6 @@ describe("执行命令前的确认", () => {
   it.each([
     ["工作区里的目录写相对路径", "packages/core", "packages/core"],
     ["绝对路径但在工作区里", "/ws/task-board/packages/core/", "packages/core"],
-    ["就是工作区", "/ws/task-board", "task-board"],
-    ["写成点的工作区", "./", "task-board"],
     ["根目录不能写成工作区", "/", "/"],
     ["绕出工作区的相对路径写出完整路径", "../../etc", "/ws/task-board/../../etc"],
     ["多余的斜杠和点不影响", "/ws/task-board//packages/./core", "packages/core"],
@@ -178,6 +186,19 @@ describe("执行命令前的确认", () => {
     render(command({ command: "npm test", cwd }));
     const root = await card("请求运行命令");
     expect(root.querySelector(".tool-confirm-cwd")?.textContent).toBe(`在 ${shown} 中运行`);
+  });
+
+  it("根目录不写成文件夹的名字：根目录 app 和它里面的 app 要分得开", async () => {
+    useFileStore.setState({ workspaceRoot: "/ws/app" });
+    const where = async (cwd: string): Promise<(string | null | undefined)[]> => {
+      cleanup();
+      render(command({ command: "ls", cwd }));
+      const line = (await card("请求运行命令")).querySelector(".tool-confirm-cwd");
+      return [line?.textContent, line?.getAttribute("title")];
+    };
+    expect(await where("./")).toEqual(["在项目根目录中运行", "/ws/app/./"]);
+    expect(await where("/ws/app")).toEqual(["在项目根目录中运行", "/ws/app"]);
+    expect(await where("app")).toEqual(["在 app 中运行", "/ws/app/app"]);
   });
 });
 
@@ -205,10 +226,10 @@ describe("卡片上写的目录就是执行时用的目录", () => {
 
     render(command({ command: "ls", cwd }));
     const text = (await card("请求运行命令")).querySelector(".tool-confirm-cwd")?.textContent ?? "";
-    const shown = text.replace(/^在 | 中运行$/g, "");
-    // 写成相对路径或工作区名时，换回绝对路径必须和执行时的是同一个目录
+    const shown = text.replace(/^在 ?| ?中运行$/g, "");
+    // 写成相对路径或项目根目录时，换回绝对路径必须和执行时的是同一个目录
     let absolute = `/ws/task-board/${shown}`;
-    if (shown === "task-board") absolute = "/ws/task-board";
+    if (shown === "项目根目录") absolute = "/ws/task-board";
     else if (shown.startsWith("/")) absolute = shown;
     const tidy = (path: string): string =>
       `/${path
@@ -291,6 +312,84 @@ describe("步骤收起时的确认", () => {
     ];
     render(<ToolTrail calls={calls} active confirm={confirm} />);
     expect(await card("请求运行命令")).toBeTruthy();
+  });
+
+  it("后面跟着写文件时也看得见：写文件另起一段，前一段不能因此收起", async () => {
+    const step = (id: string, name: string, args: object, status = "success"): ToolCallStatus =>
+      ({ id, name, args, status }) as ToolCallStatus;
+    const calls = [
+      step("r1", "workspace_readFile", { path: "a.ts" }),
+      step("r2", "workspace_readFile", { path: "b.ts" }),
+      step("t1", "terminal_execute", { command: "npm install zod" }, "pending"),
+      step("w1", "workspace_writeFile", { path: "a.ts", content: "x" }, "pending"),
+    ];
+    render(<ToolTrail calls={calls} active confirm={confirm} />);
+    expect(await card("请求运行命令")).toBeTruthy();
+  });
+
+  it("只有正在问的那一步能决定，排在后面的不能提前放行", async () => {
+    const run = (id: string, line: string): ToolCallStatus =>
+      ({
+        id,
+        name: "terminal_execute",
+        args: { command: line },
+        status: "pending",
+      }) as ToolCallStatus;
+    render(<ToolTrail calls={[run("t1", "ls"), run("t2", "rm x")]} active confirm={confirm} />);
+    expect((await card("请求运行命令")).textContent).toContain("$ ls");
+    expect(screen.getAllByRole("button", { name: "运行命令" })).toHaveLength(1);
+  });
+});
+
+describe("看清楚了才能放行", () => {
+  it("卡片刚出现时的点击不算：连点第一条命令，不会把同一位置上刚出现的下一条也放行", async () => {
+    render(command({ command: "git push --force" }));
+    await screen.findByRole("group", { name: "请求运行命令" });
+    const allow = screen.getByRole("button", { name: "运行命令" });
+    vi.advanceTimersByTime(450);
+    fireEvent.click(allow);
+    expect(onAllow).not.toHaveBeenCalled();
+    settle();
+    fireEvent.click(allow);
+    expect(onAllow).toHaveBeenCalledTimes(1);
+  });
+
+  it("等待期间文件被改过：不放行，换成最新的差异再问一次", async () => {
+    render(write());
+    const root = await card("请求写入文件");
+    expect(root.textContent).not.toContain("刚加的一行");
+    fs.readFile.mockResolvedValue({ success: true, data: "a\nb\nc\n刚加的一行\n" });
+    fireEvent.click(screen.getByRole("button", { name: "允许写入" }));
+    expect(await screen.findByText("刚加的一行")).toBeTruthy();
+    expect(screen.getByText(/刚刚被改过/)).toBeTruthy();
+    expect(onAllow).not.toHaveBeenCalled();
+    // 差异换过以后同样要留出看的时间
+    fireEvent.click(screen.getByRole("button", { name: "允许写入" }));
+    await Promise.resolve();
+    expect(onAllow).not.toHaveBeenCalled();
+    settle();
+    fireEvent.click(screen.getByRole("button", { name: "允许写入" }));
+    await waitFor(() => expect(onAllow).toHaveBeenCalledTimes(1));
+  });
+
+  it("核对期间卡片已经关掉（按了停止）：不再放行", async () => {
+    const view = render(write());
+    await card("请求写入文件");
+    let answer: (value: unknown) => void = () => undefined;
+    fs.readFile.mockImplementation(() => new Promise((resolve) => (answer = resolve)));
+    fireEvent.click(screen.getByRole("button", { name: "允许写入" }));
+    view.unmount();
+    await act(async () => answer({ success: true, data: "a\nb\nc\n" }));
+    expect(onAllow).not.toHaveBeenCalled();
+  });
+});
+
+describe("读屏软件听到的", () => {
+  it("步骤的名称里带上“已拒绝”“等待确认”这些状态", () => {
+    render(command({ command: "ls" }, { confirm: undefined, status: "failed", error: "用户取消" }));
+    render(command({ command: "ls" }, { confirm: undefined }));
+    const names = screen.getAllByRole("button").map((b) => b.getAttribute("aria-label"));
+    expect(names).toEqual(["终端 ls，已拒绝", "终端 ls，等待确认"]);
   });
 });
 

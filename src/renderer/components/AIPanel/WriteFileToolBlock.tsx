@@ -2,6 +2,7 @@
  * WriteFileToolBlock - 一次写文件：等待确认、确认、写入中、写完之后都是这一个组件。
  *
  * 确认时读一次磁盘上的内容，之后的差异一直以它为准：写完再去读，读到的已经是新内容了。
+ * 点允许时再核对一遍：等待期间文件被改过的话，换成最新的差异重新问，不能拿旧的差异放行。
  */
 import React, { memo, useEffect, useMemo, useState } from "react";
 import { useFileStore, type ToolCallStatus } from "../../stores";
@@ -43,8 +44,17 @@ function readFromCheckpoint(path: string): Before {
   return oldest ? { kind: "text", text: oldest.originalContent } : { kind: "unknown" };
 }
 
-function useContentBefore(path: string, asking: boolean, finished: boolean): Before {
+const sameContent = (a: Before, b: Before): boolean =>
+  a.kind === "text" && b.kind === "text" ? a.text === b.text : a.kind === b.kind;
+
+function useContentBefore(
+  path: string,
+  asking: boolean,
+  finished: boolean,
+): { before: Before; changed: boolean; recheck: () => Promise<boolean> } {
   const [before, setBefore] = useState<Before>({ kind: "loading" });
+  /** 等待确认期间文件被改过，现在的差异是重新比的 */
+  const [changed, setChanged] = useState(false);
   /** 一挂载就已经执行过，还是在眼前走完整个过程：取原内容的地方不同 */
   const [restored] = useState(finished);
 
@@ -63,7 +73,15 @@ function useContentBefore(path: string, asking: boolean, finished: boolean): Bef
     };
   }, [path, asking, restored]);
 
-  return before;
+  const recheck = async (): Promise<boolean> => {
+    const now = await readFromDisk(path);
+    if (sameContent(now, before)) return true;
+    setBefore(now);
+    setChanged(true);
+    return false;
+  };
+
+  return { before, changed, recheck };
 }
 
 const WriteIcon = toolIcon("workspace_writeFile");
@@ -83,7 +101,11 @@ export const WriteFileToolBlock: React.FC<WriteFileToolBlockProps> = memo(
     const filePath = revealHidden(rawPath);
     const workspaceRoot = useFileStore((state) => state.workspaceRoot);
     const fullPath = resolveWorkspacePath(rawPath, workspaceRoot);
-    const before = useContentBefore(fullPath, Boolean(confirm), status !== "pending");
+    const { before, changed, recheck } = useContentBefore(
+      fullPath,
+      Boolean(confirm),
+      status !== "pending",
+    );
     const oldContent = before.kind === "text" ? before.text : "";
     const lines = useMemo(() => diffLines(oldContent, newContent), [oldContent, newContent]);
 
@@ -129,6 +151,7 @@ export const WriteFileToolBlock: React.FC<WriteFileToolBlockProps> = memo(
           confirm={confirm}
           title={isNew ? "请求创建文件" : "请求写入文件"}
           allowLabel="允许写入"
+          recheck={recheck}
         >
           <div className="tool-confirm-file">
             <div className="tool-confirm-file-bar" title={filePath}>
@@ -147,10 +170,13 @@ export const WriteFileToolBlock: React.FC<WriteFileToolBlockProps> = memo(
                 />
               )}
             </div>
-            {before.kind === "unknown" && (
-              <p className="tool-confirm-note">读不到现在的内容，没法显示差异</p>
+            {changed && (
+              <p className="tool-confirm-note">这个文件刚刚被改过，下面换成了最新的差异</p>
             )}
-            {before.kind !== "unknown" && (lines.length > 0 || !isNew) && (
+            {before.kind === "unknown" && (
+              <p className="tool-confirm-note">读不到现在的内容，下面是要写入的全部内容</p>
+            )}
+            {(lines.length > 0 || before.kind === "text") && (
               <DiffView before={oldContent} after={newContent} maxHeight={180} />
             )}
           </div>
