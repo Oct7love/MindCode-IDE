@@ -1,5 +1,5 @@
 /**
- * 调试工具行：没有会话时是“启动”，有会话时是继续 / 暂停、单步、重启、停止；最右边是刷新。
+ * 调试工具行：没有会话时是“开始调试”（面板里唯一的启动按钮），有会话时是继续 / 暂停、单步、重启、停止；最右边是刷新。
  * 提示里不写快捷键：这些操作还没有绑定按键（F5 只是打开本面板，F11 是全屏）。
  */
 
@@ -98,9 +98,13 @@ export const DebugToolbar: React.FC<DebugToolbarProps> = ({
           <ToolButton label="停止" icon={McIcons.Stop} onClick={onStop} className="debug-stop" />
         </>
       ) : (
-        <button type="button" className="mc-button" onClick={onStart} disabled={starting}>
-          <McIcons.Debug size={14} />
-          启动
+        <button
+          type="button"
+          className="mc-button mc-button--primary"
+          onClick={onStart}
+          disabled={starting}
+        >
+          {starting ? "正在启动…" : "开始调试"}
         </button>
       )}
       <ToolButton

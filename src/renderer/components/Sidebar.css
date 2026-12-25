@@ -37,6 +37,17 @@
   overflow-y: auto;
 }
 
+.explorer-pane {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.explorer-pane[hidden] {
+  display: none;
+}
+
 /* 工作区名一行：悬停侧栏时右侧浮现操作按钮 */
 .tree-header {
   flex-shrink: 0;

@@ -236,14 +236,6 @@ export const DebugPanel: React.FC = () => {
           <div className="debug-empty">
             <McIcons.Debug size={20} className="debug-empty-icon" />
             <p className="debug-empty-text">没有正在进行的调试</p>
-            <button
-              type="button"
-              className="mc-button mc-button--primary"
-              onClick={handleStart}
-              disabled={starting}
-            >
-              {starting ? "正在启动…" : "开始调试"}
-            </button>
           </div>
         )}
         {!showSessionEmpty && selectedPanel === "variables" && (

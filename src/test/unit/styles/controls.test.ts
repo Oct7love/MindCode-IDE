@@ -64,4 +64,18 @@ describe("通用控件", () => {
     expect(box).toContain("border-radius: var(--mc-radius-xl)");
     expect(box).toContain("padding: var(--mc-space-5)");
   });
+
+  it("提交说明随内容增高，没有原生的拖拽角；“提交”占满这一行剩下的宽度", () => {
+    const git = "src/renderer/components/GitPanel.css";
+    const field = rule(git, ".git-commit-input");
+    expect(field).toContain("field-sizing: content");
+    expect(field).toContain("resize: none");
+    expect(rule(git, ".git-commit-actions > .mc-button--primary")).toContain("flex: 1");
+  });
+
+  it("搜索与替换两个输入框之间留 6px，焦点框不会碰到一起", () => {
+    expect(rule("src/renderer/components/SearchPanel.css", ".search-fields")).toContain(
+      "gap: var(--mc-space-1-5)",
+    );
+  });
 });

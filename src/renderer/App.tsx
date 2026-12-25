@@ -555,7 +555,8 @@ const App: React.FC = () => {
           >
             <div className="sidebar-title">{SIDEBAR_TITLES[tab]}</div>
             <div className="sidebar-body">
-              {tab === "files" && (
+              {/* 资源管理器一直挂着，只是在别的页签下隐藏：切走再切回，展开的文件夹和滚动位置都还在 */}
+              <div className="explorer-pane" hidden={tab !== "files"}>
                 <Explorer
                   workspaceRoot={workspace.workspaceRoot}
                   workspaceName={workspace.workspaceName}
@@ -576,7 +577,7 @@ const App: React.FC = () => {
                     requestGitRefresh();
                   }}
                 />
-              )}
+              </div>
               {tab === "git" && <GitPanel workspacePath={workspace.workspaceRoot} />}
               {tab === "search" && (
                 <SearchPanel workspacePath={workspace.workspaceRoot} onOpenFile={openFileAt} />

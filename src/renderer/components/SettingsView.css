@@ -31,11 +31,7 @@
 }
 
 .settings-item {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: var(--mc-space-3);
-  padding: var(--mc-space-2) 0;
+  padding: var(--mc-space-2) 0 var(--mc-space-3);
   border-bottom: 1px solid var(--mc-border-subtle);
 }
 
@@ -43,9 +39,13 @@
   border-bottom: 0;
 }
 
-.settings-item-text {
-  flex: 1;
-  min-width: 0;
+/* 标题和控件一行，说明在下面占满整行：侧栏很窄，左右分栏会把说明挤成一个字一行 */
+.settings-item-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--mc-space-3);
+  min-height: 24px;
 }
 
 .settings-item-label {
@@ -71,17 +71,18 @@
   white-space: nowrap;
 }
 
-.settings-item .mc-switch {
-  margin-top: 1px;
-}
-
 .settings-number {
   flex-shrink: 0;
-  width: 56px;
+  width: 48px;
   height: 24px;
-  padding: 0 var(--mc-space-2);
+  padding: 0 var(--mc-space-1);
+  text-align: center;
   font-family: var(--mc-font-mono);
   font-size: var(--mc-fs-sm);
+}
+
+.settings-number::-webkit-inner-spin-button {
+  display: none;
 }
 
 .settings-select {

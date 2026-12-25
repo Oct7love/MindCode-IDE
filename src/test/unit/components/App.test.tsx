@@ -125,6 +125,25 @@ describe("App 窄窗口下的面板", () => {
     expect(document.querySelector(".sidebar-title")?.textContent).toBe("搜索");
   });
 
+  it("切到别的侧栏再切回来，资源管理器还是原来那一个：展开的文件夹不会全收起来", async () => {
+    render(<App />);
+    await act(async () => {
+      await menuHandler()("menu:showExplorer");
+    });
+    const before = document.querySelector(".explorer-pane");
+    expect(before?.hasAttribute("hidden")).toBe(false);
+    await act(async () => {
+      await menuHandler()("menu:showSearch");
+    });
+    expect(before?.isConnected).toBe(true);
+    expect(before?.hasAttribute("hidden")).toBe(true);
+    await act(async () => {
+      await menuHandler()("menu:showExplorer");
+    });
+    expect(document.querySelector(".explorer-pane")).toBe(before);
+    expect(before?.hasAttribute("hidden")).toBe(false);
+  });
+
   it("按 F5 切到调试页签时，侧栏会显示出来", async () => {
     render(<App />);
     await act(async () => {

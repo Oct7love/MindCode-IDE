@@ -59,12 +59,13 @@
   display: block;
   width: 100%;
   min-height: 48px;
-  max-height: 160px;
+  max-height: 160px; /* 随内容增高，到这里为止 */
+  field-sizing: content;
   padding: var(--mc-space-1-5) 28px var(--mc-space-1-5) var(--mc-space-2);
   font-family: var(--mc-font-sans);
   font-size: var(--mc-fs-sm);
   line-height: 1.5;
-  resize: vertical;
+  resize: none;
 }
 
 .git-generate {
@@ -79,8 +80,11 @@
 
 .git-commit-actions {
   display: flex;
-  justify-content: flex-end;
-  gap: var(--mc-space-2);
+  gap: var(--mc-space-1-5);
+}
+
+.git-commit-actions > .mc-button--primary {
+  flex: 1;
 }
 
 .git-error {
@@ -155,22 +159,23 @@
   white-space: nowrap;
 }
 
-/* 行内操作：平时不占视线，悬停或键盘聚焦到这一行时出现 */
+/* 行内操作：悬停或键盘聚焦到这一行时出现。平时宽度为 0，不占目录的位置，但键盘仍然能聚焦到 */
 .git-file-actions {
   flex-shrink: 0;
   display: flex;
+  width: 0;
   margin-left: auto;
-  opacity: 0;
+  overflow: hidden;
 }
 
 .git-file-item:hover .git-file-actions,
 .git-file-item:focus-within .git-file-actions {
-  opacity: 1;
+  width: auto;
 }
 
 .git-status {
   flex-shrink: 0;
-  width: 12px;
+  width: 14px;
   color: var(--mc-warning);
   font-size: var(--mc-fs-xs);
   font-weight: 600;

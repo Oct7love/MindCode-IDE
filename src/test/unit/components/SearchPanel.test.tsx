@@ -100,6 +100,24 @@ describe("SearchPanel", () => {
     expect(onOpenFile).toHaveBeenCalledWith("/ws/src/index.ts", "index.ts", { line: 9, column: 8 });
   });
 
+  it("同一行命中两次只显示一行，两处都高亮，数量仍按命中次数算", async () => {
+    const text = "function DueBadge({ dueAt }: { dueAt: number })";
+    fsApi.searchInFiles.mockResolvedValue({
+      success: true,
+      data: [match("src/a.tsx", 3, text, 20), match("src/a.tsx", 3, text, 31)],
+    });
+    const container = renderPanel();
+    await search("dueAt");
+    expect(screen.getByText("2 个结果，1 个文件")).toBeTruthy();
+    const rows = [...container.querySelectorAll(".search-match")];
+    expect(rows).toHaveLength(1);
+    expect(rows[0].querySelectorAll(".search-hit")).toHaveLength(2);
+    // 侧栏很窄：从命中的词附近开始显示
+    expect(rows[0].querySelector(".search-match-text")?.textContent?.startsWith("…")).toBe(true);
+    fireEvent.click(rows[0]);
+    expect(onOpenFile).toHaveBeenCalledWith("/ws/src/a.tsx", "a.tsx", { line: 3, column: 20 });
+  });
+
   it("点文件行收起 / 展开它的结果", async () => {
     renderPanel();
     await search("hello");

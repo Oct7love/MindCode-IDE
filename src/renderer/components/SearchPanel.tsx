@@ -8,6 +8,7 @@ import type { EncodingId } from "../../shared/types/encoding";
 import type { SearchMatch } from "../../shared/types/ipc";
 import { useFileStore } from "../stores";
 import { McIcons } from "./McIcons";
+import { excerpt } from "./searchExcerpt";
 import "./SearchPanel.css";
 
 const MAX_RESULTS = 200;
@@ -64,6 +65,11 @@ function groupByFile(hits: SearchMatch[]): FileResult[] {
     entry.matches.push(hit);
   }
   return Array.from(map.values());
+}
+
+/** 同一行里的多次命中只显示一行，点了去第一处；命中次数仍照实计 */
+function oncePerLine(matches: SearchMatch[]): SearchMatch[] {
+  return matches.filter((m, i) => i === 0 || matches[i - 1].line !== m.line);
 }
 
 export const SearchPanel: React.FC<Props> = ({ workspacePath, onOpenFile }) => {
@@ -361,17 +367,21 @@ export const SearchPanel: React.FC<Props> = ({ workspacePath, onOpenFile }) => {
                 <span className="search-file-count">{file.matches.length}</span>
               </button>
               {isOpen &&
-                file.matches.map((m, i) => (
+                oncePerLine(file.matches).map((m) => (
                   <button
                     type="button"
-                    key={i}
+                    key={m.line}
                     className="search-match"
                     title={`第 ${m.line} 行`}
                     onClick={() => open(file, m)}
                   >
                     <span className="search-match-line">{m.line}</span>
                     <span className="search-match-text">
-                      {highlight(m.text.trim().slice(0, 120), searchedQuery, caseSensitive)}
+                      {highlight(
+                        excerpt(m.text.trim(), searchedQuery),
+                        searchedQuery,
+                        caseSensitive,
+                      )}
                     </span>
                   </button>
                 ))}

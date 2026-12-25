@@ -73,6 +73,17 @@ describe("SettingsView", () => {
     expect(iconGlyphs(text)).toEqual([]);
   });
 
+  it("标题和控件在同一行，说明与键名在下面占满整行，不被控件挤窄", () => {
+    const { container } = render(<SettingsView />);
+    for (const item of container.querySelectorAll(".settings-item")) {
+      const [head, desc, key] = [...item.children];
+      expect(head.querySelector("button, input, select")).toBeTruthy();
+      expect(head.querySelector(".settings-item-label")).toBeTruthy();
+      expect(desc.className).toBe("settings-item-desc");
+      expect(key.className).toBe("settings-item-key");
+    }
+  });
+
   it("读到已保存的值后显示出来", async () => {
     settings.get.mockImplementation(async (id: string) =>
       id === "editor.wordWrap" ? true : undefined,

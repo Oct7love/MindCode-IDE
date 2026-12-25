@@ -70,12 +70,14 @@ describe("DebugPanel：没有调试会话", () => {
     expect(iconGlyphs(text)).toEqual([]);
   });
 
-  it("只有一处空状态，“开始调试”是面板里唯一的主按钮，点击后启动调试", async () => {
+  it("只有一处空状态；整个面板只有一个启动按钮，在工具行里", async () => {
     const container = await renderPanel();
     expect(screen.getByText("没有正在进行的调试")).toBeTruthy();
     expect(screen.queryByText("当前作用域没有变量")).toBeNull();
     const start = screen.getByRole("button", { name: "开始调试" });
-    expect([...container.querySelectorAll(".mc-button--primary")]).toEqual([start]);
+    expect([...container.querySelectorAll(".mc-button")]).toEqual([start]);
+    expect(start.classList.contains("mc-button--primary")).toBe(true);
+    expect(container.querySelector(".debug-toolbar")?.contains(start)).toBe(true);
     fireEvent.click(start);
     await waitFor(() =>
       expect(debug.start).toHaveBeenCalledWith(
@@ -84,22 +86,13 @@ describe("DebugPanel：没有调试会话", () => {
     );
   });
 
-  it("工具行的“启动”是次级按钮，同样启动调试", async () => {
-    await renderPanel();
-    const start = screen.getByRole("button", { name: "启动" });
-    expect(start.classList.contains("mc-button")).toBe(true);
-    expect(start.classList.contains("mc-button--primary")).toBe(false);
-    fireEvent.click(start);
-    await waitFor(() => expect(debug.start).toHaveBeenCalledTimes(1));
-  });
-
   it("启动失败时说明原因，再次启动成功后说明消失", async () => {
     debug.start.mockResolvedValueOnce({ success: false, error: "请先打开工作区后再启动调试" });
     await renderPanel();
-    fireEvent.click(screen.getByRole("button", { name: "启动" }));
+    fireEvent.click(screen.getByRole("button", { name: "开始调试" }));
     const alert = await screen.findByRole("alert");
     expect(alert.textContent).toBe("启动失败：请先打开工作区后再启动调试");
-    fireEvent.click(screen.getByRole("button", { name: "启动" }));
+    fireEvent.click(screen.getByRole("button", { name: "开始调试" }));
     await waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
   });
 
@@ -110,19 +103,17 @@ describe("DebugPanel：没有调试会话", () => {
     expect((await screen.findByRole("alert")).textContent).toBe("启动失败：IPC 通道已关闭");
   });
 
-  it("启动过程中两个启动按钮都不可用，结束后恢复", async () => {
+  it("启动过程中按钮不可用并写明正在启动，结束后恢复", async () => {
     let finish: (value: { success: boolean }) => void = () => {};
     debug.start.mockReturnValueOnce(new Promise((resolve) => (finish = resolve)));
     await renderPanel();
-    const toolbarStart = screen.getByRole("button", { name: "启动" }) as HTMLButtonElement;
-    const emptyStart = screen.getByRole("button", { name: "开始调试" }) as HTMLButtonElement;
-    fireEvent.click(emptyStart);
-    await waitFor(() => expect(toolbarStart.disabled).toBe(true));
-    expect(emptyStart.disabled).toBe(true);
-    expect(emptyStart.textContent).toBe("正在启动…");
+    const start = screen.getByRole<HTMLButtonElement>("button", { name: "开始调试" });
+    fireEvent.click(start);
+    await waitFor(() => expect(start.disabled).toBe(true));
+    expect(start.textContent).toBe("正在启动…");
     finish({ success: false });
-    await waitFor(() => expect(toolbarStart.disabled).toBe(false));
-    expect(emptyStart.textContent).toBe("开始调试");
+    await waitFor(() => expect(start.disabled).toBe(false));
+    expect(start.textContent).toBe("开始调试");
     expect(debug.start).toHaveBeenCalledTimes(1);
   });
 
@@ -180,7 +171,7 @@ describe("DebugPanel：有调试会话", () => {
     expect(debug.stepOut).toHaveBeenCalledWith("s1");
     expect(screen.getByText("已暂停")).toBeTruthy();
     expect(container.textContent).not.toContain("paused");
-    expect(screen.queryByRole("button", { name: "启动" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "开始调试" })).toBeNull();
     expect(iconGlyphs(container.textContent ?? "")).toEqual([]);
     fireEvent.click(screen.getByRole("button", { name: "停止" }));
     await waitFor(() => expect(debug.stop).toHaveBeenCalledWith("s1"));

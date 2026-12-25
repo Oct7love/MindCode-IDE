@@ -191,12 +191,12 @@ export const SettingsView: React.FC<{ workspacePath?: string | null }> = () => {
         {shown.length === 0 && <div className="settings-empty">没有匹配的设置</div>}
         {shown.map((s) => (
           <div key={s.id} className="settings-item">
-            <div className="settings-item-text">
-              <div className="settings-item-label">{s.label}</div>
-              <div className="settings-item-desc">{s.desc}</div>
-              <div className="settings-item-key">{s.id}</div>
+            <div className="settings-item-head">
+              <span className="settings-item-label">{s.label}</span>
+              <SettingControl item={s} onSave={save} />
             </div>
-            <SettingControl item={s} onSave={save} />
+            <div className="settings-item-desc">{s.desc}</div>
+            <div className="settings-item-key">{s.id}</div>
           </div>
         ))}
       </div>
