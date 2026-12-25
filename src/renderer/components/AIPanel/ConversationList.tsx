@@ -12,13 +12,15 @@ interface ConversationListProps {
 interface ConversationItemProps {
   conversation: Conversation;
   isActive: boolean;
+  /** 这个对话正在生成回复 */
+  isGenerating: boolean;
   onSelect: () => void;
   onDelete: () => void;
   onRename: (title: string) => void;
 }
 
 const ConversationItem: React.FC<ConversationItemProps> = memo(
-  ({ conversation, isActive, onSelect, onDelete, onRename }) => {
+  ({ conversation, isActive, isGenerating, onSelect, onDelete, onRename }) => {
     const [isEditing, setIsEditing] = useState(false);
     const [editTitle, setEditTitle] = useState(conversation.title);
     const inputRef = useRef<HTMLInputElement>(null);
@@ -97,7 +99,12 @@ const ConversationItem: React.FC<ConversationItemProps> = memo(
           </div>
           {preview && <div className="conv-item-preview">{preview}</div>}
         </div>
-        <button className="conv-item-delete" onClick={handleDeleteClick} title="删除对话">
+        <button
+          className="conv-item-delete"
+          onClick={handleDeleteClick}
+          disabled={isGenerating}
+          title={isGenerating ? "回复还在生成，停止后才能删除" : "删除对话"}
+        >
           <svg viewBox="0 0 16 16" width="14" height="14" fill="currentColor">
             <path d="M5.5 5.5A.5.5 0 016 6v6a.5.5 0 01-1 0V6a.5.5 0 01.5-.5zm2.5 0a.5.5 0 01.5.5v6a.5.5 0 01-1 0V6a.5.5 0 01.5-.5zm3 .5a.5.5 0 00-1 0v6a.5.5 0 001 0V6z" />
             <path
@@ -117,6 +124,7 @@ export const ConversationList: React.FC<ConversationListProps> = memo(({ isOpen,
     activeConversationId,
     createConversation,
     switchConversation,
+    isLoading,
     deleteConversation,
     renameConversation,
     clearConversation,
@@ -212,6 +220,7 @@ export const ConversationList: React.FC<ConversationListProps> = memo(({ isOpen,
                 key={conv.id}
                 conversation={conv}
                 isActive={conv.id === activeConversationId}
+                isGenerating={isLoading && conv.id === activeConversationId}
                 onSelect={() => handleSelect(conv.id)}
                 onDelete={() => handleDelete(conv.id)}
                 onRename={(title) => handleRename(conv.id, title)}

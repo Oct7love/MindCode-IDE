@@ -179,9 +179,14 @@ interface AIActions {
   deleteConversation: (id: string) => void;
   renameConversation: (id: string, title: string) => void;
   clearConversation: (id: string) => void;
-  addMessage: (message: Omit<Message, "id" | "timestamp">) => void;
-  updateLastMessage: (content: string, extra?: Partial<Message>) => void;
-  updateLastMessageToolCall: (toolCallId: string, update: Partial<ToolCallStatus>) => void;
+  // 下面三个都可以指定写进哪个对话；不传就是当前激活的对话
+  addMessage: (message: Omit<Message, "id" | "timestamp">, conversationId?: string) => void;
+  updateLastMessage: (content: string, extra?: Partial<Message>, conversationId?: string) => void;
+  updateLastMessageToolCall: (
+    toolCallId: string,
+    update: Partial<ToolCallStatus>,
+    conversationId?: string,
+  ) => void;
   deleteLastMessage: () => void;
   getCurrentConversation: () => Conversation | undefined;
   setPlan: (plan: Plan | null) => void;
@@ -405,7 +410,7 @@ export const useAIStore = create<AIState & AIActions>((set, get) => {
         return { conversations: newConversations };
       }),
 
-    addMessage: (message) =>
+    addMessage: (message, conversationId) =>
       set((state) => {
         const msg: Message = {
           ...message,
@@ -413,7 +418,7 @@ export const useAIStore = create<AIState & AIActions>((set, get) => {
           timestamp: new Date(),
           mode: message.mode || state.mode,
         };
-        const activeId = state.activeConversationId;
+        const activeId = conversationId ?? state.activeConversationId;
         const idx = state.conversations.findIndex((c) => c.id === activeId);
         if (idx === -1) return {};
         const conv = state.conversations[idx];
@@ -428,9 +433,9 @@ export const useAIStore = create<AIState & AIActions>((set, get) => {
         return { conversations: newConversations };
       }),
 
-    updateLastMessage: (content, extra) =>
+    updateLastMessage: (content, extra, conversationId) =>
       set((state) => {
-        const activeId = state.activeConversationId;
+        const activeId = conversationId ?? state.activeConversationId;
         const idx = state.conversations.findIndex((c) => c.id === activeId);
         if (idx === -1) return {};
         const conv = state.conversations[idx];
@@ -443,17 +448,19 @@ export const useAIStore = create<AIState & AIActions>((set, get) => {
         return { conversations: newConversations };
       }),
 
-    updateLastMessageToolCall: (toolCallId, update) =>
+    updateLastMessageToolCall: (toolCallId, update, conversationId) =>
       set((state) => {
-        const activeId = state.activeConversationId;
+        const activeId = conversationId ?? state.activeConversationId;
         const idx = state.conversations.findIndex((c) => c.id === activeId);
         if (idx === -1) return {};
         const conv = state.conversations[idx];
         const msgs = [...conv.messages];
-        if (msgs.length > 0 && msgs[msgs.length - 1].toolCalls) {
-          msgs[msgs.length - 1] = {
-            ...msgs[msgs.length - 1],
-            toolCalls: msgs[msgs.length - 1].toolCalls!.map((tc) =>
+        // 按调用 id 找消息：工具执行期间后面可能已经追加了排队的消息
+        const at = msgs.findIndex((m) => m.toolCalls?.some((tc) => tc.id === toolCallId));
+        if (at !== -1) {
+          msgs[at] = {
+            ...msgs[at],
+            toolCalls: msgs[at].toolCalls!.map((tc) =>
               tc.id === toolCallId ? { ...tc, ...update } : tc,
             ),
           };
