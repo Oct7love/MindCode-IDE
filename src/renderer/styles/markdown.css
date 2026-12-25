@@ -187,6 +187,10 @@ ol.md-list {
   animation: code-block-spin 1s linear infinite;
 }
 
+.code-block-toggle svg.flip {
+  transform: rotate(180deg);
+}
+
 @keyframes code-block-spin {
   to {
     transform: rotate(360deg);
@@ -399,6 +403,10 @@ ol.md-list {
 .md-table td {
   min-width: 56px;
   line-height: 1.5;
+}
+
+.md-table .inline-code {
+  white-space: nowrap;
 }
 
 .md-table tr:last-child td {

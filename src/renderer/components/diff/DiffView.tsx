@@ -3,6 +3,7 @@
  */
 import React, { memo, useMemo, useState } from "react";
 import { diffLines, foldUnchanged, type DiffFold, type DiffLine } from "../../utils/lineDiff";
+import { revealHidden } from "../../utils/revealHidden";
 import { McIcons } from "../McIcons";
 import "./DiffView.css";
 
@@ -60,7 +61,7 @@ const Row: React.FC<{ line?: DiffLine; number?: number }> = ({ line, number }) =
       <span className="diff-num">{number ?? ""}</span>
       <span className="diff-sign">{line ? SIGNS[line.type] : ""}</span>
     </span>
-    <span className="diff-text">{line?.text ?? ""}</span>
+    <span className="diff-text">{revealHidden(line?.text ?? "")}</span>
   </div>
 );
 
@@ -93,7 +94,7 @@ export const DiffView: React.FC<DiffViewProps> = memo(
     const total = view === "split" ? pairs.length : rows.length;
 
     const side = (which: "left" | "right"): React.ReactElement => (
-      <div className="diff-side">
+      <div className="diff-side mc-scroll">
         <div className="diff-rows">
           {pairs.slice(0, limit).map((row, i) => {
             if (row.type === "fold") return <Fold key={i} fold={row} onOpen={() => open(row)} />;
@@ -111,7 +112,7 @@ export const DiffView: React.FC<DiffViewProps> = memo(
     const style = { maxHeight, "--diff-digits": digits } as React.CSSProperties;
 
     return (
-      <div className={`diff-view diff-view--${view}`} style={style}>
+      <div className={`diff-view diff-view--${view} mc-scroll`} style={style}>
         {view === "split" ? (
           <>
             {side("left")}

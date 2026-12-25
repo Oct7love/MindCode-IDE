@@ -1,4 +1,4 @@
-/* 逐行差异。底色与编辑器一致，行高 20px；整块一起横向滚动，行号留在左侧 */
+/* 逐行差异。底色与编辑器一致，行高 20px；整块一起横向滚动（滚动条见 .mc-scroll），行号留在左侧 */
 .diff-view {
   position: relative;
   background: var(--mc-bg-editor);
@@ -7,26 +7,6 @@
   font-size: var(--mc-fs-sm);
   line-height: 20px;
   overflow: auto;
-}
-
-/* 细滚动条一直显示：代码超出宽度时，这是唯一的提示。标准属性会盖过 ::-webkit-scrollbar，先还原 */
-.diff-view,
-.diff-side {
-  scrollbar-width: auto;
-  scrollbar-color: auto;
-}
-
-.diff-view::-webkit-scrollbar,
-.diff-side::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
-}
-
-.diff-view::-webkit-scrollbar-thumb,
-.diff-side::-webkit-scrollbar-thumb {
-  background: var(--mc-border-strong);
-  border: 0;
-  border-radius: 3px;
 }
 
 /* 所有行一样宽，底色才能铺满到最长的那一行 */

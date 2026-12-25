@@ -5,7 +5,7 @@
  */
 import React, { useState, useCallback, useMemo, memo } from "react";
 import type { ToolCallStatus } from "../../stores";
-import { useAIStore } from "../../stores";
+import { useAIStore, useFileStore } from "../../stores";
 import { useChatEngine, useComposerState, useImageAttachments, useScrollAnchor } from "./hooks";
 import { EmptyState } from "./EmptyState";
 import { ContextPicker } from "./ContextPicker";
@@ -47,6 +47,7 @@ export const UnifiedChatView: React.FC<UnifiedChatViewProps> = memo(({ isResizin
     removeContext,
     createConversation: _createConversation,
   } = useAIStore();
+  const hasWorkspace = useFileStore((state) => Boolean(state.workspaceRoot));
   const [pickerPos, setPickerPos] = useState<{ x: number; bottom: number } | undefined>();
   const [pendingConfirm, setPendingConfirm] = useState<{
     call: ToolCallStatus;
@@ -167,6 +168,7 @@ export const UnifiedChatView: React.FC<UnifiedChatViewProps> = memo(({ isResizin
         {displayMessages.length <= 1 && (
           <EmptyState
             mode={mode}
+            hasWorkspace={hasWorkspace}
             onPick={(prompt) => {
               setInput(prompt);
               textareaRef.current?.focus();

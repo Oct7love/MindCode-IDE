@@ -3,6 +3,7 @@
  * 支持代码高亮、折叠、表格、Callout 等
  */
 
+import { McIcons } from "./McIcons";
 import React, { useState, useMemo, memo } from "react";
 
 // === 代码块组件 ===
@@ -678,7 +679,7 @@ export const CodeBlock: React.FC<CodeBlockProps> = memo(
           {filename && <span className="code-block-filename">{filename}</span>}
           {applied && (
             <span className="code-block-applied-badge">
-              <CheckIcon /> 已应用
+              <McIcons.Check size={13} /> 已应用
             </span>
           )}
           <div className="code-block-actions">
@@ -690,7 +691,11 @@ export const CodeBlock: React.FC<CodeBlockProps> = memo(
                 title="把这段代码写入文件"
                 disabled={applying}
               >
-                {applying ? <SpinnerIcon /> : <ApplyIcon />}
+                {applying ? (
+                  <McIcons.Refresh size={13} className="spin" />
+                ) : (
+                  <McIcons.Insert size={13} />
+                )}
                 <span>{applying ? "应用中…" : "应用"}</span>
               </button>
             )}
@@ -700,13 +705,13 @@ export const CodeBlock: React.FC<CodeBlockProps> = memo(
               onClick={handleCopy}
               title={copied ? "已复制" : "复制代码"}
             >
-              {copied ? <CheckIcon /> : <CopyIcon />}
+              {copied ? <McIcons.Check size={13} /> : <McIcons.Copy size={13} />}
               <span>{copied ? "已复制" : "复制"}</span>
             </button>
           </div>
         </div>
         <div
-          className={`code-block-content ${onPreview ? "clickable" : ""}`}
+          className={`code-block-content mc-scroll${onPreview ? " clickable" : ""}`}
           onClick={handleCodeClick}
           title={onPreview ? "点击在编辑器中预览" : undefined}
         >
@@ -718,11 +723,11 @@ export const CodeBlock: React.FC<CodeBlockProps> = memo(
           <button className="code-block-toggle" onClick={() => setExpanded(!expanded)}>
             {expanded ? (
               <>
-                <ChevronUpIcon /> 收起
+                <McIcons.ChevronDown size={12} className="flip" /> 收起
               </>
             ) : (
               <>
-                <ChevronDownIcon /> 展开剩余 {hiddenLines} 行
+                <McIcons.ChevronDown size={12} /> 展开剩余 {hiddenLines} 行
               </>
             )}
           </button>
@@ -976,7 +981,7 @@ const renderTable = (content: string): React.ReactNode => {
   const headers = parseRow(rows[0]);
   const body = rows.slice(1).map(parseRow);
   return (
-    <div className="md-table-wrapper">
+    <div className="md-table-wrapper mc-scroll">
       <table className="md-table">
         <thead>
           <tr>
@@ -1085,42 +1090,6 @@ export const MarkdownRenderer: React.FC<MarkdownProps> = memo(
 );
 
 // === Icons ===
-const CopyIcon = () => (
-  <svg viewBox="0 0 16 16" width="14" height="14" fill="currentColor">
-    <path d="M0 6.75C0 5.784.784 5 1.75 5h1.5a.75.75 0 010 1.5h-1.5a.25.25 0 00-.25.25v7.5c0 .138.112.25.25.25h7.5a.25.25 0 00.25-.25v-1.5a.75.75 0 011.5 0v1.5A1.75 1.75 0 019.25 16h-7.5A1.75 1.75 0 010 14.25v-7.5z" />
-    <path d="M5 1.75C5 .784 5.784 0 6.75 0h7.5C15.216 0 16 .784 16 1.75v7.5A1.75 1.75 0 0114.25 11h-7.5A1.75 1.75 0 015 9.25v-7.5zm1.75-.25a.25.25 0 00-.25.25v7.5c0 .138.112.25.25.25h7.5a.25.25 0 00.25-.25v-7.5a.25.25 0 00-.25-.25h-7.5z" />
-  </svg>
-);
-const CheckIcon = () => (
-  <svg viewBox="0 0 16 16" width="14" height="14" fill="currentColor">
-    <path d="M13.78 4.22a.75.75 0 010 1.06l-7.25 7.25a.75.75 0 01-1.06 0L2.22 9.28a.75.75 0 111.06-1.06L6 10.94l6.72-6.72a.75.75 0 011.06 0z" />
-  </svg>
-);
-const ApplyIcon = () => (
-  <svg viewBox="0 0 16 16" width="14" height="14" fill="currentColor">
-    <path d="M13.78 4.22a.75.75 0 010 1.06l-7.25 7.25a.75.75 0 01-1.06 0L2.22 9.28a.75.75 0 111.06-1.06L6 10.94l6.72-6.72a.75.75 0 011.06 0z" />
-  </svg>
-);
-const SpinnerIcon = () => (
-  <svg viewBox="0 0 16 16" width="14" height="14" fill="currentColor" className="spin">
-    <path d="M8 0a8 8 0 100 16A8 8 0 008 0zm.75 2.015v2.993a.75.75 0 01-1.5 0V2.015A6.502 6.502 0 0114 8a.75.75 0 01-1.5 0A5 5 0 007.25 2.015z" />
-  </svg>
-);
-const EditorIcon = () => (
-  <svg viewBox="0 0 16 16" width="14" height="14" fill="currentColor">
-    <path d="M4.708 5.578L2.061 8.224l2.647 2.646-.708.708-3-3V7.87l3-3 .708.708zm7-.708L11 5.578l2.647 2.646L11 10.87l.708.708 3-3v-.708l-3-3zM4.908 13l.894.448 5-10L9.908 3l-5 10z" />
-  </svg>
-);
-const ChevronDownIcon = () => (
-  <svg viewBox="0 0 16 16" width="14" height="14" fill="currentColor">
-    <path d="M12.78 5.22a.75.75 0 010 1.06l-4.25 4.25a.75.75 0 01-1.06 0L3.22 6.28a.75.75 0 011.06-1.06L8 8.94l3.72-3.72a.75.75 0 011.06 0z" />
-  </svg>
-);
-const ChevronUpIcon = () => (
-  <svg viewBox="0 0 16 16" width="14" height="14" fill="currentColor">
-    <path d="M3.22 10.78a.75.75 0 010-1.06l4.25-4.25a.75.75 0 011.06 0l4.25 4.25a.75.75 0 01-1.06 1.06L8 7.06l-3.72 3.72a.75.75 0 01-1.06 0z" />
-  </svg>
-);
 const ExternalIcon = () => (
   <svg
     viewBox="0 0 16 16"

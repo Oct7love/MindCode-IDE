@@ -1,12 +1,12 @@
 /**
  * 面板头与真实的历史列表一起测：历史列表自己监听“点外面就关”，
- * 标题和历史按钮是它的开关，再点一次必须能关上（不能被“先关、又打开”）。
+ * 而面板头上的按钮在列表外面，按下时不能先把列表关掉、让这次点击落空。
  * 另外：回复生成期间不能清空或删除当前对话。
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { AIPanel } from "../../../renderer/components/AIPanel/AIPanel";
-import { useAIStore } from "../../../renderer/stores";
+import { useAIStore, type Message } from "../../../renderer/stores";
 
 vi.mock("../../../renderer/components/AIPanel/UnifiedChatView", () => ({
   UnifiedChatView: () => <div data-testid="chat-stub" />,
@@ -44,26 +44,71 @@ const press = (el: HTMLElement): void => {
 };
 
 describe("AIPanel 面板头 + 历史列表", () => {
-  it("点标题打开历史列表，再点一次关上", async () => {
-    render(<AIPanel onClose={vi.fn()} width={368} />);
-    const title = screen.getByTestId("ai-title");
-    press(title);
-    expect(title.getAttribute("aria-expanded")).toBe("true");
+  const names = (): (string | null)[] =>
+    [...document.querySelectorAll(".ai-ctx-bar button")].map(
+      (b) => b.getAttribute("aria-label") ?? b.textContent,
+    );
+
+  it("打开历史后还是只有一层标题栏：返回、新建、关闭，没有第二套按钮", async () => {
+    const { container } = render(<AIPanel onClose={vi.fn()} width={368} />);
+    press(screen.getByTestId("ai-title"));
+    expect(screen.getByRole("heading", { name: "历史对话" })).toBeTruthy();
+    expect(names()).toEqual(["返回对话", "新建", "关闭面板"]);
     expect(screen.getByText("另一个对话")).toBeTruthy();
+    expect(screen.getAllByRole("button", { name: /新建/ })).toHaveLength(1);
+    expect(screen.getAllByRole("button", { name: /关闭/ })).toHaveLength(1);
+    expect(container.querySelector('svg[fill="currentColor"]')).toBeNull();
+  });
+
+  it("点返回回到对话，标题栏恢复原样", async () => {
+    render(<AIPanel onClose={vi.fn()} width={368} />);
+    press(screen.getByTitle("历史对话"));
     await settle();
-    press(title);
-    expect(title.getAttribute("aria-expanded")).toBe("false");
+    press(screen.getByRole("button", { name: "返回对话" }));
+    expect(screen.queryByText("另一个对话")).toBeNull();
+    expect(screen.getByTestId("ai-title").textContent).toContain("重构登录流程");
+  });
+
+  it("在历史里点新建：建一个对话并回到对话视图", async () => {
+    render(<AIPanel onClose={vi.fn()} width={368} />);
+    press(screen.getByTestId("ai-title"));
+    await settle();
+    press(screen.getByRole("button", { name: "新建" }));
+    expect(useAIStore.getState().conversations).toHaveLength(3);
     expect(screen.queryByText("另一个对话")).toBeNull();
   });
 
-  it("历史按钮同样是开关", async () => {
-    render(<AIPanel onClose={vi.fn()} width={368} />);
-    const history = screen.getByTitle("历史对话");
-    press(history);
-    expect(history.getAttribute("aria-pressed")).toBe("true");
-    await settle();
-    press(history);
-    expect(history.getAttribute("aria-pressed")).toBe("false");
+  it("预览里看不到内部标记和报错的方括号前缀", () => {
+    const at = new Date();
+    const reply = (id: string, content: string, isError?: boolean): Message => ({
+      id,
+      role: "assistant",
+      content,
+      timestamp: at,
+      isError,
+    });
+    useAIStore.setState({
+      conversations: [
+        {
+          id: "c1",
+          title: "报错的对话",
+          messages: [reply("a", "【Anthropic 官方 · claude-sonnet-5-5】API Key 无效", true)],
+          createdAt: "2026-12-22",
+          model: "m",
+        },
+        {
+          id: "c2",
+          title: "停下的对话",
+          messages: [reply("b", "写到一半\n\n[已停止]")],
+          createdAt: "2026-12-21",
+          model: "m",
+        },
+      ],
+    });
+    const { container } = render(<AIPanel onClose={vi.fn()} width={368} />);
+    press(screen.getByTestId("ai-title"));
+    const previews = [...container.querySelectorAll(".conv-item-preview")];
+    expect(previews.map((p) => p.textContent)).toEqual(["API Key 无效", "写到一半"]);
   });
 
   it("点面板里别的地方仍然会关掉历史列表", async () => {
@@ -71,7 +116,8 @@ describe("AIPanel 面板头 + 历史列表", () => {
     press(screen.getByTestId("ai-title"));
     await settle();
     fireEvent.mouseDown(screen.getByTestId("chat-stub"));
-    expect(screen.getByTestId("ai-title").getAttribute("aria-expanded")).toBe("false");
+    expect(screen.queryByText("另一个对话")).toBeNull();
+    expect(screen.getByTestId("ai-title")).toBeTruthy();
   });
 });
 

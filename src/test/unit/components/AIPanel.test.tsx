@@ -46,14 +46,12 @@ describe("AIPanel 面板头", () => {
   });
   afterEach(cleanup);
 
-  it("标题是当前对话的名字，点击开合历史列表", () => {
+  it("标题是当前对话的名字，点击打开历史列表", () => {
     renderPanel();
     const title = screen.getByTestId("ai-title");
     expect(title.tagName).toBe("BUTTON");
     expect(title.textContent).toContain("重构登录流程");
-    expect(title.getAttribute("aria-expanded")).toBe("false");
     fireEvent.click(title);
-    expect(title.getAttribute("aria-expanded")).toBe("true");
     expect(screen.getByTestId("history-stub")).toBeTruthy();
   });
 

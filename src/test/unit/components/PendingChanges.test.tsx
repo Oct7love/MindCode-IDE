@@ -95,6 +95,8 @@ describe("PendingChanges", () => {
   it("全部撤销逐个文件写回原内容，全部接受逐个确认", async () => {
     await renderCard();
     const card = screen.getByTestId("pending-changes");
+    const accept = within(card).getByRole("button", { name: "全部接受" });
+    expect(accept.classList.contains("mc-button--primary")).toBe(true);
     await act(async () => {
       fireEvent.click(within(card).getByRole("button", { name: "全部撤销" }));
     });

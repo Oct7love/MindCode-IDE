@@ -92,13 +92,15 @@
   box-shadow: none;
 }
 
-.ai-model-option > svg {
-  flex-shrink: 0;
-  color: var(--mc-text-muted);
+.ai-model-option.active,
+.ai-model-option.active:hover {
+  background: var(--mc-bg-active);
 }
 
-.ai-model-option.active > svg[data-family] {
-  color: var(--mc-accent);
+.ai-model-separator {
+  height: 1px;
+  margin: var(--mc-space-1) var(--mc-space-2);
+  background: var(--mc-border-subtle);
 }
 
 .ai-model-option-info {
@@ -125,6 +127,7 @@
   white-space: nowrap;
 }
 
-.ai-model-option > .ai-model-option-check {
+.ai-model-option-check {
+  flex-shrink: 0;
   color: var(--mc-accent);
 }

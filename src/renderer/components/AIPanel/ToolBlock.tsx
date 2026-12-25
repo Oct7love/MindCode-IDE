@@ -8,6 +8,7 @@ import { highlightCode, getLanguageFromPath } from "../MarkdownRenderer";
 import { McIcons } from "../McIcons";
 import { toolIcon, toolLabel } from "./aiIcons";
 import { useFileStore } from "../../stores";
+import { revealHidden } from "../../utils/revealHidden";
 import { StatusMark } from "./StatusMark";
 import { ToolConfirmCard, type ToolConfirm } from "./ToolConfirmCard";
 import { CONFIRMED_TOOLS, declinedLabel } from "./toolSteps";
@@ -34,35 +35,20 @@ interface ToolBlockProps {
   confirm?: ToolConfirm;
 }
 
-/** 不可见的控制字符、零宽字符和改变显示方向的字符写成 \u{…}：确认时看到的必须就是会执行的 */
-function revealHidden(text: string): string {
-  return text.replace(
-    // eslint-disable-next-line no-control-regex
-    /[\u0000-\u0008\u000B-\u001F\u007F\u200B-\u200F\u202A-\u202E\u2066-\u2069]/g,
-    (ch) => {
-      const code = ch.charCodeAt(0).toString(16).toUpperCase().padStart(4, "0");
-      return `\\u{${code}}`;
-    },
-  );
-}
-
 /**
- * 命令在哪个目录里执行。和执行时一样按工作区根解析，再消掉 . 与 ..：
- * 在工作区里的写相对路径，不在的写出真正的绝对路径，不能让人误以为还在工作区里。
+ * 命令在哪个目录里执行。只把明显在工作区里的写短，其余（带 .. 的、工作区外的）照模型给的原样写：
+ * 替用户换算出来的结果，遇到符号链接会和系统实际进入的目录不一样。
  */
 function describeCwd(cwd: string, root: string | null): string {
-  const slashed = cwd.replace(/\\/g, "/");
-  if (!root) return slashed;
-  const base = root.replace(/\\/g, "/").replace(/\/+$/, "");
-  const absolute = slashed.startsWith("/") || /^[a-zA-Z]:\//.test(slashed);
-  const parts: string[] = [];
-  for (const part of (absolute ? slashed : `${base}/${slashed}`).split("/")) {
-    if (part === "..") parts.pop();
-    else if (part && part !== ".") parts.push(part);
-  }
-  const resolved = `${/^[a-zA-Z]:/.test(parts[0] ?? "") ? "" : "/"}${parts.join("/")}`;
-  if (resolved === base) return base.split("/").pop() || base;
-  return resolved.startsWith(`${base}/`) ? resolved.slice(base.length + 1) : resolved;
+  if (!root) return cwd;
+  // 反斜杠只在 Windows 上是分隔符，在别的系统上是文件名的一部分
+  const slashes = (path: string): string =>
+    /^[a-zA-Z]:/.test(root) ? path.replace(/\\/g, "/") : path;
+  const base = slashes(root).replace(/\/+$/, "");
+  const dir = slashes(cwd).replace(/(?<=.)\/+$/, "");
+  if (!cwd || dir === "." || dir === base) return base.split("/").pop() || base;
+  const inside = dir.startsWith(`${base}/`) && !dir.split("/").includes("..");
+  return inside ? dir.slice(base.length + 1) : cwd;
 }
 
 /** 展开后显示的参数：写文件的正文另起一节显示，这里只留占位 */
@@ -116,15 +102,15 @@ export const ToolBlock: React.FC<ToolBlockProps> = memo(
     if (confirm) {
       const command = name === "terminal_execute" ? argStr(args.command) : "";
       if (command) {
-        const cwd = describeCwd(argStr(args.cwd), workspaceRoot);
+        const cwd = revealHidden(describeCwd(argStr(args.cwd), workspaceRoot));
         return (
           <ToolConfirmCard confirm={confirm} title="请求运行命令" allowLabel="运行命令">
             {cwd && (
-              <div className="tool-confirm-cwd" title={argStr(args.cwd) || workspaceRoot || cwd}>
+              <div className="tool-confirm-cwd" title={cwd}>
                 在 {cwd} 中运行
               </div>
             )}
-            <pre className="tool-confirm-command">
+            <pre className="tool-confirm-command mc-scroll">
               <span className="tool-confirm-prompt">$ </span>
               {revealHidden(command)}
             </pre>
@@ -134,7 +120,9 @@ export const ToolBlock: React.FC<ToolBlockProps> = memo(
       // 模型给的参数不完整：照样要能决定，不能让整个任务卡在这里
       return (
         <ToolConfirmCard confirm={confirm} title={`请求执行：${toolLabel(name)}`} allowLabel="允许">
-          <pre className="tool-confirm-command">{JSON.stringify(args, null, 2)}</pre>
+          <pre className="tool-confirm-command mc-scroll">
+            {revealHidden(JSON.stringify(args, null, 2))}
+          </pre>
         </ToolConfirmCard>
       );
     }

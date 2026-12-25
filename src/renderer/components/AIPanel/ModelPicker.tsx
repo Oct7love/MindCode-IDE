@@ -96,21 +96,25 @@ const Dropdown: React.FC<DropdownProps> = ({ anchorRef, models, current, onSelec
 
   return ReactDOM.createPortal(
     <div ref={ref} className="ai-model-dropdown" style={getStyle()} role="listbox">
-      {models.map((m) => (
-        <button
-          key={m.id}
-          className={`ai-model-option ${m.id === current ? "active" : ""}`}
-          onClick={() => onSelect(m.id)}
-          role="option"
-          aria-selected={m.id === current}
-        >
-          <ModelGlyph family={m.family} />
-          <div className="ai-model-option-info">
-            <span className="ai-model-option-name">{m.name}</span>
-            <span className="ai-model-option-desc">{m.desc}</span>
-          </div>
-          {m.id === current && <McIcons.Check size={13} className="ai-model-option-check" />}
-        </button>
+      {models.map((m, i) => (
+        <React.Fragment key={m.id}>
+          {/* 换了厂商就隔开；厂商名已经在型号里，不用每行再画同一个标记 */}
+          {i > 0 && models[i - 1].family !== m.family && (
+            <div className="ai-model-separator" role="separator" />
+          )}
+          <button
+            className={`ai-model-option ${m.id === current ? "active" : ""}`}
+            onClick={() => onSelect(m.id)}
+            role="option"
+            aria-selected={m.id === current}
+          >
+            <div className="ai-model-option-info">
+              <span className="ai-model-option-name">{m.name}</span>
+              <span className="ai-model-option-desc">{m.desc}</span>
+            </div>
+            {m.id === current && <McIcons.Check size={14} className="ai-model-option-check" />}
+          </button>
+        </React.Fragment>
       ))}
     </div>,
     document.body,

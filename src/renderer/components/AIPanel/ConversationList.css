@@ -1,4 +1,4 @@
-/* 历史对话：从面板头下方展开的一层，盖在对话区上 */
+/* 历史对话：从面板头下方展开的一层，盖在对话区上。标题、返回和新建在面板头里（AIPanel.tsx） */
 .conv-list-overlay {
   position: absolute;
   top: 34px;
@@ -18,61 +18,6 @@
   max-height: 70%;
   background: var(--mc-bg-overlay);
   box-shadow: var(--mc-shadow-overlay);
-}
-
-.conv-list-header {
-  flex-shrink: 0;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  height: 34px;
-  padding: 0 var(--mc-space-2) 0 var(--mc-space-3);
-  border-bottom: 1px solid var(--mc-border-subtle);
-}
-
-.conv-list-title {
-  margin: 0;
-  color: var(--mc-text-muted);
-  font-size: var(--mc-fs-xs);
-  font-weight: 600;
-}
-
-.conv-list-actions {
-  display: flex;
-  align-items: center;
-  gap: var(--mc-space-0-5);
-}
-
-.conv-list-new,
-.conv-list-close,
-.conv-item-delete {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: var(--mc-space-1);
-  height: 22px;
-  min-width: 22px;
-  padding: 0 var(--mc-space-1);
-  background: transparent;
-  border: 0;
-  border-radius: var(--mc-radius-sm);
-  color: var(--mc-text-muted);
-  font-family: var(--mc-font-sans);
-  font-size: var(--mc-fs-xs);
-  cursor: pointer;
-}
-
-.conv-list-new:hover,
-.conv-list-close:hover {
-  background: var(--mc-bg-hover);
-  color: var(--mc-text-primary);
-}
-
-.conv-list-new svg,
-.conv-list-close svg,
-.conv-item-delete svg {
-  width: 13px;
-  height: 13px;
 }
 
 .conv-list-body {

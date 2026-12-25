@@ -8,6 +8,7 @@ import { useFileStore, type ToolCallStatus } from "../../stores";
 import { agentToolService } from "../../services/agentToolService";
 import { diffLines } from "../../utils/lineDiff";
 import { splitPath } from "../../utils/paths";
+import { revealHidden } from "../../utils/revealHidden";
 import { DiffStat, DiffView } from "../diff/DiffView";
 import { McIcons } from "../McIcons";
 import { DiffBlock } from "./DiffBlock";
@@ -85,9 +86,11 @@ interface WriteFileToolBlockProps {
 }
 
 export const WriteFileToolBlock: React.FC<WriteFileToolBlockProps> = memo(
-  ({ filePath, newContent, status, error, confirm }) => {
+  ({ filePath: rawPath, newContent, status, error, confirm }) => {
+    /** 只用来显示；读写都用 fullPath */
+    const filePath = revealHidden(rawPath);
     const workspaceRoot = useFileStore((state) => state.workspaceRoot);
-    const fullPath = resolveWorkspacePath(filePath, workspaceRoot);
+    const fullPath = resolveWorkspacePath(rawPath, workspaceRoot);
     const before = useContentBefore(fullPath, Boolean(confirm), status !== "pending");
     const oldContent = before.kind === "text" ? before.text : "";
     const lines = useMemo(() => diffLines(oldContent, newContent), [oldContent, newContent]);
@@ -138,8 +141,8 @@ export const WriteFileToolBlock: React.FC<WriteFileToolBlockProps> = memo(
           <div className="tool-confirm-file">
             <div className="tool-confirm-file-bar" title={filePath}>
               <McIcons.File size={13} />
-              <span className="tool-confirm-file-name">{name}</span>
-              <span className="tool-confirm-file-dir">{dir}</span>
+              <span className="tool-confirm-file-name">{revealHidden(name)}</span>
+              <span className="tool-confirm-file-dir">{revealHidden(dir)}</span>
               {isNew && (
                 <span className="tool-confirm-file-new">
                   {lines.length > 0 ? `新文件 · ${lines.length} 行` : "空文件"}

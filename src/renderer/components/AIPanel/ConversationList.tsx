@@ -2,6 +2,7 @@ import React, { useState, useRef, useEffect, useCallback, memo } from "react";
 import { McIcons } from "../McIcons";
 import type { Conversation } from "../../stores";
 import { useAIStore } from "../../stores";
+import { replyPreview } from "./replyText";
 import "./ConversationList.css";
 
 interface ConversationListProps {
@@ -70,7 +71,7 @@ const ConversationItem: React.FC<ConversationItemProps> = memo(
 
     const messageCount = conversation.messages.length - 1; // 减去初始消息
     const lastMessage = conversation.messages[conversation.messages.length - 1];
-    const preview = lastMessage?.content?.slice(0, 50) || "";
+    const preview = replyPreview(lastMessage?.content ?? "").slice(0, 50);
 
     return (
       <div className={`conv-item ${isActive ? "active" : ""}`} onClick={onSelect}>
@@ -100,18 +101,13 @@ const ConversationItem: React.FC<ConversationItemProps> = memo(
           {preview && <div className="conv-item-preview">{preview}</div>}
         </div>
         <button
-          className="conv-item-delete"
+          className="conv-item-delete mc-icon-button"
+          aria-label={`删除 ${conversation.title}`}
           onClick={handleDeleteClick}
           disabled={isGenerating}
           title={isGenerating ? "回复还在生成，停止后才能删除" : "删除对话"}
         >
-          <svg viewBox="0 0 16 16" width="14" height="14" fill="currentColor">
-            <path d="M5.5 5.5A.5.5 0 016 6v6a.5.5 0 01-1 0V6a.5.5 0 01.5-.5zm2.5 0a.5.5 0 01.5.5v6a.5.5 0 01-1 0V6a.5.5 0 01.5-.5zm3 .5a.5.5 0 00-1 0v6a.5.5 0 001 0V6z" />
-            <path
-              fillRule="evenodd"
-              d="M14.5 3a1 1 0 01-1 1H13v9a2 2 0 01-2 2H5a2 2 0 01-2-2V4h-.5a1 1 0 01-1-1V2a1 1 0 011-1H6a1 1 0 011-1h2a1 1 0 011 1h3.5a1 1 0 011 1v1zM4.118 4L4 4.059V13a1 1 0 001 1h6a1 1 0 001-1V4.059L11.882 4H4.118zM2.5 3V2h11v1h-11z"
-            />
-          </svg>
+          <McIcons.Trash size={13} />
         </button>
       </div>
     );
@@ -122,7 +118,6 @@ export const ConversationList: React.FC<ConversationListProps> = memo(({ isOpen,
   const {
     conversations,
     activeConversationId,
-    createConversation,
     switchConversation,
     isLoading,
     deleteConversation,
@@ -156,11 +151,6 @@ export const ConversationList: React.FC<ConversationListProps> = memo(({ isOpen,
     };
   }, [isOpen, onClose]);
 
-  const handleNew = useCallback(() => {
-    createConversation();
-    onClose();
-  }, [createConversation, onClose]);
-
   const handleSelect = useCallback(
     (id: string) => {
       switchConversation(id);
@@ -192,22 +182,6 @@ export const ConversationList: React.FC<ConversationListProps> = memo(({ isOpen,
   return (
     <div className="conv-list-overlay">
       <div ref={panelRef} className="conv-list-panel">
-        <div className="conv-list-header">
-          <h3 className="conv-list-title">历史对话</h3>
-          <div className="conv-list-actions">
-            <button className="conv-list-new" onClick={handleNew} title="新建对话">
-              <svg viewBox="0 0 16 16" width="16" height="16" fill="currentColor">
-                <path d="M8 2a.5.5 0 01.5.5v5h5a.5.5 0 010 1h-5v5a.5.5 0 01-1 0v-5h-5a.5.5 0 010-1h5v-5A.5.5 0 018 2z" />
-              </svg>
-              <span>新建</span>
-            </button>
-            <button className="conv-list-close" onClick={onClose} title="关闭">
-              <svg viewBox="0 0 16 16" width="16" height="16" fill="currentColor">
-                <path d="M4.646 4.646a.5.5 0 01.708 0L8 7.293l2.646-2.647a.5.5 0 01.708.708L8.707 8l2.647 2.646a.5.5 0 01-.708.708L8 8.707l-2.646 2.647a.5.5 0 01-.708-.708L7.293 8 4.646 5.354a.5.5 0 010-.708z" />
-              </svg>
-            </button>
-          </div>
-        </div>
         <div className="conv-list-body">
           {conversations.length === 0 ? (
             <div className="conv-list-empty">

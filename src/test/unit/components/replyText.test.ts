@@ -2,6 +2,7 @@
 import { describe, expect, it } from "vitest";
 import {
   parseProviderError,
+  replyPreview,
   sameRefs,
   splitThinking,
 } from "../../../renderer/components/AIPanel/replyText";
@@ -35,6 +36,14 @@ describe("parseProviderError", () => {
     expect(parseProviderError("【某供应商 · my-model】超时").source).toBe("某供应商 · my-model");
     expect(parseProviderError("网络断开")).toEqual({ reason: "网络断开" });
     expect(parseProviderError("【提示】先登录")).toEqual({ reason: "【提示】先登录" });
+  });
+});
+
+describe("replyPreview", () => {
+  it("一行文字：去掉停止标记、报错前缀和换行", () => {
+    expect(replyPreview("第一行\n\n第二行\n\n[已停止]")).toBe("第一行 第二行");
+    expect(replyPreview("错误: 【OpenAI 官方 · gpt-6-luna】超时")).toBe("超时");
+    expect(replyPreview("[已停止]")).toBe("");
   });
 });
 

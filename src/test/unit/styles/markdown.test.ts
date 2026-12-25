@@ -24,6 +24,10 @@ describe("Markdown 表格", () => {
     expect(td).toMatch(/min-width:\d+px/);
   });
 
+  it("单元格里的行内代码不从中间断开", () => {
+    expect(declarationsFor(".md-table .inline-code")).toContain("white-space:nowrap");
+  });
+
   it("表头不换行；太宽时仍然在自己的框里横向滚动", () => {
     expect(declarationsFor(".md-table th")).toContain("white-space:nowrap");
     expect(declarationsFor(".md-table-wrapper")).toContain("overflow-x:auto");

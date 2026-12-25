@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MarkdownRenderer } from "../../../renderer/components/MarkdownRenderer";
+import { McIcons } from "../../../renderer/components/McIcons";
 import { readText, stripComments } from "../styles/css-helpers";
 
 const CONTENT = "看这个 `debounce` 函数：\n\n```ts\nexport const a = 1;\n```\n";
@@ -15,12 +16,19 @@ describe("MarkdownRenderer 的代码块", () => {
     expect(screen.getByRole("button", { name: "复制" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: "应用" })).toBeNull();
     expect(block.textContent).not.toMatch(/Accept|Copy|Applied/);
+    // 图标是和别处一样的线性图标，不比文字重
+    expect(block.querySelector('svg[fill="currentColor"]')).toBeNull();
+    expect(block.querySelector(".code-block-actions svg")?.getAttribute("width")).toBe("13");
   });
 
   it("有应用回调时出现“应用”，点击把代码和语言交出去，完成后显示“已应用”", async () => {
     const onApplyCode = vi.fn();
     const { container } = render(<MarkdownRenderer content={CONTENT} onApplyCode={onApplyCode} />);
-    fireEvent.click(screen.getByRole("button", { name: "应用" }));
+    const apply = screen.getByRole("button", { name: "应用" });
+    const icon = apply.querySelector("svg")?.innerHTML;
+    // 还没应用之前不能带对勾：看着像已经应用过了
+    expect(icon).not.toBe(render(<McIcons.Check />).container.querySelector("svg")?.innerHTML);
+    fireEvent.click(apply);
     expect(onApplyCode).toHaveBeenCalledWith("export const a = 1;", "ts");
     await waitFor(() =>
       expect(container.querySelector(".code-block")?.textContent).toContain("已应用"),
@@ -54,6 +62,17 @@ describe("MarkdownRenderer 的代码块", () => {
   it("带可预览回调的代码区保留 .code-block-content.clickable", () => {
     const { container } = render(<MarkdownRenderer content={CONTENT} onPreviewCode={vi.fn()} />);
     expect(container.querySelector(".code-block-content.clickable")).toBeTruthy();
+  });
+});
+
+describe("超出宽度的内容", () => {
+  afterEach(cleanup);
+
+  it("代码块和表格的滚动条一直看得见（.mc-scroll）", () => {
+    const table = "| 写法 | 适合 |\n|---|---|\n| `?? Infinity` | 一个条件 |\n";
+    const { container } = render(<MarkdownRenderer content={`${CONTENT}\n${table}`} />);
+    expect(container.querySelector(".code-block-content")?.classList).toContain("mc-scroll");
+    expect(container.querySelector(".md-table-wrapper")?.classList).toContain("mc-scroll");
   });
 });
 

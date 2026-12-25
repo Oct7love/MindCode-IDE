@@ -1,7 +1,9 @@
-/* “待确认的修改”卡片：面板头下方的一条，可展开成文件列表 */
+/* “待确认的修改”：面板头下方固定的一条，底色比对话区亮一级，滚动时不会和下面的内容混在一起 */
 .pending-changes {
   flex-shrink: 0;
-  border-bottom: 1px solid var(--mc-border-subtle);
+  padding: var(--mc-space-1) 0;
+  background: var(--mc-bg-input);
+  border-bottom: 1px solid var(--mc-border-default);
   color: var(--mc-text-secondary);
   font-size: var(--mc-fs-xs);
 }
@@ -38,42 +40,17 @@
 .pending-changes-actions {
   flex-shrink: 0;
   display: flex;
-  gap: var(--mc-space-1);
+  gap: var(--mc-space-1-5);
 }
 
-.pending-changes-btn {
-  height: 20px;
+.pending-changes-actions > .mc-button {
+  height: 22px;
   padding: 0 var(--mc-space-2);
-  background: transparent;
-  border: 1px solid var(--mc-border-default);
   border-radius: var(--mc-radius-sm);
-  color: var(--mc-text-secondary);
-  font: inherit;
-  white-space: nowrap;
-  cursor: pointer;
-  transition:
-    background var(--mc-duration-fast) var(--mc-ease),
-    color var(--mc-duration-fast) var(--mc-ease),
-    border-color var(--mc-duration-fast) var(--mc-ease);
+  font-size: var(--mc-fs-xs);
 }
 
-.pending-changes-btn:hover {
-  background: var(--mc-bg-hover);
-  border-color: var(--mc-border-strong);
-  color: var(--mc-text-primary);
-}
-
-.pending-changes-btn--accept {
-  color: var(--mc-accent);
-}
-
-.pending-changes-btn:disabled {
-  opacity: 0.5;
-  cursor: default;
-}
-
-.pending-changes-toggle:focus-visible,
-.pending-changes-btn:focus-visible {
+.pending-changes-toggle:focus-visible {
   outline: 1px solid var(--mc-border-focus);
   outline-offset: 1px;
   box-shadow: none;

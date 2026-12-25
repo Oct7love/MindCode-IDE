@@ -22,6 +22,12 @@ export function parseProviderError(text: string): { reason: string; source?: str
   return { reason, source: `${provider} · ${getModel(model)?.label ?? model}` };
 }
 
+/** 历史列表里的一行预览：只留用户看得懂的文字 */
+export function replyPreview(content: string): string {
+  const text = content.replace(/^(?:错误|Error)[:：]\s*/, "").replace(/\[已停止\]\s*$/, "");
+  return parseProviderError(text).reason.replace(/\s+/g, " ").trim();
+}
+
 const refKeys = (refs: ContextItem[] | undefined): string =>
   (refs ?? [])
     .map((ref) => `${ref.type}:${ref.data?.path ?? ref.label}`)

@@ -2,8 +2,8 @@
  * 模型下拉框只显示模型目录里的型号（Claude 与 GPT），Agent 模式的白名单里没有 GPT。
  */
 import React from "react";
-import { describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import {
   MODELS,
   ModelPicker,
@@ -11,6 +11,8 @@ import {
 } from "../../../renderer/components/AIPanel/ModelPicker";
 import { MODEL_CATALOG } from "../../../shared/models/catalog";
 import { iconGlyphs } from "../styles/css-helpers";
+
+afterEach(cleanup);
 
 describe("ModelPicker 的模型清单", () => {
   it("正好是目录里的 7 个模型，名字和说明来自目录", () => {
@@ -85,12 +87,34 @@ describe("ModelPicker 的外观", () => {
     expect(trigger.querySelector("svg[data-family='claude']")).toBeTruthy();
   });
 
-  it("下拉里每一项用几何图形区分家族，没有图标字形", () => {
+  it("下拉按厂商分成两组，中间一条分隔线；不再每行重复同样的标记", () => {
     render(<ModelPicker model="claude-sonnet-5-5" onModelChange={vi.fn()} />);
     fireEvent.click(screen.getByRole("button", { expanded: false }));
-    const options = screen.getAllByRole("option");
-    expect(options.filter((o) => o.querySelector("svg[data-family='claude']"))).toHaveLength(4);
-    expect(options.filter((o) => o.querySelector("svg[data-family='gpt']"))).toHaveLength(3);
+    const list = screen.getByRole("listbox");
+    const rows = [...list.children].map((el) =>
+      el.getAttribute("role") === "separator" ? "—" : (el.textContent ?? "").split(" ")[0],
+    );
+    expect(rows.map((r) => (r.startsWith("GPT") ? "GPT" : r))).toEqual([
+      ...Array(4).fill("Claude"),
+      "—",
+      ...Array(3).fill("GPT"),
+    ]);
+    expect(list.querySelectorAll("svg[data-family]")).toHaveLength(0);
+    const current = screen.getByRole("option", { selected: true });
+    expect(current.textContent).toContain("Claude Sonnet 5.5");
+    expect(current.querySelector(".ai-model-option-check")).toBeTruthy();
     expect(iconGlyphs(document.body.textContent ?? "")).toEqual([]);
+  });
+
+  it("只有一家的模型时没有分隔线", () => {
+    render(
+      <ModelPicker
+        model="claude-sonnet-5-5"
+        onModelChange={vi.fn()}
+        whitelist={TOOL_CAPABLE_MODELS}
+      />,
+    );
+    fireEvent.click(screen.getByRole("button", { expanded: false }));
+    expect(screen.queryByRole("separator")).toBeNull();
   });
 });

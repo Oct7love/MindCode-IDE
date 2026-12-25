@@ -147,6 +147,7 @@ export const McIcons = {
     </>,
   ),
   ChevronDown: icon(<path d="M6.5 9.5 12 15l5.5-5.5" />),
+  ChevronLeft: icon(<path d="M14.5 6.5L9 12l5.5 5.5" />),
   ChevronRight: icon(<path d="M9.5 6.5 15 12l-5.5 5.5" />),
   Terminal: icon(
     <>
@@ -257,6 +258,14 @@ export const McIcons = {
     <>
       <path d="M12 19V5.5" />
       <path d="M6.25 11L12 5.25 17.75 11" />
+    </>,
+  ),
+  /** 写进文件：向下的箭头落到一条线上 */
+  Insert: icon(
+    <>
+      <path d="M12 4.5v10" />
+      <path d="M7.5 10.5l4.5 4.5 4.5-4.5" />
+      <path d="M5 19.5h14" />
     </>,
   ),
   ArrowDown: icon(

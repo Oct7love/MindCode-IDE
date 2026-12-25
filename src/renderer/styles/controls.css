@@ -124,6 +124,26 @@
   color: var(--mc-text-secondary);
 }
 
+/*
+ * 内容超出时滚动条一直看得见（代码块、差异、表格、要确认的命令）：横向还有没显示完的内容时，
+ * 滚动条是唯一的提示。标准属性会盖过 ::-webkit-scrollbar，要先还原。
+ */
+.mc-scroll {
+  scrollbar-width: auto;
+  scrollbar-color: auto;
+}
+
+.mc-scroll::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+.mc-scroll::-webkit-scrollbar-thumb {
+  background: var(--mc-border-strong);
+  border: 0;
+  border-radius: 3px;
+}
+
 .mc-kbd {
   flex-shrink: 0;
   display: inline-block;

@@ -126,6 +126,14 @@ describe("写文件前的确认", () => {
     expect(fs.readFile).toHaveBeenCalledWith("/ws/task-board/src/a.ts");
   });
 
+  it("文件名和改动里看不见的字符也写出来", async () => {
+    fs.readFile.mockResolvedValue({ success: true, data: "" });
+    render(write({ args: { path: "src/a\u202Ets.exe", content: "if (admin\u200B) run();" } }));
+    const root = await card("请求写入文件");
+    expect(root.querySelector(".tool-confirm-file-name")?.textContent).toBe("a\\u{202E}ts.exe");
+    expect(root.querySelector(".diff-text")?.textContent).toBe("if (admin\\u{200B}) run();");
+  });
+
   it("模型给的参数不完整时也有地方拒绝，不会一直卡着", async () => {
     render(write({ args: { content: "x" } }));
     expect(await card("请求执行：写入文件")).toBeTruthy();
@@ -158,10 +166,11 @@ describe("执行命令前的确认", () => {
     ["就是工作区", "/ws/task-board", "task-board"],
     ["写成点的工作区", "./", "task-board"],
     ["根目录不能写成工作区", "/", "/"],
-    ["绕出工作区的相对路径写出真正的位置", "../../etc", "/etc"],
-    ["看着在工作区里、其实绕出去了", "/ws/task-board/../other", "/ws/other"],
+    ["带 .. 的路径照原样写，不替用户换算", "../../etc", "../../etc"],
+    ["看着在工作区里、其实绕出去了", "/ws/task-board/../other", "/ws/task-board/../other"],
     ["名字只是开头相同的另一个目录", "/ws/task-board-old", "/ws/task-board-old"],
-    ["Windows 盘符", "C:\\work", "C:/work"],
+    ["反斜杠在 macOS 上是文件名的一部分", "a\\b", "a\\b"],
+    ["藏着看不见的字符", "src\u200B", "src\\u{200B}"],
   ])("工作目录如实显示：%s", async (_name, cwd, shown) => {
     render(command({ command: "npm test", cwd }));
     const root = await card("请求运行命令");

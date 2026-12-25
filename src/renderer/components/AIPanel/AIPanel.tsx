@@ -75,10 +75,6 @@ export const AIPanel: React.FC<AIPanelProps> = ({ onClose, width, isResizing }) 
     setDraftTitle(null);
   };
 
-  /**
-   * 标题和历史按钮是历史列表的开关。列表自己监听“在它外面按下鼠标就关”，
-   * 不拦住的话，再点一次开关会先被那个监听关掉、紧接着又被这次点击打开。
-   */
   const keepFromOutsideClose = (e: React.MouseEvent): void => {
     if (showHistory) e.stopPropagation();
   };
@@ -97,119 +93,151 @@ export const AIPanel: React.FC<AIPanelProps> = ({ onClose, width, isResizing }) 
     closeMenu();
   };
 
+  const closeButton = (
+    <button
+      type="button"
+      className="ai-ctx-btn mc-icon-button"
+      title="关闭面板"
+      aria-label="关闭面板"
+      onClick={onClose}
+    >
+      <McIcons.Close size={15} />
+    </button>
+  );
+
   return (
     <div className="ai-panel" style={{ width }}>
-      <div className="ai-ctx-bar">
-        {draftTitle !== null ? (
-          <input
-            ref={titleInputRef}
-            type="text"
-            className="ai-ctx-title-input"
-            aria-label="对话标题"
-            value={draftTitle}
-            maxLength={80}
-            onChange={(e) => setDraftTitle(e.target.value)}
-            onBlur={commitRename}
-            onKeyDown={(e) => {
-              if (e.key === "Enter") commitRename();
-              if (e.key === "Escape") setDraftTitle(null);
-            }}
-          />
-        ) : (
-          <button
-            type="button"
-            className="ai-ctx-title"
-            data-testid="ai-title"
-            aria-expanded={showHistory}
-            title={`${title}（点击查看历史对话）`}
-            onMouseDown={keepFromOutsideClose}
-            onClick={() => setShowHistory(!showHistory)}
-          >
-            <span className="ai-ctx-title-text">{title}</span>
-            <McIcons.ChevronDown size={12} />
-          </button>
-        )}
-
-        <div className="ai-ctx-bar-actions">
-          <button
-            type="button"
-            className="ai-ctx-btn mc-icon-button"
-            title="新建对话"
-            aria-label="新建对话"
-            onClick={createConversation}
-          >
-            <McIcons.Plus size={15} />
-          </button>
-          <button
-            type="button"
-            className={`ai-ctx-btn mc-icon-button${showHistory ? " active" : ""}`}
-            title="历史对话"
-            aria-label="历史对话"
-            aria-pressed={showHistory}
-            onMouseDown={keepFromOutsideClose}
-            onClick={() => setShowHistory(!showHistory)}
-          >
-            <McIcons.History size={15} />
-          </button>
-          <div className="ai-ctx-more" ref={menuRef}>
+      {/* 面板头在历史列表外面：按下时拦住，否则列表先被“点外面就关”关掉，这次点击就落空了 */}
+      <div className="ai-ctx-bar" onMouseDown={keepFromOutsideClose}>
+        {showHistory ? (
+          <>
             <button
               type="button"
-              className={`ai-ctx-btn mc-icon-button${showMenu ? " active" : ""}`}
-              data-testid="ai-more"
-              title="更多操作"
-              aria-label="更多操作"
-              aria-haspopup="menu"
-              aria-expanded={showMenu}
-              onClick={() => (showMenu ? closeMenu() : setShowMenu(true))}
+              className="ai-ctx-btn mc-icon-button"
+              title="返回对话"
+              aria-label="返回对话"
+              onClick={() => setShowHistory(false)}
             >
-              <McIcons.More size={15} />
+              <McIcons.ChevronLeft size={15} />
             </button>
-            {showMenu && (
-              <div className="ai-ctx-menu" role="menu">
-                <button
-                  type="button"
-                  role="menuitem"
-                  className="ai-ctx-menu-item"
-                  onClick={() => {
-                    closeMenu();
-                    setDraftTitle(title);
-                  }}
-                >
-                  重命名
-                </button>
-                <button
-                  type="button"
-                  role="menuitem"
-                  className={`ai-ctx-menu-item${confirming === "clear" ? " confirming" : ""}`}
-                  disabled={isGenerating}
-                  title={isGenerating ? "回复还在生成，停止后才能清空" : undefined}
-                  onClick={() => runConfirmed("clear")}
-                >
-                  {confirming === "clear" ? "确认清空" : "清空对话"}
-                </button>
-                <button
-                  type="button"
-                  role="menuitem"
-                  className={`ai-ctx-menu-item${confirming === "delete" ? " confirming" : ""}`}
-                  disabled={isGenerating}
-                  title={isGenerating ? "回复还在生成，停止后才能删除" : undefined}
-                  onClick={() => runConfirmed("delete")}
-                >
-                  {confirming === "delete" ? "确认删除" : "删除对话"}
-                </button>
-              </div>
+            <h3 className="ai-ctx-heading">历史对话</h3>
+            <div className="ai-ctx-bar-actions">
+              <button
+                type="button"
+                className="ai-ctx-new"
+                onClick={() => {
+                  createConversation();
+                  setShowHistory(false);
+                }}
+              >
+                <McIcons.Plus size={13} />
+                新建
+              </button>
+              {closeButton}
+            </div>
+          </>
+        ) : (
+          <>
+            {draftTitle !== null ? (
+              <input
+                ref={titleInputRef}
+                type="text"
+                className="ai-ctx-title-input"
+                aria-label="对话标题"
+                value={draftTitle}
+                maxLength={80}
+                onChange={(e) => setDraftTitle(e.target.value)}
+                onBlur={commitRename}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") commitRename();
+                  if (e.key === "Escape") setDraftTitle(null);
+                }}
+              />
+            ) : (
+              <button
+                type="button"
+                className="ai-ctx-title"
+                data-testid="ai-title"
+                title={`${title}（点击查看历史对话）`}
+                onClick={() => setShowHistory(true)}
+              >
+                <span className="ai-ctx-title-text">{title}</span>
+                <McIcons.ChevronDown size={12} />
+              </button>
             )}
-          </div>
-          <button
-            type="button"
-            className="ai-ctx-btn mc-icon-button"
-            title="关闭面板"
-            aria-label="关闭面板"
-            onClick={onClose}
-          >
-            <McIcons.Close size={15} />
-          </button>
-        </div>
+
+            <div className="ai-ctx-bar-actions">
+              <button
+                type="button"
+                className="ai-ctx-btn mc-icon-button"
+                title="新建对话"
+                aria-label="新建对话"
+                onClick={createConversation}
+              >
+                <McIcons.Plus size={15} />
+              </button>
+              <button
+                type="button"
+                className="ai-ctx-btn mc-icon-button"
+                title="历史对话"
+                aria-label="历史对话"
+                onClick={() => setShowHistory(true)}
+              >
+                <McIcons.History size={15} />
+              </button>
+              <div className="ai-ctx-more" ref={menuRef}>
+                <button
+                  type="button"
+                  className={`ai-ctx-btn mc-icon-button${showMenu ? " active" : ""}`}
+                  data-testid="ai-more"
+                  title="更多操作"
+                  aria-label="更多操作"
+                  aria-haspopup="menu"
+                  aria-expanded={showMenu}
+                  onClick={() => (showMenu ? closeMenu() : setShowMenu(true))}
+                >
+                  <McIcons.More size={15} />
+                </button>
+                {showMenu && (
+                  <div className="ai-ctx-menu" role="menu">
+                    <button
+                      type="button"
+                      role="menuitem"
+                      className="ai-ctx-menu-item"
+                      onClick={() => {
+                        closeMenu();
+                        setDraftTitle(title);
+                      }}
+                    >
+                      重命名
+                    </button>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      className={`ai-ctx-menu-item${confirming === "clear" ? " confirming" : ""}`}
+                      disabled={isGenerating}
+                      title={isGenerating ? "回复还在生成，停止后才能清空" : undefined}
+                      onClick={() => runConfirmed("clear")}
+                    >
+                      {confirming === "clear" ? "确认清空" : "清空对话"}
+                    </button>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      className={`ai-ctx-menu-item${confirming === "delete" ? " confirming" : ""}`}
+                      disabled={isGenerating}
+                      title={isGenerating ? "回复还在生成，停止后才能删除" : undefined}
+                      onClick={() => runConfirmed("delete")}
+                    >
+                      {confirming === "delete" ? "确认删除" : "删除对话"}
+                    </button>
+                  </div>
+                )}
+              </div>
+              {closeButton}
+            </div>
+          </>
+        )}
       </div>
 
       <PendingChanges />

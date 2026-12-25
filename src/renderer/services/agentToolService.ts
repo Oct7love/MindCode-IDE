@@ -279,6 +279,14 @@ export class AgentToolService {
 
       case "terminal_execute": {
         const cwd = argString(args, "cwd");
+        if (cwd) {
+          // 主进程遇到不存在的目录会改在应用自己的目录里执行，和确认卡片上写的不是一处。
+          // fs:exists 按真实路径判断，符号链接指到工作区外的也在这里拦下
+          const found = await window.mindcode?.fs?.exists?.(this.resolvePath(cwd));
+          if (!found?.success || !found.data) {
+            return { success: false, error: `目录不存在，或者不在当前工作区里：${cwd}` };
+          }
+        }
         return (
           (await window.mindcode?.terminal?.execute?.(
             argString(args, "command"),

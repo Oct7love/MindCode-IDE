@@ -142,7 +142,7 @@ export const PendingChanges: React.FC = () => {
         <div className="pending-changes-actions">
           <button
             type="button"
-            className="pending-changes-btn"
+            className="mc-button"
             disabled={busy}
             onClick={() => void undoAll()}
           >
@@ -150,7 +150,7 @@ export const PendingChanges: React.FC = () => {
           </button>
           <button
             type="button"
-            className="pending-changes-btn pending-changes-btn--accept"
+            className="mc-button mc-button--primary"
             disabled={busy}
             onClick={() => changes.forEach(accept)}
           >

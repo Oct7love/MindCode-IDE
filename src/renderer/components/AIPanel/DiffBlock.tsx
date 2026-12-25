@@ -5,6 +5,7 @@
 import React, { memo, useCallback, useMemo, useState } from "react";
 import { diffLines } from "../../utils/lineDiff";
 import { splitPath } from "../../utils/paths";
+import { revealHidden } from "../../utils/revealHidden";
 import { DiffStat, DiffView } from "../diff/DiffView";
 import { McIcons } from "../McIcons";
 import "./DiffBlock.css";
@@ -66,10 +67,10 @@ export const DiffBlock: React.FC<DiffBlockProps> = memo(
       <div className="diff-block">
         <div className="diff-block-header">
           <McIcons.File size={13} />
-          <span className="diff-block-filename" title={filePath}>
-            {name}
+          <span className="diff-block-filename" title={revealHidden(filePath)}>
+            {revealHidden(name)}
           </span>
-          <span className="diff-block-path">{dir}</span>
+          <span className="diff-block-path">{revealHidden(dir)}</span>
           {stats && <DiffStat {...stats} />}
           <div className="diff-block-buttons">
             {viewButton("unified", "统一视图", McIcons.Rows)}
