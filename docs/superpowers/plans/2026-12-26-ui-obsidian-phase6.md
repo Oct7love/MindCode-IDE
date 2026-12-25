@@ -118,12 +118,9 @@ export function sameRefs(a?: ContextItem[], b?: ContextItem[]): boolean
 - [ ] 测试：没有标题栏；键位提示走 `formatShortcut`；生成后显示 `DiffView` 和 `接受` / `拒绝`；出错时显示原因和 `重试`（重新发送，而不是只清掉错误）；关闭或卸载时取消正在进行的请求；输入法选字时回车不发送。
 - [ ] 实现并提交 `feat(editor): …`
 
-### Task 8: 多文件重构窗口
+### Task 8: 多文件重构窗口（取消）
 
-**Files:** Modify `ComposerPanel.tsx`；Create `components/ComposerPanel.css`；Test 新建 `ComposerPanel.test.tsx`
-
-- [ ] 测试：标题 `多文件重构`；分析前是一处空状态且没有左右分栏；分析后左侧列出文件与 `+N −M`、右侧是 `DiffView`；`⌘↩` 开始分析；Esc 与关闭按钮关闭；`plan.status` 不直接显示英文。
-- [ ] 实现并提交 `feat(ui): …`
+功能本身不可用，去留等用户决定（见取舍文档第 4 节），不先做外观。
 
 ### Task 9: 性能页
 
