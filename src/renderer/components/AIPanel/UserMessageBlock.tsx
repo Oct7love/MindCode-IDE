@@ -9,11 +9,13 @@ import { ImagePreview } from "./ImagePreview";
 
 interface UserMessageBlockProps {
   message: Message;
+  /** 引用的内容和上一条用户消息一样时不再重复显示标签 */
+  hideRefs?: boolean;
 }
 
-export const UserMessageBlock: React.FC<UserMessageBlockProps> = memo(({ message }) => (
+export const UserMessageBlock: React.FC<UserMessageBlockProps> = memo(({ message, hideRefs }) => (
   <div className="unified-msg unified-msg-user">
-    {message.contexts && message.contexts.length > 0 && (
+    {!hideRefs && message.contexts && message.contexts.length > 0 && (
       <div className="unified-msg-refs">
         {message.contexts.map((ctx) => {
           const Icon = contextIcon(ctx.type);

@@ -1,0 +1,58 @@
+/** 工具步骤：分段与汇总 */
+import { describe, expect, it } from "vitest";
+import type { ToolCallStatus } from "../../../renderer/stores";
+import { summarizeSteps, toSegments } from "../../../renderer/components/AIPanel/toolSteps";
+
+let id = 0;
+const call = (
+  name: string,
+  args: Record<string, unknown> = {},
+  status: ToolCallStatus["status"] = "success",
+): ToolCallStatus => ({ id: `c${id++}`, name, args, status });
+const read = (path: string): ToolCallStatus => call("workspace_readFile", { path });
+const search = (query: string): ToolCallStatus => call("workspace_search", { query });
+
+describe("toSegments", () => {
+  it("相邻的读取、搜索、命令归成一段；写文件单独成段，把前后隔开", () => {
+    const write = call("workspace_writeFile", { path: "a.ts", content: "x" });
+    const steps = [read("a.ts"), read("b.ts"), call("terminal_execute", { command: "ls" })];
+    const after = search("x");
+    expect(toSegments([...steps, write, after])).toEqual([
+      { kind: "steps", calls: steps },
+      { kind: "write", call: write },
+      { kind: "steps", calls: [after] },
+    ]);
+    expect(toSegments([])).toEqual([]);
+  });
+});
+
+describe("summarizeSteps", () => {
+  it("写明几步，列出前两件不同的事，还有别的就加“等”", () => {
+    const calls = [read("src/store/tasks.ts"), read("src/store/tasks.ts"), search("listTasks")];
+    expect(summarizeSteps(calls).text).toBe("已执行 3 步 · 读取 tasks.ts、搜索 listTasks");
+    expect(summarizeSteps([...calls, read("README.md")]).text).toBe(
+      "已执行 4 步 · 读取 tasks.ts、搜索 listTasks 等",
+    );
+  });
+
+  it("只数已经结束的步骤，并给出失败的步数", () => {
+    const calls = [
+      read("a.ts"),
+      call("terminal_execute", { command: "npm test" }, "failed"),
+      call("workspace_readFile", { path: "b.ts" }, "running"),
+    ];
+    expect(summarizeSteps(calls)).toEqual({
+      text: "已执行 2 步 · 读取 a.ts、运行 npm test 等",
+      failed: 1,
+    });
+  });
+
+  it("很长的命令截断，Windows 路径也只取文件名，没有参数的工具只写名称", () => {
+    const long = "npm run build -- --mode production --sourcemap";
+    expect(summarizeSteps([call("terminal_execute", { command: long })]).text).toBe(
+      "已执行 1 步 · 运行 npm run build -- --mode…",
+    );
+    expect(summarizeSteps([read("src\\utils\\date.ts")]).text).toBe("已执行 1 步 · 读取 date.ts");
+    expect(summarizeSteps([call("git_status")]).text).toBe("已执行 1 步 · Git 状态");
+  });
+});

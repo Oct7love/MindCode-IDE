@@ -41,6 +41,8 @@ export interface ToolCallStatus {
   status: "pending" | "running" | "success" | "failed";
   result?: unknown;
   error?: string;
+  /** 模型在调用它之前说的话（一轮里有几个调用时，记在第一个上） */
+  note?: string;
 }
 
 // Thinking UI 相关类型

@@ -59,6 +59,12 @@ describe("UserMessageBlock", () => {
     expect(iconGlyphs(container.textContent ?? "")).toEqual([]);
   });
 
+  it("引用和上一条一样时不重复显示标签", () => {
+    const message = { ...base, contexts: contextRefs(CONTEXTS) };
+    const { container } = render(<UserMessageBlock message={message} hideRefs />);
+    expect(container.querySelector(".unified-msg-refs")).toBeNull();
+  });
+
   it("带图片的消息在正文块里显示图片", () => {
     const message: Message = {
       ...base,

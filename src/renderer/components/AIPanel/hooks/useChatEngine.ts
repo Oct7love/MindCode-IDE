@@ -6,6 +6,7 @@
  */
 import { useCallback, useRef, useEffect } from "react";
 import { contextRefs } from "../contextRefs";
+import { splitThinking } from "../replyText";
 import { createNamedLogger } from "../../../utils/logger";
 import type { Message } from "../../../stores";
 import type {
@@ -144,12 +145,30 @@ interface Run {
   stopped: boolean;
   /** 已经正常收尾 */
   done: boolean;
-  /** 当前这一轮已收到的原文，切走时用来保留半截回复 */
+  /** 当前这一轮已收到的原文，中断时用来保留半截回复 */
   text: string;
   /** 取消正在进行的请求 */
   cancel: (() => void) | null;
   /** 关掉正在等待的工具确认（按取消处理） */
   dismissConfirm: (() => void) | null;
+}
+
+/** 工具循环的次数上限 */
+const MAX_TOOL_ROUNDS = 50;
+
+/** 这次发送正在写的那条回复 */
+function currentReply(run: Run): Message | undefined {
+  const reply = useAIStore
+    .getState()
+    .conversations.find((c) => c.id === run.conversationId)
+    ?.messages.at(-1);
+  return reply?.role === "assistant" ? reply : undefined;
+}
+
+/** 把新的思考接在已经存下的后面；都没有就不写这个字段 */
+function withThinking(run: Run, thinking: string): Pick<Message, "thinkingContent"> {
+  const all = [currentReply(run)?.thinkingContent, thinking].filter(Boolean).join("\n\n");
+  return all ? { thinkingContent: all } : {};
 }
 
 export function useChatEngine(options: ChatEngineOptions) {
@@ -233,37 +252,42 @@ export function useChatEngine(options: ChatEngineOptions) {
     [addMessage, dequeueMessage],
   );
 
+  /** 中断时收尾：已收到的正文和思考都留下，还没执行的调用标成已停止 */
+  const closeInterrupted = useCallback(
+    (run: Run): void => {
+      const reply = currentReply(run);
+      if (!reply) return;
+      const { text, thinking } = splitThinking(run.text);
+      const kept = text || reply.content;
+      updateLastMessage(
+        kept ? `${kept}\n\n[已停止]` : "[已停止]",
+        {
+          ...withThinking(run, thinking),
+          ...(reply.toolCalls && {
+            toolCalls: reply.toolCalls.map((tc) =>
+              tc.status === "pending" ? { ...tc, status: "failed" as const, error: "已停止" } : tc,
+            ),
+          }),
+        },
+        run.conversationId,
+      );
+    },
+    [updateLastMessage],
+  );
+
   /** 放弃一次发送：停掉请求和确认框，把半截回复留在它自己的对话里 */
   const abandonRun = useCallback(
     (run: Run): void => {
       runRef.current = null;
       if (!run.done && !run.stopped) {
-        const reply = useAIStore
-          .getState()
-          .conversations.find((c) => c.id === run.conversationId)
-          ?.messages.at(-1);
-        if (reply?.role === "assistant") {
-          const text =
-            run.text.replace(/<thinking>[\s\S]*?(?:<\/thinking>|$)/g, "").trim() || reply.content;
-          updateLastMessage(
-            text ? `${text}\n\n[已停止]` : "[已停止]",
-            reply.toolCalls && {
-              toolCalls: reply.toolCalls.map((tc) =>
-                tc.status === "pending"
-                  ? { ...tc, status: "failed" as const, error: "已停止" }
-                  : tc,
-              ),
-            },
-            run.conversationId,
-          );
-        }
+        closeInterrupted(run);
         setLoading(false);
       }
       parkQueue(run);
       run.cancel?.();
       run.dismissConfirm?.();
     },
-    [parkQueue, setLoading, updateLastMessage],
+    [closeInterrupted, parkQueue, setLoading],
   );
 
   // 对话切换（含新建、删除）：放弃上一个对话里还没结束的回复
@@ -391,11 +415,6 @@ export function useChatEngine(options: ChatEngineOptions) {
     setThinkingText("");
     setIsThinking(false);
   }, [setThinkingText, setIsThinking]);
-
-  // 从文本中移除 <thinking> 标签及其内容
-  const stripThinkingTags = useCallback((text: string): string => {
-    return text.replace(/<thinking>[\s\S]*?<\/thinking>/g, "").trim();
-  }, []);
 
   // === Thinking UI 模式相关 ===
 
@@ -1078,12 +1097,8 @@ ${thinkingProtocol}`;
               onToken: (token: string) => receive(queued, token, handleStreamToken),
               onComplete: (fullText: string) => {
                 if (!accepts(queued)) return;
-                const savedThinking = useAIStore.getState().thinkingText; // 保存思考内容
-                write(
-                  queued,
-                  stripThinkingTags(fullText),
-                  savedThinking ? { thinkingContent: savedThinking } : undefined,
-                );
+                const { text, thinking } = splitThinking(fullText);
+                write(queued, text, withThinking(queued, thinking));
                 finish(queued, resetStream);
               },
               onError: (error: string) => {
@@ -1105,11 +1120,11 @@ ${thinkingProtocol}`;
         }
         addMessage({ role: "assistant", content: "", mode, isError: false }, run.conversationId);
         let iterations = 0;
-        const maxIterations = 50; // 增加工具循环上限
+        let answered = false;
 
-        while (iterations < maxIterations && accepts(run)) {
+        while (iterations < MAX_TOOL_ROUNDS && accepts(run)) {
           iterations++;
-          log.debug(`工具循环 #${iterations}/${maxIterations}, 消息数: ${apiMessages.length}`);
+          log.debug(`工具循环 #${iterations}/${MAX_TOOL_ROUNDS}, 消息数: ${apiMessages.length}`);
           let responseText = "";
           run.text = "";
           let toolCalls: ToolCallInfo[] = [];
@@ -1162,6 +1177,7 @@ ${thinkingProtocol}`;
             write(run, `错误: ${e instanceof Error ? e.message : "请求失败"}`, {
               isError: true,
             });
+            answered = true;
             break;
           }
 
@@ -1175,35 +1191,33 @@ ${thinkingProtocol}`;
             if (askingModelIdentity) {
               finalSuffix += getModelInfoSuffix(model, modelInfo.name);
             }
-            // 清理 thinking 标签后保存，保留思考内容
-            const savedThinking = useAIStore.getState().thinkingText;
-            write(
-              run,
-              stripThinkingTags(responseText) + finalSuffix,
-              savedThinking ? { thinkingContent: savedThinking } : undefined,
-            );
+            const { text, thinking } = splitThinking(responseText);
+            write(run, text + finalSuffix, withThinking(run, thinking));
             resetThinkingState();
+            answered = true;
             break;
           }
 
-          const calls: ToolCallStatus[] = toolCalls.map((tc) => ({
-            id: tc.id,
+          // 这一轮说的话跟着它的第一个调用走，正文留给最后的回答；之前各轮的调用都保留
+          const { text: note, thinking } = splitThinking(responseText);
+          const previous = currentReply(run)?.toolCalls ?? [];
+          const calls: ToolCallStatus[] = toolCalls.map((tc, i) => ({
+            // 有的供应商每一轮都从同一个 id 数起；界面按 id 更新状态，重复了要错开
+            id: previous.some((p) => p.id === tc.id) ? `${tc.id}#${iterations}` : tc.id,
             name: tc.name,
             args: tc.arguments,
             status: "pending" as const,
+            ...(i === 0 && note ? { note } : {}),
           }));
-          // 清理 thinking 标签并保存思考内容
-          const savedThinking = useAIStore.getState().thinkingText;
-          const cleanedResponse = stripThinkingTags(responseText);
-          write(run, cleanedResponse, {
-            toolCalls: calls,
-            ...(savedThinking ? { thinkingContent: savedThinking } : {}),
-          });
+          write(run, "", { toolCalls: [...previous, ...calls], ...withThinking(run, thinking) });
+          run.text = "";
           setStreamingText("");
-          apiMessages.push({ role: "assistant", content: cleanedResponse, toolCalls });
+          resetThinkingState();
+          apiMessages.push({ role: "assistant", content: note, toolCalls });
 
-          for (const call of calls) {
+          for (const [i, call] of calls.entries()) {
             if (!accepts(run)) break;
+            const toolCallId = toolCalls[i].id; // 回给模型的要用它自己给的 id
             if (requiresConfirm.includes(call.name)) {
               const confirmed = await confirmTool(run, call);
               if (!accepts(run)) break; // 等待确认时切走了，状态已经标好
@@ -1215,7 +1229,7 @@ ${thinkingProtocol}`;
                 );
                 apiMessages.push({
                   role: "tool",
-                  toolCallId: call.id,
+                  toolCallId,
                   content: JSON.stringify({ error: "用户取消" }),
                 });
                 continue;
@@ -1234,21 +1248,15 @@ ${thinkingProtocol}`;
             );
             apiMessages.push({
               role: "tool",
-              toolCallId: call.id,
+              toolCallId,
               content: JSON.stringify(result.success ? result.data : { error: result.error }),
             });
           }
         }
-        // 如果达到最大迭代次数，提示用户
-        if (iterations >= maxIterations) {
-          const limitWarning = `\n\n> 工具调用已达上限（${maxIterations}次），任务可能未完成。请继续对话让我完成剩余工作。`;
-          appendStreamingText(limitWarning);
-          const thinkingContent = useAIStore.getState().thinkingText;
-          const currentContent = useAIStore.getState().streamingText || "";
+        if (!answered && accepts(run)) {
           write(
             run,
-            stripThinkingTags(currentContent),
-            thinkingContent ? { thinkingContent } : undefined,
+            `> 工具调用已达上限（${MAX_TOOL_ROUNDS} 次），任务可能没有做完。继续发消息可以接着做。`,
           );
         }
         finish(run, () => setStreamingText(""));
@@ -1298,18 +1306,16 @@ ${thinkingProtocol}`;
           onToken: (token: string) => receive(run, token, handleStreamToken),
           onComplete: (fullText: string) => {
             if (!accepts(run)) return;
-            // 清理 thinking 标签后的文本
-            const cleanedText = stripThinkingTags(fullText);
+            const { text: cleanedText, thinking } = splitThinking(fullText);
             const plan = mode === "plan" ? parsePlan(cleanedText) : null;
             let suffix = "";
             // 如果是询问模型身份的问题，追加实际模型信息
             if (askingModelIdentity) {
               suffix += getModelInfoSuffix(model, modelInfo.name);
             }
-            const savedThinking = useAIStore.getState().thinkingText; // 保存思考内容
             write(run, cleanedText + suffix, {
               ...(plan ? { plan } : {}),
-              ...(savedThinking ? { thinkingContent: savedThinking } : {}),
+              ...withThinking(run, thinking),
             });
             if (plan && isVisible(run)) setPlan(plan);
             finish(run, resetStream);
@@ -1334,7 +1340,6 @@ ${thinkingProtocol}`;
       addMessage,
       setLoading,
       setStreamingText,
-      appendStreamingText,
       updateLastMessage,
       updateLastMessageToolCall,
       executeTool,
@@ -1362,16 +1367,16 @@ ${thinkingProtocol}`;
   // 停止生成
   const handleStop = useCallback(() => {
     const run = runRef.current;
-    if (streamingText) {
-      updateLastMessage(streamingText + "\n\n[已停止]", undefined, run?.conversationId);
-    }
-    if (run) {
+    if (run && !run.done && !run.stopped) {
+      closeInterrupted(run);
       run.stopped = true;
       run.cancel?.();
+      run.dismissConfirm?.();
     }
     setStreamingText("");
+    resetThinkingState();
     setLoading(false);
-  }, [streamingText, updateLastMessage, setStreamingText, setLoading]);
+  }, [closeInterrupted, setStreamingText, resetThinkingState, setLoading]);
 
   return {
     handleSend,

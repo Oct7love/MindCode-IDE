@@ -27,7 +27,29 @@
   overflow-wrap: anywhere;
 }
 
-/* 报错（含“【供应商 · 模型】原因”与拒答说明）：语义色底 + 细边 + 线性警告图标 */
+/* 过程：思考与工具记录，每行之间 4px；差异块前后多留一点 */
+.assistant-message .message-process {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mc-space-1);
+  min-width: 0;
+}
+
+.message-process > .diff-block,
+.message-process > .tool-note:not(:first-child) {
+  margin-top: var(--mc-space-1);
+}
+
+.message-process > .diff-block:not(:last-child) {
+  margin-bottom: var(--mc-space-1);
+}
+
+/* 过程里有差异块时，正文离它 12px，和离代码块、表格一样 */
+.message-process:has(> .diff-block:last-child) {
+  margin-bottom: var(--mc-space-1);
+}
+
+/* 报错（含拒答说明）：第一行是原因，第二行是供应商与模型 */
 .message-error {
   display: flex;
   align-items: flex-start;
@@ -47,10 +69,21 @@
   color: var(--mc-danger);
 }
 
-.message-error-text {
+.message-error-body {
   min-width: 0;
+}
+
+.message-error-text {
+  margin: 0;
   overflow-wrap: anywhere;
   white-space: pre-wrap;
+}
+
+.message-error-source {
+  margin: 2px 0 0;
+  color: var(--mc-text-secondary);
+  font-size: var(--mc-fs-xs);
+  overflow-wrap: anywhere;
 }
 
 .message-interrupted {
@@ -73,12 +106,6 @@
   50% {
     opacity: 0;
   }
-}
-
-.message-tools {
-  display: flex;
-  flex-direction: column;
-  gap: var(--mc-space-0-5);
 }
 
 /* 计划卡片 */

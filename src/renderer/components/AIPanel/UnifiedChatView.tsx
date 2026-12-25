@@ -17,6 +17,7 @@ import { McIcons } from "../McIcons";
 import { TypingIndicator } from "./TypingIndicator";
 import { useCopyFeedback } from "./CopyFeedback";
 import { AssistantMessage } from "./AssistantMessage";
+import { sameRefs } from "./replyText";
 import "../../styles/markdown.css";
 import "./UnifiedChatView.css";
 
@@ -149,6 +150,15 @@ export const UnifiedChatView: React.FC<UnifiedChatViewProps> = memo(({ isResizin
       (!!streamingText || !!thinkingText || !!thinkingUIData),
   }));
 
+  /** 上一条用户消息引用了什么；相同就不重复显示 */
+  const repeatsRefs = (index: number): boolean => {
+    const previous = messages
+      .slice(0, index)
+      .filter((m) => m.role === "user")
+      .at(-1);
+    return Boolean(previous) && sameRefs(previous?.contexts, messages[index].contexts);
+  };
+
   return (
     <div className="unified-chat-view">
       {/* === 消息滚动区 === */}
@@ -162,30 +172,30 @@ export const UnifiedChatView: React.FC<UnifiedChatViewProps> = memo(({ isResizin
             }}
           />
         )}
-        {displayMessages
-          .slice(1)
-          .map((msg, idx) =>
-            msg.role === "assistant" ? (
-              <AssistantMessage
-                key={msg.id}
-                message={msg}
-                isLast={idx === displayMessages.length - 2}
-                thinkingText={msg.isStreaming ? thinkingText : undefined}
-                isThinking={msg.isStreaming ? isThinking : false}
-                streamingThinkingUI={
-                  msg.isStreaming && useThinkingUIMode ? thinkingUIData || undefined : undefined
-                }
-                thinkingUIStartTime={
-                  msg.isStreaming && useThinkingUIMode ? thinkingUIStartTime : undefined
-                }
-                onCopy={(content) => copy(content, "消息已复制")}
-                onCopyTool={handleCopyTool}
-                onCopySuccess={(format) => copy(msg.content, `${format} 已复制`)}
-              />
-            ) : (
-              <UserMessageBlock key={msg.id} message={msg} />
-            ),
-          )}
+        {displayMessages.slice(1).map((msg, idx) =>
+          msg.role === "assistant" ? (
+            <AssistantMessage
+              key={msg.id}
+              message={msg}
+              isLast={idx === displayMessages.length - 2}
+              isGenerating={isLoading && idx === displayMessages.length - 2}
+              thinkingText={msg.isStreaming ? thinkingText : undefined}
+              isThinking={msg.isStreaming ? isThinking : false}
+              streamingThinkingUI={
+                msg.isStreaming && useThinkingUIMode ? thinkingUIData || undefined : undefined
+              }
+              thinkingUIStartTime={
+                msg.isStreaming && useThinkingUIMode ? thinkingUIStartTime : undefined
+              }
+              onCopy={(content) => copy(content, "消息已复制")}
+              onCopyTool={handleCopyTool}
+              onCopySuccess={(format) => copy(msg.content, `${format} 已复制`)}
+            />
+          ) : (
+            // 这里的 idx 从第二条消息数起
+            <UserMessageBlock key={msg.id} message={msg} hideRefs={repeatsRefs(idx + 1)} />
+          ),
+        )}
         {isLoading && !streamingText && !thinkingText && (
           <div className="unified-loading-wrapper">
             <TypingIndicator variant="dots" size="md" />

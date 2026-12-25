@@ -41,13 +41,16 @@ describe("AssistantMessage", () => {
     expect(iconGlyphs(container.textContent ?? "")).toEqual([]);
   });
 
-  it("报错回复渲染成提示块，原样保留供应商与模型信息，去掉“错误:”前缀", () => {
+  it("报错回复渲染成提示块：第一行是原因，第二行是供应商与模型，没有【】和“错误:”前缀", () => {
     const container = renderMessage({
       content: "错误: 【Anthropic 官方 · claude-sonnet-5-5】API Key 无效或没有权限",
     });
     const alert = screen.getByRole("alert");
     expect(alert.classList.contains("message-error")).toBe(true);
-    expect(alert.textContent).toBe("【Anthropic 官方 · claude-sonnet-5-5】API Key 无效或没有权限");
+    expect([...alert.querySelectorAll("p")].map((p) => p.textContent)).toEqual([
+      "API Key 无效或没有权限",
+      "Anthropic 官方 · Claude Sonnet 5.5",
+    ]);
     expect(alert.querySelector("svg")).toBeTruthy();
     expect(container.querySelector("[data-testid='md']")).toBeNull();
   });
@@ -62,8 +65,8 @@ describe("AssistantMessage", () => {
       content: "【OpenAI 官方 · gpt-6-luna】API Key 无效或没有权限",
       isError: true,
     });
-    expect(screen.getByRole("alert").textContent).toBe(
-      "【OpenAI 官方 · gpt-6-luna】API Key 无效或没有权限",
+    expect(screen.getByRole("alert").querySelector("p")?.textContent).toBe(
+      "API Key 无效或没有权限",
     );
     expect(container.querySelector("[data-testid='md']")).toBeNull();
   });
@@ -148,8 +151,43 @@ describe("AssistantMessage", () => {
     const container = renderMessage({
       toolCalls: [{ id: "t1", name: "mystery_tool", args: { a: 1 }, status: "weird" }],
     });
-    expect(container.querySelector(".message-tools")).toBeTruthy();
+    expect(container.querySelector(".message-process .tool-block")).toBeTruthy();
     expect(container.textContent).toContain("mystery tool");
+  });
+
+  it("顺序是：已存下的思考、工具记录、正在进行的思考、正文", () => {
+    const { container } = render(
+      <AssistantMessage
+        message={message({
+          thinkingContent: "上一轮想的",
+          toolCalls: [{ id: "t1", name: "git_status", args: {}, status: "success" }],
+        })}
+        isLast
+        isGenerating
+        thinkingText="这一轮正在想"
+        isThinking
+      />,
+    );
+    const order = [
+      ".thinking-block.done",
+      ".tool-block",
+      ".thinking-block.thinking",
+      ".message-card",
+    ];
+    const nodes = order.map((selector) => container.querySelector(selector) as HTMLElement);
+    expect(nodes.every(Boolean)).toBe(true);
+    for (let i = 1; i < nodes.length; i++) {
+      const relation = nodes[i - 1].compareDocumentPosition(nodes[i]);
+      expect(relation & Node.DOCUMENT_POSITION_FOLLOWING, order[i]).toBeTruthy();
+    }
+  });
+
+  it("只有工具调用、正文还是空的时候，不留一个空的正文块", () => {
+    const container = renderMessage({
+      content: "",
+      toolCalls: [{ id: "t1", name: "git_status", args: {}, status: "success" }],
+    });
+    expect(container.querySelector(".message-card")).toBeNull();
   });
 
   it("旧消息带 thinkingContent 时显示可折叠的思考过程", () => {

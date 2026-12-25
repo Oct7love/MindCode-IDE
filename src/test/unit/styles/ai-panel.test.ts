@@ -68,6 +68,7 @@ describe("AI 面板", () => {
       "ModelPicker",
       "AssistantMessage",
       "UserMessageBlock",
+      "ToolTrail",
       "ToolBlock",
       "ThinkingBlock",
       "EmptyState",

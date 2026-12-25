@@ -1,4 +1,4 @@
-/* 工具调用：收起是一行 11.5px 的追踪条，展开后在下面显示明细。思考轨迹共用其中的状态标记 */
+/* 工具记录：每一步是一行 11.5px 的追踪条，展开后在下面显示明细。思考轨迹共用其中的状态标记 */
 .tool-block {
   min-width: 0;
   font-size: 11.5px;
@@ -66,6 +66,85 @@
 
 .tool-block.expanded .tool-compact-chevron {
   transform: rotate(90deg);
+}
+
+/* 三步及以上收成的一行 */
+.tool-steps {
+  min-width: 0;
+  font-size: 11.5px;
+}
+
+.tool-steps-summary {
+  display: flex;
+  align-items: center;
+  gap: var(--mc-space-1-5);
+  width: 100%;
+  height: 26px;
+  padding: 0 var(--mc-space-1);
+  background: transparent;
+  border: 0;
+  border-radius: var(--mc-radius-md);
+  color: var(--mc-text-secondary);
+  font-family: var(--mc-font-sans);
+  font-size: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background var(--mc-duration-fast) var(--mc-ease);
+}
+
+.tool-steps-summary:hover {
+  background: var(--mc-bg-hover);
+}
+
+.tool-steps-summary:focus-visible {
+  outline: 1px solid var(--mc-border-focus);
+  outline-offset: -1px;
+  box-shadow: none;
+}
+
+.tool-steps-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tool-steps-failed {
+  flex-shrink: 0;
+  color: var(--mc-danger);
+}
+
+.tool-steps-summary > .tool-compact-chevron {
+  flex-shrink: 0;
+  color: var(--mc-text-muted);
+}
+
+.tool-steps.expanded > .tool-steps-summary > .tool-compact-chevron {
+  transform: rotate(90deg);
+}
+
+/* 展开的步骤挂在汇总行的状态标记下面，用一条细线串起来 */
+.tool-steps-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 2px 0 var(--mc-space-1) 9px;
+  padding-left: var(--mc-space-1);
+  border-left: 1px solid var(--mc-border-default);
+}
+
+/* 模型在调用工具之前说的话 */
+.tool-note {
+  color: var(--mc-text-prose);
+  font-size: var(--mc-fs-base);
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+.tool-steps-list > .tool-note {
+  padding: var(--mc-space-0-5) var(--mc-space-1);
+  color: var(--mc-text-secondary);
+  font-size: var(--mc-fs-sm);
 }
 
 /* 状态标记 */

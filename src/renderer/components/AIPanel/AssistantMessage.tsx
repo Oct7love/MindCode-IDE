@@ -1,28 +1,18 @@
 /**
- * AssistantMessage - AI 消息卡片 (增强版)
- * Cursor 风格的高级 IDE 消息组件
- *
- * 特性:
- * - 卡片式设计，带微妙边框和阴影
- * - hover 显示操作栏 (复制/引用/重试)
- * - 右键菜单支持多种复制格式
- * - 快捷键支持 (Ctrl/Cmd+C)
- * - 流式输出时末尾闪烁光标
- * - 工具调用块渲染
- * - Plan 卡片渲染
- * - Thinking UI 支持
+ * AssistantMessage - 一条 AI 回复：思考与工具记录（过程）在前，正文在后，没有气泡和角色标签。
+ * 悬停时出现复制等操作，右键有多种复制格式；报错和中途停止各有自己的呈现方式。
  */
 import React, { memo, useState, useCallback, useRef, useEffect } from "react";
 import { MarkdownRenderer } from "../MarkdownRenderer";
-import type { ToolStatus } from "./ToolBlock";
-import { ToolBlock } from "./ToolBlock";
+import { ToolTrail } from "./ToolTrail";
+import { parseProviderError } from "./replyText";
 import { ThinkingBlock } from "./ThinkingBlock";
 import { ThinkingUI } from "./ThinkingUI";
 import { MessageActions } from "./MessageActions";
 import type { ContextMenuPosition } from "./MessageContextMenu";
 import { MessageContextMenu } from "./MessageContextMenu";
 import { CopyFeedback } from "./CopyFeedback";
-import type { ThinkingUIData, AIMode } from "../../stores";
+import type { ThinkingUIData, AIMode, ToolCallStatus } from "../../stores";
 import { useFileStore } from "../../stores";
 import { cleanCodeForApply, detectFilePath, getExtensionForLanguage } from "./utils/applyService";
 import { McIcons } from "../McIcons";
@@ -30,7 +20,6 @@ import { getPlatform } from "../../utils/platform";
 import "./AssistantMessage.css";
 import "./MessageContextMenu.css";
 
-/** 用户中途停止时，引擎追加在正文末尾的标记 */
 /** 用户按下停止时，引擎在回复末尾写入的标记；只认结尾处的，正文里提到这几个字不算 */
 const INTERRUPTED_TAIL = /\n*\[已停止\]\s*$/;
 
@@ -48,6 +37,8 @@ interface Message {
     error?: string;
   }[];
   plan?: { title: string; tasks: { id: string; label: string; status?: string }[] };
+  /** 已经存下的思考过程；正在进行的那一段由 thinkingText 传入 */
+  thinkingContent?: string;
   isStreaming?: boolean;
   /** 引擎标记的报错；旧消息没有这个字段 */
   isError?: boolean;
@@ -57,6 +48,8 @@ interface Message {
 interface AssistantMessageProps {
   message: Message;
   isLast: boolean;
+  /** 这条回复还没结束（包括正在执行工具、还没有文字的时候） */
+  isGenerating?: boolean;
   /** 思考过程文本（仅流式时传入） */
   thinkingText?: string;
   /** 是否正在思考 */
@@ -78,6 +71,7 @@ export const AssistantMessage: React.FC<AssistantMessageProps> = memo(
   ({
     message,
     isLast: _isLast,
+    isGenerating = false,
     thinkingText,
     isThinking = false,
     streamingThinkingUI,
@@ -122,6 +116,10 @@ export const AssistantMessage: React.FC<AssistantMessageProps> = memo(
     )
       .replace(INTERRUPTED_TAIL, "")
       .trimEnd();
+
+    const failure = hasError ? parseProviderError(bodyText) : null;
+    const toolCalls = (message.toolCalls ?? []) as ToolCallStatus[];
+    const thinkingNow = Boolean(thinkingText) || isThinking;
 
     // Apply 代码回调 - 流式输出中也可应用（超越 Cursor 的体验）
     const handleApplyCode = useCallback(
@@ -383,21 +381,16 @@ export const AssistantMessage: React.FC<AssistantMessageProps> = memo(
       >
         {/* 消息体 */}
         <div className="message-body">
-          {/* 工具调用：和思考一样属于“过程”，排在回答正文之前 */}
-          {message.toolCalls && message.toolCalls.length > 0 && (
-            <div className="message-tools">
-              {message.toolCalls.map((tc) => (
-                <ToolBlock
-                  key={tc.id}
-                  id={tc.id}
-                  name={tc.name}
-                  args={tc.args}
-                  status={tc.status as ToolStatus}
-                  result={tc.result}
-                  error={tc.error}
-                  onCopy={onCopyTool}
-                />
-              ))}
+          {/* 过程：之前各轮的思考、工具记录、正在进行的思考，都排在回答正文之前 */}
+          {(toolCalls.length > 0 || message.thinkingContent || thinkingNow) && (
+            <div className="message-process">
+              {message.thinkingContent && (
+                <ThinkingBlock content={message.thinkingContent} isThinking={false} />
+              )}
+              <ToolTrail calls={toolCalls} active={isGenerating && !bodyText} onCopy={onCopyTool} />
+              {thinkingNow && (
+                <ThinkingBlock content={thinkingText ?? ""} isThinking={isThinking} />
+              )}
             </div>
           )}
 
@@ -413,26 +406,16 @@ export const AssistantMessage: React.FC<AssistantMessageProps> = memo(
             />
           ) : (
             <>
-              {/* 传统模式：思考过程块 - 流式时用 thinkingText，完成后用 message.thinkingContent */}
-              {(thinkingText ||
-                isThinking ||
-                (message as typeof message & { thinkingContent?: string }).thinkingContent) && (
-                <ThinkingBlock
-                  content={
-                    thinkingText ||
-                    (message as typeof message & { thinkingContent?: string }).thinkingContent ||
-                    ""
-                  }
-                  isThinking={isThinking}
-                />
-              )}
-
-              {hasError ? (
+              {failure && (
                 <div className="message-error" role="alert">
                   <McIcons.Warning size={14} />
-                  <span className="message-error-text">{bodyText}</span>
+                  <div className="message-error-body">
+                    <p className="message-error-text">{failure.reason}</p>
+                    {failure.source && <p className="message-error-source">{failure.source}</p>}
+                  </div>
                 </div>
-              ) : (
+              )}
+              {!failure && bodyText && (
                 <div className="message-card">
                   <div className="message-content">
                     <MarkdownRenderer

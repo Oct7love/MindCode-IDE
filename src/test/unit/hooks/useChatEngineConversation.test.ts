@@ -153,6 +153,138 @@ describe("工具调用", () => {
   });
 });
 
+describe("多轮工具调用", () => {
+  /** 第 i 个请求：先说一段话，再要求调用一个工具，然后结束这一轮 */
+  const round = (i: number, text: string, id: string, path: string): Promise<void> =>
+    act(async () => {
+      streams[i].cb.onToken(text);
+      streams[i].cb.onToolCall([{ id, name: "workspace_readFile", arguments: { path } }]);
+      streams[i].cb.onComplete("");
+    });
+  const nextRequest = (count: number): Promise<void> =>
+    waitFor(() => expect(streams).toHaveLength(count));
+
+  it("每一轮的调用都留着；调用前说的话跟着那一步，正文只是最后一轮的", async () => {
+    const hook = setup(true);
+    await send(hook, "怎么排序的");
+    await round(0, "先读文件。", "t1", "a.ts");
+    await nextRequest(2);
+    await round(1, "再看调用它的地方。", "t2", "b.ts");
+    await nextRequest(3);
+    await act(async () => {
+      streams[2].cb.onToken("结论");
+      streams[2].cb.onComplete("");
+    });
+    expect(last("A").content).toBe("结论");
+    expect(last("A").toolCalls).toMatchObject([
+      { id: "t1", args: { path: "a.ts" }, note: "先读文件。", status: "success" },
+      { id: "t2", args: { path: "b.ts" }, note: "再看调用它的地方。", status: "success" },
+    ]);
+  });
+
+  it("每一轮的思考都留着，收到就存，不等界面刷新", async () => {
+    const hook = setup(true);
+    await send(hook, "问");
+    await round(0, "<thinking>先想一</thinking>", "t1", "a.ts");
+    await nextRequest(2);
+    await act(async () => {
+      streams[1].cb.onToken("<thinking>再想二</thinking>答案");
+      streams[1].cb.onComplete("");
+    });
+    expect(last("A")).toMatchObject({ content: "答案", thinkingContent: "先想一\n\n再想二" });
+    expect(last("A").toolCalls?.[0].note).toBeUndefined();
+  });
+
+  it("供应商每一轮都用同一个调用 id 时，各步的状态互不影响", async () => {
+    const hook = setup(true);
+    await send(hook, "问");
+    await round(0, "", "call_0", "a.ts");
+    await nextRequest(2);
+    readFile.mockResolvedValue({ success: false, error: "没有这个文件" });
+    await round(1, "", "call_0", "b.ts");
+    await nextRequest(3);
+    expect(last("A").toolCalls?.map((c) => c.status)).toEqual(["success", "failed"]);
+    expect(new Set(last("A").toolCalls?.map((c) => c.id)).size).toBe(2);
+  });
+
+  it("达到次数上限时说明情况；恰好在最后一次给出答案时不覆盖答案", async () => {
+    let calls = 0;
+    const respond = (answerAt: number) => (_m: string, _x: unknown, _t: unknown, cb: Callbacks) => {
+      calls++;
+      const n = calls;
+      queueMicrotask(() => {
+        if (n === answerAt) cb.onToken("终于有答案了");
+        else {
+          const args = { path: `${n}.ts` };
+          cb.onToolCall([{ id: `t${n}`, name: "workspace_readFile", arguments: args }]);
+        }
+        cb.onComplete("");
+      });
+      return () => undefined;
+    };
+    const run = async (answerAt: number): Promise<void> => {
+      calls = 0;
+      window.mindcode.ai.chatStreamWithTools = respond(answerAt) as never;
+      const hook = setup(true);
+      act(() => void hook.result.current.handleSend("一直查"));
+      await waitFor(() => expect(useAIStore.getState().isLoading).toBe(true));
+      await waitFor(() => expect(useAIStore.getState().isLoading).toBe(false), { timeout: 5000 });
+      hook.unmount();
+    };
+    await run(-1);
+    expect(calls).toBe(50);
+    expect(last("A").content).toContain("已达上限（50 次）");
+    expect(last("A").toolCalls).toHaveLength(50);
+    await run(50);
+    expect(last("A").content).toBe("终于有答案了");
+  });
+});
+
+describe("按停止", () => {
+  it("思考到一半：思考过程留着，标明已停止", async () => {
+    const hook = setup(false);
+    await send(hook, "问");
+    act(() => streams[0].cb.onToken("<thinking>想到一半"));
+    act(() => hook.result.current.handleStop());
+    expect(last("A")).toMatchObject({ content: "[已停止]", thinkingContent: "想到一半" });
+    expect(useAIStore.getState().thinkingText).toBe("");
+    expect(useAIStore.getState().isThinking).toBe(false);
+  });
+
+  it("还没收到任何内容：也标明已停止，不留一条空回复", async () => {
+    const hook = setup(true);
+    await send(hook, "问");
+    act(() => hook.result.current.handleStop());
+    expect(last("A").content).toBe("[已停止]");
+    expect(streams[0].cancel).toHaveBeenCalled();
+  });
+
+  it("工具执行到一半：没开始的调用标成已停止，正在执行的照常记下结果，不再请求模型", async () => {
+    const hook = setup(true);
+    let finish: (v: unknown) => void = () => {};
+    readFile.mockImplementation(() => new Promise((r) => (finish = r)));
+    await send(hook, "问");
+    await act(async () => {
+      streams[0].cb.onToken("读两个文件。");
+      streams[0].cb.onToolCall([
+        { id: "t1", name: "workspace_readFile", arguments: { path: "a.ts" } },
+        { id: "t2", name: "workspace_readFile", arguments: { path: "b.ts" } },
+      ]);
+      streams[0].cb.onComplete("");
+    });
+    await waitFor(() => expect(readFile).toHaveBeenCalled());
+    act(() => hook.result.current.handleStop());
+    await act(async () => finish({ success: true, data: "内容" }));
+    expect(last("A").toolCalls).toMatchObject([
+      { id: "t1", status: "success" },
+      { id: "t2", status: "failed", error: "已停止" },
+    ]);
+    // 调用前说的话已经跟着那一步，不在正文里再出现一次
+    expect(last("A").content).toBe("[已停止]");
+    expect(streams).toHaveLength(1);
+  });
+});
+
 it("生成中删除当前对话：停止生成，不碰剩下的对话，也不会一直显示生成中", async () => {
   const hook = setup(true);
   await send(hook, "你好");

@@ -18,17 +18,25 @@
   min-height: 0;
   display: flex;
   flex-direction: column;
-  gap: var(--mc-space-4);
   padding: var(--mc-space-3) var(--mc-space-3) var(--mc-space-2);
   overflow-x: hidden;
   overflow-y: auto;
+}
+
+/* 一问一答挨得近（12px），两轮之间离得远（20px），一眼能看出哪句答的是哪句 */
+.unified-messages > * + * {
+  margin-top: var(--mc-space-3);
+}
+
+.unified-messages > * + .unified-msg-user {
+  margin-top: var(--mc-space-5);
 }
 
 /* 用户消息：上方是引用的上下文标签，下面只有一层块 */
 .unified-msg-user {
   display: flex;
   flex-direction: column;
-  gap: var(--mc-space-1);
+  gap: var(--mc-space-1-5);
   min-width: 0;
 }
 
