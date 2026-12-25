@@ -60,7 +60,8 @@ describe("MetricsDashboard", () => {
     const titles = [...container.querySelectorAll(".metric-column h3")].map((h) => h.textContent);
     expect(titles).toEqual(["资源", "AI 请求", "启动"]);
     expect(value("主进程内存")).toBe("120.0 MB");
-    expect(value("系统内存占用")).toBe("75%");
+    // macOS 报的空闲内存不含缓存，占用率总是接近 100%，放在这里只会误导
+    expect(screen.queryByText(/系统内存/)).toBeNull();
     expect(value("运行时间")).toBe("1 小时 2 分");
     expect(value("平均耗时")).toBe("1.20 秒");
     expect(container.textContent).not.toMatch(/Renderer|FPS|Heap|OS Mem|RSS|Dashboard/);

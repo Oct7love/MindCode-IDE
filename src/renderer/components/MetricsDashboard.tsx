@@ -206,7 +206,6 @@ export const MetricsDashboard: React.FC = () => {
   if (!stats) return <div className="metrics-state">正在读取…</div>;
 
   const { system, ai, startup, cache } = stats;
-  const systemMemory = ((system.osTotalMem - system.osFreeMem) / system.osTotalMem) * 100;
   const finished = ai.completedRequests + ai.failedRequests;
   const successRate = finished > 0 ? (ai.completedRequests / finished) * 100 : null;
   const latency = (ms: number): string => (finished > 0 ? formatMs(ms) : NONE);
@@ -272,11 +271,6 @@ export const MetricsDashboard: React.FC = () => {
                 name="主进程内存"
                 value={formatBytes(system.memoryRss)}
                 note={`堆 ${formatBytes(system.heapUsed)}`}
-              />
-              <Metric
-                name="系统内存占用"
-                value={`${systemMemory.toFixed(0)}%`}
-                level={levelOf(systemMemory, 90, 97)}
               />
               <Metric name="运行时间" value={formatUptime(system.uptime)} />
             </Column>
