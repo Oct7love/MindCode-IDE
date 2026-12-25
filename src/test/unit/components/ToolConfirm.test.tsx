@@ -5,6 +5,7 @@
 import React from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import type * as RealService from "../../../renderer/services/agentToolService";
 import { ToolBlock } from "../../../renderer/components/AIPanel/ToolBlock";
 import { ToolTrail } from "../../../renderer/components/AIPanel/ToolTrail";
 import { FOCUS_AI_INPUT_EVENT } from "../../../renderer/components/AIPanel/newConversation";
@@ -190,9 +191,9 @@ describe("卡片上写的目录就是执行时用的目录", () => {
     "/",
     ".",
   ])("%s", async (cwd) => {
-    const { agentToolService: real } = await vi.importActual<
-      typeof import("../../../renderer/services/agentToolService")
-    >("../../../renderer/services/agentToolService");
+    const { agentToolService: real } = await vi.importActual<typeof RealService>(
+      "../../../renderer/services/agentToolService",
+    );
     const execute = vi.fn(async () => ({ success: true }));
     vi.stubGlobal("mindcode", {
       terminal: { execute },
