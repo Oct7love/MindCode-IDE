@@ -47,6 +47,12 @@ describe("summarizeSteps", () => {
     });
   });
 
+  it("用户拒绝或停止的步骤不算失败", () => {
+    const declined = { ...read("a.ts"), status: "failed" as const, error: "用户取消" };
+    const stopped = { ...read("b.ts"), status: "failed" as const, error: "已停止" };
+    expect(summarizeSteps([declined, stopped, read("c.ts")]).failed).toBe(0);
+  });
+
   it("很长的命令截断，Windows 路径也只取文件名，没有参数的工具只写名称", () => {
     const long = "npm run build -- --mode production --sourcemap";
     expect(summarizeSteps([call("terminal_execute", { command: long })]).text).toBe(

@@ -259,6 +259,24 @@ describe("按停止", () => {
     expect(streams[0].cancel).toHaveBeenCalled();
   });
 
+  it("等待确认时：不执行，标成已停止，确认卡片关闭，不再请求模型", async () => {
+    useAIStore.setState({ mode: "agent" });
+    const hook = setup(true);
+    await send(hook, "写文件");
+    const args = { path: "a.ts", content: "x" };
+    await act(async () => {
+      streams[0].cb.onToolCall([{ id: "t1", name: "workspace_writeFile", arguments: args }]);
+      streams[0].cb.onComplete("");
+    });
+    await waitFor(() => expect(onPendingConfirm).toHaveBeenCalled());
+    await act(async () => hook.result.current.handleStop());
+    expect(onPendingConfirm).toHaveBeenLastCalledWith(null);
+    expect(last("A").toolCalls?.[0]).toMatchObject({ status: "failed", error: "已停止" });
+    expect(readFile).not.toHaveBeenCalled();
+    expect(streams).toHaveLength(1);
+    expect(useAIStore.getState().isLoading).toBe(false);
+  });
+
   it("工具执行到一半：没开始的调用标成已停止，正在执行的照常记下结果，不再请求模型", async () => {
     const hook = setup(true);
     let finish: (v: unknown) => void = () => {};

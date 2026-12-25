@@ -6,7 +6,6 @@ export { ModelPicker, MODELS, TOOL_CAPABLE_MODELS } from "./ModelPicker";
 export { ConversationList } from "./ConversationList";
 
 // Phase 2 新增组件
-export { ConfirmDialog } from "./ConfirmDialog";
 export { QueueIndicator } from "./QueueIndicator";
 export { EmptyState } from "./EmptyState";
 

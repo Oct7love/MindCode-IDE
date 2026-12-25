@@ -86,7 +86,7 @@ describe("ToolBlock", () => {
   });
 
   it("写文件的工具条也用中文名称，没有字形", () => {
-    for (const status of ["running", "failed", "success"] as const) {
+    for (const status of ["pending", "running", "failed", "success"] as const) {
       const { container } = render(
         <ToolBlock
           id={status}
@@ -96,7 +96,9 @@ describe("ToolBlock", () => {
           error={status === "failed" ? "写入失败" : undefined}
         />,
       );
-      if (status !== "success") expect(container.textContent, status).toContain("写入文件");
+      // 写入中和写完之后显示的是差异块
+      const isRow = status === "pending" || status === "failed";
+      if (isRow) expect(container.textContent, status).toContain("写入文件");
       expect(iconGlyphs(container.textContent ?? ""), status).toEqual([]);
       cleanup();
     }

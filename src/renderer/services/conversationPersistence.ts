@@ -3,7 +3,7 @@
  * 主存储: IndexedDB（无大小限制）
  * 降级存储: localStorage（同步加载，即时启动）
  */
-import type { Conversation } from "@stores/useAIStore";
+import type { Conversation, Message, ToolCallStatus } from "@stores/useAIStore";
 import { mindcodeDB } from "@services/indexedDB";
 import { resolveModelId } from "@shared/models/catalog";
 
@@ -11,7 +11,47 @@ const STORAGE_KEY = "mindcode-ai-conversations";
 const IDB_STORE = "settings";
 const IDB_KEY = "conversations";
 
-/** 反序列化对话（统一 timestamp → Date；已删除的旧模型换成默认模型） */
+/** 每一步的工具结果最多存这么多字。界面只在点开那一步时才用到，模型的上下文里也没有它 */
+const MAX_SAVED_RESULT = 4000;
+const shortened = new WeakMap<object, unknown>();
+
+/** 工具结果截短后再存：一次任务可能有几十步，读过的文件全文都留着会撑爆存储 */
+function shortenResult(result: unknown): unknown {
+  const cut = (text: string): string =>
+    text.length > MAX_SAVED_RESULT ? `${text.slice(0, MAX_SAVED_RESULT)}\n…` : text;
+  if (typeof result === "string") return cut(result);
+  if (typeof result !== "object" || result === null) return result;
+  if (shortened.has(result)) return shortened.get(result);
+  let short: unknown = result;
+  if (JSON.stringify(result).length > MAX_SAVED_RESULT) {
+    const { content } = result as { content?: unknown };
+    short =
+      typeof content === "string" && content.length > MAX_SAVED_RESULT
+        ? { ...result, content: cut(content) }
+        : cut(JSON.stringify(result, null, 2));
+  }
+  shortened.set(result, short);
+  return short;
+}
+
+function forStorage(message: Message): Message {
+  if (!message.toolCalls) return message;
+  return {
+    ...message,
+    toolCalls: message.toolCalls.map((tc) => ({ ...tc, result: shortenResult(tc.result) })),
+  };
+}
+
+/** 上次没执行完的调用不会再继续，标成已停止；否则会一直转圈，或一直等确认 */
+function settle(toolCalls: ToolCallStatus[] | undefined): ToolCallStatus[] | undefined {
+  return toolCalls?.map((tc) =>
+    tc.status === "pending" || tc.status === "running"
+      ? { ...tc, status: "failed" as const, error: "已停止" }
+      : tc,
+  );
+}
+
+/** 反序列化对话（统一 timestamp → Date；已删除的旧模型换成默认模型；没执行完的工具调用收尾） */
 function deserialize(parsed: Record<string, unknown>[]): Conversation[] {
   return parsed.map((c: Record<string, unknown>) => ({
     ...c,
@@ -19,6 +59,7 @@ function deserialize(parsed: Record<string, unknown>[]): Conversation[] {
     messages: ((c.messages as Record<string, unknown>[]) || []).map((m) => ({
       ...m,
       timestamp: new Date(m.timestamp as string | number),
+      ...(m.toolCalls ? { toolCalls: settle(m.toolCalls as ToolCallStatus[]) } : {}),
     })),
   })) as Conversation[];
 }
@@ -56,7 +97,9 @@ let _saveTimer: ReturnType<typeof setTimeout> | null = null;
 export function saveConversations(conversations: Conversation[], immediate = false): void {
   if (_saveTimer) clearTimeout(_saveTimer);
   const doSave = () => {
-    const toSave = conversations.slice(0, 50);
+    const toSave = conversations
+      .slice(0, 50)
+      .map((c) => ({ ...c, messages: c.messages.map(forStorage) }));
     // 同步写 localStorage（保证即时读取可用）
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(toSave));

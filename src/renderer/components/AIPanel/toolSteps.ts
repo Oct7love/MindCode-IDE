@@ -4,6 +4,21 @@
 import type { ToolCallStatus } from "../../stores";
 import { toolVerb } from "./aiIcons";
 
+/** 执行前要用户确认的工具 */
+export const CONFIRMED_TOOLS = ["workspace_writeFile", "terminal_execute"];
+
+/** 用户拒绝时记在调用上的原因（也会原样告诉模型） */
+export const REJECTED = "用户取消";
+/** 停止生成时，还没执行的调用记这个原因 */
+export const STOPPED = "已停止";
+
+/** 没有执行是用户的决定，不是出错：返回显示用的说法；真的出错返回 null */
+export function declinedLabel(call: Pick<ToolCallStatus, "status" | "error">): string | null {
+  if (call.status !== "failed") return null;
+  if (call.error === REJECTED) return "已拒绝";
+  return call.error === STOPPED ? STOPPED : null;
+}
+
 /** 写文件的结果要看差异，单独成段；其余相邻的调用是一段过程，可以整段收起 */
 export type Segment =
   | { kind: "steps"; calls: ToolCallStatus[] }
@@ -41,6 +56,6 @@ export function summarizeSteps(calls: ToolCallStatus[]): { text: string; failed:
   const listed = actions.slice(0, 2).join("、");
   return {
     text: `已执行 ${finished.length} 步 · ${listed}${actions.length > 2 ? " 等" : ""}`,
-    failed: calls.filter((c) => c.status === "failed").length,
+    failed: calls.filter((c) => c.status === "failed" && !declinedLabel(c)).length,
   };
 }

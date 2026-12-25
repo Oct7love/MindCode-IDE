@@ -1,49 +1,29 @@
 /* AI 写文件后的改动：标题栏 32px、差异（diff/DiffView.css）、状态行 28px */
-
 .diff-block {
   background: var(--mc-bg-editor);
   border: 1px solid var(--mc-border-default);
   border-radius: var(--mc-radius-lg);
   overflow: hidden;
-  position: relative;
 }
 
-/* Header */
 .diff-block-header {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: var(--mc-space-2);
+  gap: var(--mc-space-1-5);
   height: 32px;
   padding: 0 var(--mc-space-1-5) 0 var(--mc-space-3);
   background: var(--mc-bg-input);
   border-bottom: 1px solid var(--mc-border-subtle);
 }
 
-.diff-block-header-left {
-  display: flex;
-  align-items: center;
-  gap: var(--mc-space-1-5);
-  min-width: 0;
-  flex: 1;
-}
-
-.diff-block-header-right {
-  display: flex;
-  align-items: center;
-  gap: var(--mc-space-1-5);
+.diff-block-header > svg {
   flex-shrink: 0;
-}
-
-.diff-block-file-icon {
   color: var(--mc-text-muted);
-  display: flex;
-  align-items: center;
 }
 
 .diff-block-filename {
   flex-shrink: 0;
-  max-width: 70%;
+  max-width: 60%;
   overflow: hidden;
   color: var(--mc-text-primary);
   font-size: var(--mc-fs-sm);
@@ -52,68 +32,48 @@
 }
 
 .diff-block-path {
+  flex: 1;
   min-width: 0;
+  overflow: hidden;
   color: var(--mc-text-muted);
   font-size: var(--mc-fs-xs);
-  overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-/* View Mode Toggle */
-.diff-block-view-toggle {
+.diff-block-buttons {
+  flex-shrink: 0;
   display: flex;
   gap: 2px;
 }
 
-/* 两个视图按钮与复制按钮的外观来自 controls.css 的 .mc-icon-button */
-.diff-block-view-btn.active {
+.diff-block-buttons > .mc-icon-button.active {
   background: var(--mc-bg-active);
   color: var(--mc-text-primary);
 }
 
-.diff-block-btn.copied {
+.diff-block-buttons > .mc-icon-button.copied {
   color: var(--mc-success);
 }
 
-.diff-block-actions {
-  display: flex;
-  align-items: center;
-  gap: var(--mc-space-2);
-  min-height: 28px;
-  padding: 0 var(--mc-space-3);
-  background: var(--mc-bg-input);
-  border-top: 1px solid var(--mc-border-subtle);
+.diff-block-note {
+  padding: var(--mc-space-2) var(--mc-space-3);
+  color: var(--mc-text-muted);
+  font-size: var(--mc-fs-sm);
 }
 
-/* 三个按钮的外观来自 controls.css 的 .mc-button，这里只收紧尺寸 */
-.diff-block-action-btn {
-  height: 24px;
-  padding: 0 var(--mc-space-2);
-}
-
-/* 已应用 / 已拒绝：一行状态文字，不套底色 */
 .diff-block-status {
   display: flex;
   align-items: center;
   gap: var(--mc-space-1-5);
-  font-size: var(--mc-fs-sm);
-}
-
-.diff-block-status-applied {
-  color: var(--mc-success);
-}
-
-.diff-block-status-rejected {
+  height: 28px;
+  padding: 0 var(--mc-space-3);
+  background: var(--mc-bg-input);
+  border-top: 1px solid var(--mc-border-subtle);
   color: var(--mc-text-muted);
+  font-size: var(--mc-fs-xs);
 }
 
-/* Applied State */
-.diff-block-applied {
-  border-color: var(--mc-border-default);
-}
-
-/* Rejected State */
-.diff-block-rejected {
-  opacity: 0.6;
+.diff-block-status > svg {
+  color: var(--mc-success);
 }

@@ -7,6 +7,7 @@
 import { useCallback, useRef, useEffect } from "react";
 import { contextRefs } from "../contextRefs";
 import { splitThinking } from "../replyText";
+import { CONFIRMED_TOOLS, REJECTED, STOPPED } from "../toolSteps";
 import { createNamedLogger } from "../../../utils/logger";
 import type { Message } from "../../../stores";
 import type {
@@ -265,7 +266,7 @@ export function useChatEngine(options: ChatEngineOptions) {
           ...withThinking(run, thinking),
           ...(reply.toolCalls && {
             toolCalls: reply.toolCalls.map((tc) =>
-              tc.status === "pending" ? { ...tc, status: "failed" as const, error: "已停止" } : tc,
+              tc.status === "pending" ? { ...tc, status: "failed" as const, error: STOPPED } : tc,
             ),
           }),
         },
@@ -1006,8 +1007,7 @@ ${thinkingProtocol}`;
       // 注意：这里用 effectiveModel 检查，因为路由后的模型也需要支持工具
       const useTools = willUseTools && TOOL_CAPABLE_MODELS.includes(effectiveModel);
       // 只有 Agent 和 Debug 模式下的危险操作需要确认
-      const requiresConfirm =
-        mode === "agent" || mode === "debug" ? ["workspace_writeFile", "terminal_execute"] : [];
+      const requiresConfirm = mode === "agent" || mode === "debug" ? CONFIRMED_TOOLS : [];
       log.debug("模式:", mode, ", 可用工具数:", tools.length, ", 使用工具:", useTools);
 
       /** 写进这次发送所属的对话；已经作废就什么都不写 */
@@ -1224,13 +1224,13 @@ ${thinkingProtocol}`;
               if (!confirmed) {
                 updateLastMessageToolCall(
                   call.id,
-                  { status: "failed", error: "用户取消" },
+                  { status: "failed", error: REJECTED },
                   run.conversationId,
                 );
                 apiMessages.push({
                   role: "tool",
                   toolCallId,
-                  content: JSON.stringify({ error: "用户取消" }),
+                  content: JSON.stringify({ error: REJECTED }),
                 });
                 continue;
               }

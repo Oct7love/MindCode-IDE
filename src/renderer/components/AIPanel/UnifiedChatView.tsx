@@ -3,11 +3,10 @@
  * 职责: 组件编排，UI 渲染
  * 逻辑已提取至 hooks/useChatEngine, useComposerState, useScrollAnchor
  */
-import React, { useState, useCallback, memo } from "react";
+import React, { useState, useCallback, useMemo, memo } from "react";
 import type { ToolCallStatus } from "../../stores";
 import { useAIStore } from "../../stores";
 import { useChatEngine, useComposerState, useImageAttachments, useScrollAnchor } from "./hooks";
-import { ConfirmDialog } from "./ConfirmDialog";
 import { EmptyState } from "./EmptyState";
 import { ContextPicker } from "./ContextPicker";
 import { ChatComposer } from "./ChatComposer";
@@ -18,6 +17,7 @@ import { TypingIndicator } from "./TypingIndicator";
 import { useCopyFeedback } from "./CopyFeedback";
 import { AssistantMessage } from "./AssistantMessage";
 import { sameRefs } from "./replyText";
+import type { ToolConfirm } from "./ToolConfirmCard";
 import "../../styles/markdown.css";
 import "./UnifiedChatView.css";
 
@@ -128,13 +128,14 @@ export const UnifiedChatView: React.FC<UnifiedChatViewProps> = memo(({ isResizin
   const { copy, FeedbackComponent } = useCopyFeedback();
   const handleCopyTool = useCallback((content: string) => copy(content, "工具数据已复制"), [copy]);
 
-  const handleConfirm = useCallback(
-    (ok: boolean) => {
-      pendingConfirm?.resolve(ok);
+  const confirm = useMemo((): ToolConfirm | undefined => {
+    if (!pendingConfirm) return undefined;
+    const answer = (ok: boolean) => () => {
       setPendingConfirm(null);
-    },
-    [pendingConfirm],
-  );
+      pendingConfirm.resolve(ok);
+    };
+    return { callId: pendingConfirm.call.id, onAllow: answer(true), onReject: answer(false) };
+  }, [pendingConfirm]);
 
   const displayMessages = messages.map((msg, idx) => ({
     ...msg,
@@ -196,7 +197,7 @@ export const UnifiedChatView: React.FC<UnifiedChatViewProps> = memo(({ isResizin
             <UserMessageBlock key={msg.id} message={msg} hideRefs={repeatsRefs(idx + 1)} />
           ),
         )}
-        {isLoading && !streamingText && !thinkingText && (
+        {isLoading && !confirm && !streamingText && !thinkingText && (
           <div className="unified-loading-wrapper">
             <TypingIndicator variant="dots" size="md" />
           </div>
@@ -242,13 +243,6 @@ export const UnifiedChatView: React.FC<UnifiedChatViewProps> = memo(({ isResizin
         position={pickerPos}
         inputRef={textareaRef}
       />
-      {pendingConfirm && (
-        <ConfirmDialog
-          call={pendingConfirm.call}
-          onConfirm={() => handleConfirm(true)}
-          onCancel={() => handleConfirm(false)}
-        />
-      )}
       {FeedbackComponent}
     </div>
   );

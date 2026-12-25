@@ -13,43 +13,24 @@ vi.mock("../../../renderer/components/AIPanel/DiffBlock", () => ({
 }));
 
 const readFile = vi.fn();
+const exists = vi.fn(async () => ({ success: true, data: false }));
 
 function renderBlock(filePath: string): void {
-  render(
-    <WriteFileToolBlock id="w1" filePath={filePath} newContent={"新内容\n"} status="success" />,
-  );
+  render(<WriteFileToolBlock filePath={filePath} newContent={"新内容\n"} status="success" />);
 }
 
-describe("WriteFileToolBlock 读取原内容", () => {
-  beforeEach(() => {
-    readFile.mockReset().mockResolvedValue({ success: true, data: "旧内容\n" });
-    service.getCheckpoints.mockReturnValue([]);
-    vi.stubGlobal("mindcode", { fs: { readFile } });
-    useFileStore.setState({ workspaceRoot: "/ws" });
-  });
-  afterEach(() => {
-    cleanup();
-    vi.unstubAllGlobals();
-  });
+beforeEach(() => {
+  readFile.mockReset().mockResolvedValue({ success: true, data: "旧内容\n" });
+  service.getCheckpoints.mockReturnValue([]);
+  vi.stubGlobal("mindcode", { fs: { readFile } });
+  useFileStore.setState({ workspaceRoot: "/ws" });
+});
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
 
-  it("模型给的是相对路径时，按工作区根解析后再读，差异才对得上", async () => {
-    renderBlock("src/utils/greet.ts");
-    const diff = await screen.findByTestId("diff");
-    expect(readFile).toHaveBeenCalledWith("/ws/src/utils/greet.ts");
-    expect(diff.getAttribute("data-old")).toBe("旧内容\n");
-  });
-
-  it("绝对路径原样使用（含 Windows 盘符）", async () => {
-    renderBlock("/elsewhere/a.ts");
-    await screen.findByTestId("diff");
-    expect(readFile).toHaveBeenCalledWith("/elsewhere/a.ts");
-    cleanup();
-    readFile.mockClear();
-    renderBlock("C:\\proj\\a.ts");
-    await screen.findByTestId("diff");
-    expect(readFile).toHaveBeenCalledWith("C:\\proj\\a.ts");
-  });
-
+describe("WriteFileToolBlock 从历史里打开时读取原内容", () => {
   it("这个文件有检查点时，以检查点里保存的原内容为准（文件已经被写过，再读只会读到新内容）", async () => {
     service.getCheckpoints.mockReturnValue([
       {
@@ -65,9 +46,26 @@ describe("WriteFileToolBlock 读取原内容", () => {
     await waitFor(() => expect(diff.getAttribute("data-old")).toBe("写入之前\n"));
   });
 
-  it("读不到（新文件）时原内容为空", async () => {
-    readFile.mockResolvedValue({ success: false, error: "ENOENT" });
+  it("没有检查点时不拿现在的磁盘内容冒充：那已经是写完之后、甚至又改过的内容", async () => {
     renderBlock("src/new.ts");
-    expect((await screen.findByTestId("diff")).getAttribute("data-old")).toBe("");
+    const diff = await screen.findByTestId("diff");
+    expect(diff.hasAttribute("data-old")).toBe(false);
+    expect(readFile).not.toHaveBeenCalled();
+  });
+});
+
+describe("WriteFileToolBlock 确认时读哪个文件", () => {
+  const confirm = { callId: "w", onAllow: vi.fn(), onReject: vi.fn() };
+
+  it.each([
+    ["相对路径按工作区根解析", "src/utils/greet.ts", "/ws/src/utils/greet.ts"],
+    ["绝对路径原样使用", "/elsewhere/a.ts", "/elsewhere/a.ts"],
+    ["Windows 盘符也是绝对路径", "C:\\proj\\a.ts", "C:\\proj\\a.ts"],
+  ])("%s", async (_name, filePath, expected) => {
+    render(
+      <WriteFileToolBlock filePath={filePath} newContent="x" status="pending" confirm={confirm} />,
+    );
+    await screen.findByRole("group");
+    expect(readFile).toHaveBeenCalledWith(expected);
   });
 });

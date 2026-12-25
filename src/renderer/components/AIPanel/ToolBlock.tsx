@@ -1,12 +1,16 @@
 /**
  * ToolBlock - 一次工具调用。收起时是一行低干扰的追踪条（状态、图标、名称、路径），
- * 点击展开看参数、内容、结果或错误。写文件的调用交给 WriteFileToolBlock 显示差异。
+ * 点击展开看参数、内容、结果或错误。写文件的调用交给 WriteFileToolBlock 显示差异；
+ * 等待用户确认时，这一行换成确认卡片。
  */
 import React, { useState, useCallback, memo, useMemo } from "react";
 import { highlightCode, getLanguageFromPath } from "../MarkdownRenderer";
 import { McIcons } from "../McIcons";
 import { toolIcon, toolLabel } from "./aiIcons";
+import { useFileStore } from "../../stores";
 import { StatusMark } from "./StatusMark";
+import { ToolConfirmCard, type ToolConfirm } from "./ToolConfirmCard";
+import { CONFIRMED_TOOLS, declinedLabel } from "./toolSteps";
 import { WriteFileToolBlock } from "./WriteFileToolBlock";
 import "./ToolBlock.css";
 
@@ -26,6 +30,16 @@ interface ToolBlockProps {
   error?: string;
   duration?: number;
   onCopy?: (content: string) => void;
+  /** 正在等用户决定要不要执行这一次 */
+  confirm?: ToolConfirm;
+}
+
+/** 命令在哪个目录里执行：工作区根写工作区名，里面的目录写相对路径 */
+function describeCwd(cwd: string, root: string | null): string {
+  const clean = cwd.replace(/[/\\]+$/, "");
+  if (!root) return clean;
+  if (!clean || clean === "." || clean === root) return root.split(/[/\\]/).pop() || root;
+  return clean.startsWith(`${root}/`) ? clean.slice(root.length + 1) : clean;
 }
 
 /** 展开后显示的参数：写文件的正文另起一节显示，这里只留占位 */
@@ -38,7 +52,8 @@ function formatArgs(args: Record<string, unknown>): string {
 }
 
 export const ToolBlock: React.FC<ToolBlockProps> = memo(
-  ({ id, name, args, status, result, error, duration, onCopy }) => {
+  ({ id: _id, name, args, status, result, error, duration, onCopy, confirm }) => {
+    const workspaceRoot = useFileStore((state) => state.workspaceRoot);
     const [expanded, setExpanded] = useState(false);
     const [copied, setCopied] = useState(false);
 
@@ -62,17 +77,42 @@ export const ToolBlock: React.FC<ToolBlockProps> = memo(
       [contentStr, language],
     );
 
-    // 写文件：显示差异和接受 / 拒绝
-    if (name === "workspace_writeFile" && pathStr && contentStr) {
+    // 写文件：显示差异。内容可以是空的（新建一个空文件）
+    if (name === "workspace_writeFile" && pathStr && typeof args.content === "string") {
       return (
         <WriteFileToolBlock
-          id={id}
           filePath={pathStr}
-          newContent={contentStr}
+          newContent={args.content}
           status={status}
           error={error}
-          duration={duration}
+          confirm={confirm}
         />
+      );
+    }
+
+    if (confirm) {
+      const command = name === "terminal_execute" ? argStr(args.command) : "";
+      if (command) {
+        const cwd = describeCwd(argStr(args.cwd), workspaceRoot);
+        return (
+          <ToolConfirmCard confirm={confirm} title="请求运行命令" allowLabel="运行命令">
+            {cwd && (
+              <div className="tool-confirm-cwd" title={argStr(args.cwd) || workspaceRoot || cwd}>
+                在 {cwd} 中运行
+              </div>
+            )}
+            <pre className="tool-confirm-command">
+              <span className="tool-confirm-prompt">$ </span>
+              {command}
+            </pre>
+          </ToolConfirmCard>
+        );
+      }
+      // 模型给的参数不完整：照样要能决定，不能让整个任务卡在这里
+      return (
+        <ToolConfirmCard confirm={confirm} title={`请求执行：${toolLabel(name)}`} allowLabel="允许">
+          <pre className="tool-confirm-command">{JSON.stringify(args, null, 2)}</pre>
+        </ToolConfirmCard>
       );
     }
 
@@ -80,6 +120,9 @@ export const ToolBlock: React.FC<ToolBlockProps> = memo(
     const label = toolLabel(name);
     const target = pathStr || argStr(args.cwd) || argStr(args.query) || argStr(args.command);
     const finished = status === "success" || status === "failed";
+    const declined = declinedLabel({ status, error });
+    const waiting = status === "pending" && CONFIRMED_TOOLS.includes(name);
+    const detail = declined ?? (waiting ? "等待确认" : null);
     const readFileContent =
       name === "workspace_readFile" && isRecord(result) ? argStr(result.content) : "";
 
@@ -92,7 +135,7 @@ export const ToolBlock: React.FC<ToolBlockProps> = memo(
           aria-label={target ? `${label} ${target}` : label}
           onClick={() => setExpanded(!expanded)}
         >
-          <StatusMark status={status} />
+          <StatusMark status={declined ? "declined" : status} />
           <Icon size={13} />
           <span className="tool-compact-label">{label}</span>
           {target && (
@@ -100,6 +143,7 @@ export const ToolBlock: React.FC<ToolBlockProps> = memo(
               {target}
             </span>
           )}
+          {detail && <span className="tool-block-detail">{detail}</span>}
           {duration !== undefined && duration > 0 && finished && (
             <span className="tool-block-duration">{duration}ms</span>
           )}
@@ -150,7 +194,7 @@ export const ToolBlock: React.FC<ToolBlockProps> = memo(
               </div>
             )}
 
-            {status === "failed" && error && (
+            {status === "failed" && error && !declined && (
               <div className="tool-block-section">
                 <div className="tool-block-section-title tool-block-section-error">错误</div>
                 <pre className="tool-block-error">{error}</pre>

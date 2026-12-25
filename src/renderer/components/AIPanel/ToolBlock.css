@@ -54,7 +54,8 @@
   white-space: nowrap;
 }
 
-.tool-block-duration {
+.tool-block-duration,
+.tool-block-detail {
   flex-shrink: 0;
   font-variant-numeric: tabular-nums;
 }
@@ -168,7 +169,8 @@
   color: var(--mc-warning);
 }
 
-.tool-status--pending {
+.tool-status--pending,
+.tool-status--declined {
   color: var(--mc-text-muted);
 }
 

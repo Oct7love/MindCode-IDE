@@ -1,14 +1,23 @@
 /**
- * WriteFileToolBlock - 文件写入工具的 Diff 预览组件
- * 当 AI 调用 workspace_writeFile 时，显示 Diff 对比而非普通 ToolBlock
+ * WriteFileToolBlock - 一次写文件：等待确认、确认、写入中、写完之后都是这一个组件。
+ *
+ * 确认时读一次磁盘上的内容，之后的差异一直以它为准：写完再去读，读到的已经是新内容了。
  */
-import React, { useState, useEffect, useCallback, memo } from "react";
-import { DiffBlock } from "./DiffBlock";
-import { toolIcon, toolLabel } from "./aiIcons";
-import { StatusMark } from "./StatusMark";
-import { useFileStore } from "../../stores";
+import React, { memo, useEffect, useMemo, useState } from "react";
+import { useFileStore, type ToolCallStatus } from "../../stores";
 import { agentToolService } from "../../services/agentToolService";
-import { getRawErrorMessage } from "../../../shared/utils/errors";
+import { diffLines } from "../../utils/lineDiff";
+import { splitPath } from "../../utils/paths";
+import { DiffStat, DiffView } from "../diff/DiffView";
+import { McIcons } from "../McIcons";
+import { DiffBlock } from "./DiffBlock";
+import { StatusMark } from "./StatusMark";
+import { ToolConfirmCard, type ToolConfirm } from "./ToolConfirmCard";
+import { toolIcon, toolLabel } from "./aiIcons";
+import { declinedLabel } from "./toolSteps";
+
+/** 写入之前的内容 */
+type Before = { kind: "loading" | "new" | "unknown" } | { kind: "text"; text: string };
 
 /** 相对路径按工作区根解析；绝对路径（含 Windows 盘符）原样返回 */
 function resolveWorkspacePath(filePath: string, workspaceRoot: string | null): string {
@@ -18,204 +27,148 @@ function resolveWorkspacePath(filePath: string, workspaceRoot: string | null): s
   return `${workspaceRoot}/${filePath}`.replace(/\\/g, "/");
 }
 
+/** 还没写：磁盘上的就是。文件不存在和读不出来要分开，不能把读不出来的当成新文件 */
+async function readFromDisk(path: string): Promise<Before> {
+  try {
+    const result = await window.mindcode?.fs?.readFile?.(path);
+    if (result?.success && typeof result.data === "string") {
+      return { kind: "text", text: result.data };
+    }
+    const found = await window.mindcode?.fs?.exists?.(path);
+    return { kind: found?.success && found.data === false ? "new" : "unknown" };
+  } catch {
+    return { kind: "unknown" };
+  }
+}
+
+/** 已经写过了（从历史里打开）：只有最早的检查点里还留着改之前的内容 */
+function readFromCheckpoint(path: string): Before {
+  const oldest = agentToolService
+    .getCheckpoints()
+    .filter((cp) => cp.filePath === path)
+    .sort((a, b) => a.timestamp - b.timestamp)[0];
+  return oldest ? { kind: "text", text: oldest.originalContent } : { kind: "unknown" };
+}
+
+function useContentBefore(path: string, asking: boolean, finished: boolean): Before {
+  const [before, setBefore] = useState<Before>({ kind: "loading" });
+  /** 一挂载就已经执行过，还是在眼前走完整个过程：取原内容的地方不同 */
+  const [restored] = useState(finished);
+
+  useEffect(() => {
+    if (restored) {
+      setBefore(readFromCheckpoint(path));
+      return;
+    }
+    if (!asking) return; // 还没轮到，或者已经读过、正在写
+    let cancelled = false;
+    void readFromDisk(path).then((value) => {
+      if (!cancelled) setBefore(value);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [path, asking, restored]);
+
+  return before;
+}
+
 const WriteIcon = toolIcon("workspace_writeFile");
 const WRITE_LABEL = toolLabel("workspace_writeFile");
 
 interface WriteFileToolBlockProps {
-  id: string;
   filePath: string;
   newContent: string;
-  status: "pending" | "running" | "success" | "failed";
+  status: ToolCallStatus["status"];
   error?: string;
-  duration?: number;
+  confirm?: ToolConfirm;
 }
 
 export const WriteFileToolBlock: React.FC<WriteFileToolBlockProps> = memo(
-  ({ id: _id, filePath, newContent, status, error, duration }) => {
-    const [oldContent, setOldContent] = useState<string>("");
-    const [isLoading, setIsLoading] = useState(true);
-    const [isApplied, setIsApplied] = useState(false);
-    const [isApplying, setIsApplying] = useState(false);
-    const [isRejected, setIsRejected] = useState(false);
-    const [_applyError, setApplyError] = useState<string | null>(null);
-
-    const { openFiles, updateFileContent, markFileSaved, workspaceRoot } = useFileStore();
-
-    // 模型给的常是相对路径，读写前按工作区根解析（规则与 agentToolService 一致）
+  ({ filePath, newContent, status, error, confirm }) => {
+    const workspaceRoot = useFileStore((state) => state.workspaceRoot);
     const fullPath = resolveWorkspacePath(filePath, workspaceRoot);
+    const before = useContentBefore(fullPath, Boolean(confirm), status !== "pending");
+    const oldContent = before.kind === "text" ? before.text : "";
+    const lines = useMemo(() => diffLines(oldContent, newContent), [oldContent, newContent]);
 
-    // 读取原文件内容
-    useEffect(() => {
-      const loadOriginalContent = async () => {
-        setIsLoading(true);
-        try {
-          // 这个文件如果已经被 Agent 写过，磁盘上已是新内容；真正的原内容在最早的检查点里
-          const checkpoint = agentToolService
-            .getCheckpoints()
-            .filter((cp) => cp.filePath === fullPath)
-            .sort((a, b) => a.timestamp - b.timestamp)[0];
-          if (checkpoint) {
-            setOldContent(checkpoint.originalContent);
-            return;
-          }
-          const result = await window.mindcode?.fs?.readFile?.(fullPath);
-          if (result?.success && result.data) {
-            setOldContent(result.data);
-          } else {
-            // 新文件，没有原内容
-            setOldContent("");
-          }
-        } catch (err) {
-          console.error("Failed to read original file:", err);
-          setOldContent("");
-        } finally {
-          setIsLoading(false);
-        }
-      };
+    const row = (mark: string, detail?: string): React.ReactElement => (
+      <div className="tool-block-compact tool-block-compact--static">
+        <StatusMark status={mark} />
+        <WriteIcon size={13} />
+        <span className="tool-compact-label">{WRITE_LABEL}</span>
+        <span className="tool-compact-path" title={filePath}>
+          {filePath}
+        </span>
+        {detail && <span className="tool-block-detail">{detail}</span>}
+      </div>
+    );
 
-      loadOriginalContent();
-    }, [fullPath]);
-
-    // 如果工具调用成功完成，自动标记为已应用
-    useEffect(() => {
-      if (status === "success" && !isApplied && !isRejected) {
-        setIsApplied(true);
-      }
-    }, [status, isApplied, isRejected]);
-
-    // Apply 逻辑
-    const handleApply = useCallback(async () => {
-      setIsApplying(true);
-      setApplyError(null);
-
-      try {
-        const result = await window.mindcode?.fs?.writeFile?.(fullPath, newContent);
-        if (result?.success) {
-          setIsApplied(true);
-
-          // 如果文件已在编辑器中打开，同步更新内容
-          const openFile = openFiles.find((f) => f.path === fullPath);
-          if (openFile) {
-            updateFileContent(openFile.id, newContent);
-            markFileSaved(openFile.id);
-          }
-        } else {
-          setApplyError(result?.error || "写入失败");
-        }
-      } catch (err: unknown) {
-        setApplyError(getRawErrorMessage(err) || "写入失败");
-      } finally {
-        setIsApplying(false);
-      }
-    }, [fullPath, newContent, openFiles, updateFileContent, markFileSaved]);
-
-    // Reject 逻辑
-    const handleReject = useCallback(() => {
-      setIsRejected(true);
-    }, []);
-
-    // Open in Editor 逻辑
-    const handleOpenInEditor = useCallback(async () => {
-      const { openFile } = useFileStore.getState();
-      const fileName = filePath.split(/[/\\]/).pop() || "untitled";
-
-      // 以预览模式打开新内容
-      openFile({
-        id: `preview_${filePath}_${Date.now()}`,
-        path: filePath,
-        name: `[Preview] ${fileName}`,
-        content: newContent,
-        language: getLanguageFromPath(filePath),
-        isDirty: true,
-      });
-    }, [filePath, newContent]);
-
-    // 从路径推断语言
-    const getLanguageFromPath = (path: string): string => {
-      const ext = path.split(".").pop()?.toLowerCase() || "";
-      const extMap: Record<string, string> = {
-        ts: "typescript",
-        tsx: "typescript",
-        js: "javascript",
-        jsx: "javascript",
-        py: "python",
-        c: "c",
-        cpp: "cpp",
-        h: "c",
-        hpp: "cpp",
-        java: "java",
-        go: "go",
-        rs: "rust",
-        rb: "ruby",
-        css: "css",
-        scss: "scss",
-        less: "less",
-        html: "html",
-        htm: "html",
-        xml: "xml",
-        json: "json",
-        yaml: "yaml",
-        yml: "yaml",
-        md: "markdown",
-        txt: "plaintext",
-      };
-      return extMap[ext] || "plaintext";
-    };
-
-    // Loading 状态
-    if (isLoading) {
+    if (status === "failed") {
+      const declined = declinedLabel({ status, error });
       return (
-        <div className="tool-block">
-          <div className="tool-block-compact tool-block-compact--static">
-            <StatusMark status="running" />
-            <WriteIcon size={13} />
-            <span className="tool-compact-label">{WRITE_LABEL}</span>
-            <span className="tool-compact-path" title={filePath}>
-              {filePath}
-            </span>
-          </div>
+        <div className={`tool-block${declined ? "" : " expanded"}`}>
+          {row(declined ? "declined" : "failed", declined ?? undefined)}
+          {!declined && error && (
+            <div className="tool-block-content">
+              <div className="tool-block-section">
+                <div className="tool-block-section-title tool-block-section-error">错误</div>
+                <pre className="tool-block-error">{error}</pre>
+              </div>
+            </div>
+          )}
         </div>
       );
     }
 
-    // 错误状态（工具调用失败）
-    if (status === "failed" && error) {
+    if (status === "pending" && !confirm) {
+      return <div className="tool-block">{row("pending", "等待确认")}</div>;
+    }
+    if (before.kind === "loading") return <div className="tool-block">{row("running")}</div>;
+
+    const { name, dir } = splitPath(fullPath, workspaceRoot);
+    if (confirm) {
+      const isNew = before.kind === "new";
       return (
-        <div className="tool-block expanded">
-          <div className="tool-block-compact tool-block-compact--static">
-            <StatusMark status="failed" />
-            <WriteIcon size={13} />
-            <span className="tool-compact-label">{WRITE_LABEL}</span>
-            <span className="tool-compact-path" title={filePath}>
-              {filePath}
-            </span>
-            {duration !== undefined && duration > 0 && (
-              <span className="tool-block-duration">{duration}ms</span>
+        <ToolConfirmCard
+          confirm={confirm}
+          title={isNew ? "请求创建文件" : "请求写入文件"}
+          allowLabel="允许写入"
+        >
+          <div className="tool-confirm-file">
+            <div className="tool-confirm-file-bar" title={filePath}>
+              <McIcons.File size={13} />
+              <span className="tool-confirm-file-name">{name}</span>
+              <span className="tool-confirm-file-dir">{dir}</span>
+              {isNew && (
+                <span className="tool-confirm-file-new">
+                  {lines.length > 0 ? `新文件 · ${lines.length} 行` : "空文件"}
+                </span>
+              )}
+              {before.kind === "text" && (
+                <DiffStat
+                  added={lines.filter((l) => l.type === "added").length}
+                  removed={lines.filter((l) => l.type === "removed").length}
+                />
+              )}
+            </div>
+            {before.kind === "unknown" && (
+              <p className="tool-confirm-note">读不到现在的内容，没法显示差异</p>
+            )}
+            {before.kind !== "unknown" && (lines.length > 0 || !isNew) && (
+              <DiffView before={oldContent} after={newContent} maxHeight={180} />
             )}
           </div>
-          <div className="tool-block-content">
-            <div className="tool-block-section">
-              <div className="tool-block-section-title tool-block-section-error">错误</div>
-              <pre className="tool-block-error">{error}</pre>
-            </div>
-          </div>
-        </div>
+        </ToolConfirmCard>
       );
     }
 
-    // 正常显示 DiffBlock
     return (
       <DiffBlock
-        filePath={filePath}
-        oldContent={oldContent}
+        filePath={dir ? `${dir}/${name}` : name}
+        oldContent={before.kind === "unknown" ? null : oldContent}
         newContent={newContent}
-        onApply={handleApply}
-        onReject={handleReject}
-        onOpenInEditor={handleOpenInEditor}
-        isApplied={isApplied}
-        isApplying={isApplying}
-        isRejected={isRejected}
-        showActions={status !== "running"}
+        status={status === "running" ? "正在写入…" : "已应用"}
       />
     );
   },

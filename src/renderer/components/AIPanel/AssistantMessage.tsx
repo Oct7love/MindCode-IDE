@@ -4,6 +4,7 @@
  */
 import React, { memo, useState, useCallback, useRef, useEffect } from "react";
 import { MarkdownRenderer } from "../MarkdownRenderer";
+import type { ToolConfirm } from "./ToolConfirmCard";
 import { ToolTrail } from "./ToolTrail";
 import { parseProviderError } from "./replyText";
 import { ThinkingBlock } from "./ThinkingBlock";
@@ -50,6 +51,8 @@ interface AssistantMessageProps {
   isLast: boolean;
   /** 这条回复还没结束（包括正在执行工具、还没有文字的时候） */
   isGenerating?: boolean;
+  /** 正在等用户决定的工具调用 */
+  confirm?: ToolConfirm;
   /** 思考过程文本（仅流式时传入） */
   thinkingText?: string;
   /** 是否正在思考 */
@@ -72,6 +75,7 @@ export const AssistantMessage: React.FC<AssistantMessageProps> = memo(
     message,
     isLast: _isLast,
     isGenerating = false,
+    confirm,
     thinkingText,
     isThinking = false,
     streamingThinkingUI,
