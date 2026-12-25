@@ -102,6 +102,7 @@ describe("SettingsView", () => {
   it("点分类只留该分类；搜索按标题、说明和设置键名匹配，没有结果时有说明", () => {
     render(<SettingsView />);
     const git = screen.getByRole("button", { name: "Git" });
+    expect(git.classList.contains("mc-filter")).toBe(true);
     fireEvent.click(git);
     expect(git.getAttribute("aria-pressed")).toBe("true");
     expect(screen.getByText("自动审查")).toBeTruthy();

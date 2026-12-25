@@ -209,7 +209,7 @@ const CatBtn: React.FC<{ label: string; active: boolean; onClick: () => void }> 
   active,
   onClick,
 }) => (
-  <button type="button" className="settings-cat" aria-pressed={active} onClick={onClick}>
+  <button type="button" className="mc-filter" aria-pressed={active} onClick={onClick}>
     {label}
   </button>
 );

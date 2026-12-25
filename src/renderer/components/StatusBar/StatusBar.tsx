@@ -125,7 +125,7 @@ export const StatusBar: React.FC<StatusBarProps> = ({
             )}
           </>
         ) : (
-          <span className="status-item status-item-dim">无 Git 仓库</span>
+          <span className="status-item">无 Git 仓库</span>
         )}
 
         {errors + warnings > 0 && (

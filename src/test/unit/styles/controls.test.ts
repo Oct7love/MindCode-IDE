@@ -1,0 +1,52 @@
+/**
+ * 通用控件：几个面板共用的筛选按钮、危险按钮，以及按钮悬停时的底色。
+ */
+import { describe, expect, it } from "vitest";
+import { readText, topLevelBlocks } from "./css-helpers";
+
+function rule(file: string, selector: string): string {
+  const found = topLevelBlocks(readText(file)).filter((b) =>
+    b.selector.split(",").some((s) => s.trim() === selector),
+  );
+  return found.map((b) => b.body).join("\n");
+}
+
+const CONTROLS = "src/renderer/styles/controls.css";
+
+describe("通用控件", () => {
+  it("筛选按钮：高 24、圆角 4、12px；选中用中性底加边框，不用强调色", () => {
+    const base = rule(CONTROLS, ".mc-filter");
+    expect(base).toContain("height: 24px");
+    expect(base).toContain("border-radius: var(--mc-radius-sm)");
+    expect(base).toContain("font-size: var(--mc-fs-sm)");
+    const on = rule(CONTROLS, '.mc-filter[aria-pressed="true"]');
+    expect(on).toContain("background: var(--mc-bg-elevated)");
+    expect(on).toContain("border-color: var(--mc-border-strong)");
+    expect(on).not.toContain("accent");
+  });
+
+  it("危险按钮：危险色底、深色字", () => {
+    const danger = rule(CONTROLS, ".mc-button--danger");
+    expect(danger).toContain("background: var(--mc-danger)");
+    expect(danger).toContain("color: var(--mc-text-on-danger)");
+  });
+
+  it("按钮悬停是在自己的底色上叠一层悬停色：浅色主题里弹层与按钮同色，换成弹层的底色会看不出变化", () => {
+    const hover = rule(CONTROLS, ".mc-button:hover");
+    expect(hover).toContain("var(--mc-bg-hover)");
+    expect(hover).toContain("var(--mc-bg-elevated)");
+    expect(hover).not.toContain("--mc-bg-overlay");
+  });
+
+  it("状态栏文字不叠透明度，引用选择器选中行的关键字用次级文字色", () => {
+    const status = "src/renderer/components/StatusBar/StatusBar.css";
+    expect(rule(status, ".status-item-dim")).not.toContain("opacity");
+    expect(rule(status, ".status-index--complete")).not.toContain("opacity");
+    expect(
+      rule(
+        "src/renderer/components/AIPanel/ContextPicker.css",
+        ".context-picker-item.selected .context-picker-keyword",
+      ),
+    ).toContain("var(--mc-text-secondary)");
+  });
+});

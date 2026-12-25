@@ -104,6 +104,11 @@
   color: var(--mc-text-primary);
 }
 
+/* 浅色主题里 elevated 与编辑器同色，悬停改用半透明的悬停底 */
+[data-theme-type="light"] .welcome-action:hover {
+  background: var(--mc-bg-hover);
+}
+
 .welcome-action:focus-visible {
   outline: 1px solid var(--mc-border-focus);
   outline-offset: -1px;

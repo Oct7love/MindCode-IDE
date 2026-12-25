@@ -92,7 +92,7 @@ ol.md-list {
 /* === 行内代码 === */
 .inline-code {
   padding: 1px 5px;
-  background: var(--mc-bg-elevated);
+  background: var(--mc-bg-pressed);
   border-radius: var(--mc-radius-sm);
   color: var(--mc-text-primary);
   font-family: var(--mc-font-mono);

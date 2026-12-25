@@ -105,6 +105,10 @@
   font-size: var(--mc-fs-xs);
 }
 
+.context-picker-item.selected .context-picker-keyword {
+  color: var(--mc-text-secondary);
+}
+
 .context-picker-empty,
 .context-picker-loading {
   display: flex;

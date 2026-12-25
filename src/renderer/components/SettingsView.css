@@ -23,31 +23,6 @@
   padding: 0 var(--mc-space-3) var(--mc-space-2);
 }
 
-.settings-cat {
-  height: 22px;
-  padding: 0 var(--mc-space-2);
-  background: transparent;
-  border: 0;
-  border-radius: var(--mc-radius-md);
-  color: var(--mc-text-secondary);
-  font-family: var(--mc-font-sans);
-  font-size: var(--mc-fs-sm);
-  cursor: pointer;
-  transition:
-    background var(--mc-duration-fast) var(--mc-ease),
-    color var(--mc-duration-fast) var(--mc-ease);
-}
-
-.settings-cat:hover {
-  background: var(--mc-bg-hover);
-  color: var(--mc-text-primary);
-}
-
-.settings-cat[aria-pressed="true"] {
-  background: var(--mc-bg-active);
-  color: var(--mc-text-primary);
-}
-
 .settings-list {
   flex: 1;
   min-height: 0;

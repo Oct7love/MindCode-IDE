@@ -82,6 +82,7 @@ export const MC_THEME_KEYS: readonly string[] = [
   "--mc-accent-hover",
   "--mc-accent-subtle",
   "--mc-text-on-accent",
+  "--mc-text-on-danger",
   "--mc-syntax-keyword",
   "--mc-syntax-string",
   "--mc-syntax-number",
@@ -124,6 +125,8 @@ const SYNTAX_ON_LIGHT = {
   operator: "#24292F",
 };
 
+const HEX = /^#[0-9a-f]{6}$/i;
+
 const TEXT_ON_ACCENT_DARK = "#0B0C0E";
 const TEXT_ON_ACCENT_LIGHT = "#FFFFFF";
 
@@ -135,9 +138,36 @@ function relativeLuminance(hex: string): number {
   return 0.2126 * channel(1) + 0.7152 * channel(3) + 0.0722 * channel(5);
 }
 
+function contrastRatio(a: string, b: string): number {
+  const [hi, lo] = [relativeLuminance(a), relativeLuminance(b)].sort((x, y) => y - x);
+  return (hi + 0.05) / (lo + 0.05);
+}
+
+/** 每次混向黑或白的比例 */
+const LEGIBLE_STEP = 0.04;
+
+/**
+ * 保证文字在给定的每一层底色上都读得清：不够 min 时逐步混向黑（底色亮）或白（底色暗）。
+ * 很多主题的次要文字只有 2–4:1，照搬过来在状态栏、说明文字这些小字上很难看清。
+ */
+export function legible(color: string, backgrounds: string[], min = 4.5): string {
+  const solid = backgrounds.filter((bg) => HEX.test(bg));
+  if (!HEX.test(color) || solid.length === 0) return color;
+  const clear = (c: string): boolean => solid.every((bg) => contrastRatio(c, bg) >= min);
+  const target = solid.reduce((sum, bg) => sum + relativeLuminance(bg), 0) / solid.length;
+  const end = target > 0.18 ? 0 : 255;
+  const channels = [1, 3, 5].map((i) => parseInt(color.slice(i, i + 2), 16));
+  let current = color;
+  for (let mix = LEGIBLE_STEP; !clear(current) && mix <= 1; mix += LEGIBLE_STEP) {
+    const mixed = channels.map((v) => Math.round(v + (end - v) * mix));
+    current = `#${mixed.map((v) => v.toString(16).padStart(2, "0")).join("")}`;
+  }
+  return current;
+}
+
 /** 强调色上的文字：深色与白色里对比度更高的那个；强调色不是 #rrggbb 时用白色 */
 function textOnAccent(accent: string): string {
-  if (!/^#[0-9a-f]{6}$/i.test(accent)) return TEXT_ON_ACCENT_LIGHT;
+  if (!HEX.test(accent)) return TEXT_ON_ACCENT_LIGHT;
   const l = relativeLuminance(accent);
   const withDark = (l + 0.05) / (relativeLuminance(TEXT_ON_ACCENT_DARK) + 0.05);
   const withLight = 1.05 / (l + 0.05);
@@ -154,9 +184,7 @@ export function createMcTokens(
   const raised = designTokens["--color-bg-elevated"];
   const accent = designTokens["--color-accent-primary"];
   // 墨色按底色的明暗取，而不是按主题类型：高对比浅色主题的类型是 "hc"，底色却是白的
-  const lightSurface = /^#[0-9a-f]{6}$/i.test(editor)
-    ? relativeLuminance(editor) > 0.5
-    : type === "light";
+  const lightSurface = HEX.test(editor) ? relativeLuminance(editor) > 0.5 : type === "light";
   const ink = lightSurface ? "0, 0, 0" : "255, 255, 255";
   // 高对比主题用主题自己的实色边框，不降成半透明
   const solidBorder = type === "hc" ? designTokens["--color-border"] : null;
@@ -166,22 +194,30 @@ export function createMcTokens(
     `color-mix(in srgb, ${semantic[name]} ${SEMANTIC_BG_PERCENT[name]}%, transparent)`;
   const tint = (percent: number): string =>
     `color-mix(in srgb, ${accent} ${percent}%, transparent)`;
+  // 浅色主题的“抬起”是更亮而不是更灰：输入框、消息块、按钮和弹层用编辑器与外壳里更亮的那个底色，
+  // 主题自带的 elevated 比两者都暗，铺成一块看着像被禁用。高对比主题靠实色边框分层，不受影响
+  const brightest =
+    HEX.test(editor) && HEX.test(chrome) && relativeLuminance(chrome) > relativeLuminance(editor)
+      ? chrome
+      : editor;
+  const lifted = type === "light" ? brightest : raised;
+  const text = (name: string): string => legible(designTokens[name], [editor, chrome, lifted]);
   return {
     "--mc-bg-app": chrome,
     "--mc-bg-sidebar": chrome,
     "--mc-bg-editor": editor,
-    "--mc-bg-composer": raised,
-    "--mc-bg-elevated": raised,
-    "--mc-bg-overlay": raised,
-    "--mc-bg-input": raised,
+    "--mc-bg-composer": lifted,
+    "--mc-bg-elevated": lifted,
+    "--mc-bg-overlay": lifted,
+    "--mc-bg-input": lifted,
     "--mc-bg-hover": `rgba(${ink}, 0.045)`,
     "--mc-bg-pressed": `rgba(${ink}, 0.06)`,
     "--mc-bg-active": tint(13),
     "--mc-bg-selection": tint(22),
-    "--mc-text-primary": designTokens["--color-text-primary"],
-    "--mc-text-secondary": designTokens["--color-text-secondary"],
-    "--mc-text-muted": designTokens["--color-text-tertiary"],
-    "--mc-text-prose": designTokens["--color-text-primary"],
+    "--mc-text-primary": text("--color-text-primary"),
+    "--mc-text-secondary": text("--color-text-secondary"),
+    "--mc-text-muted": text("--color-text-tertiary"),
+    "--mc-text-prose": text("--color-text-primary"),
     "--mc-editor-line-number": designTokens["--color-text-tertiary"],
     "--mc-border-faint": solidBorder ?? `rgba(${ink}, 0.045)`,
     "--mc-border-subtle": solidBorder ?? `rgba(${ink}, 0.06)`,
@@ -192,6 +228,7 @@ export function createMcTokens(
     "--mc-accent-hover": `color-mix(in srgb, ${accent} 85%, ${lightSurface ? "black" : "white"})`,
     "--mc-accent-subtle": tint(14),
     "--mc-text-on-accent": textOnAccent(accent),
+    "--mc-text-on-danger": textOnAccent(semantic.danger),
     "--mc-syntax-keyword": syntax.keyword,
     "--mc-syntax-string": syntax.string,
     "--mc-syntax-number": syntax.number,

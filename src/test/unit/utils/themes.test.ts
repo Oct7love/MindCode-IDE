@@ -9,10 +9,11 @@ import {
   createMcTokens,
   defaultThemeId,
   getTheme,
+  legible,
   themes,
 } from "../../../renderer/utils/themes";
 import { OBSIDIAN_MONACO_THEME } from "../../../renderer/services/monacoObsidianTheme";
-import { contrast, norm, readText, rootVars } from "../styles/css-helpers";
+import { contrast, luminance, norm, readText, rootVars } from "../styles/css-helpers";
 
 vi.mock("monaco-editor", () => ({ editor: { setTheme: vi.fn(), defineTheme: vi.fn() } }));
 
@@ -223,9 +224,57 @@ describe("createMcTokens", () => {
     }
   });
 
+  it("三级文字在每一层底色上都不低于 4.5:1", () => {
+    const surfaces = ["app", "sidebar", "editor", "input", "composer", "elevated", "overlay"];
+    for (const t of themes) {
+      if (t.id === defaultThemeId) continue;
+      const mc = createMcTokens(t.designTokens, t.type);
+      for (const level of ["primary", "secondary", "muted"]) {
+        for (const surface of surfaces) {
+          const bg = mc[`--mc-bg-${surface}`];
+          if (!/^#[0-9a-f]{6}$/i.test(bg)) continue;
+          const ratio = contrast(mc[`--mc-text-${level}`], bg);
+          expect(ratio, `${t.id} ${level} on ${surface}`).toBeGreaterThanOrEqual(4.5);
+        }
+      }
+    }
+  });
+
+  it("浅色主题里可输入、可点的表面用最亮的底色，不再是发灰的一块；高对比主题不变", () => {
+    const lifted = ["--mc-bg-composer", "--mc-bg-input", "--mc-bg-elevated", "--mc-bg-overlay"];
+    for (const t of themes) {
+      if (t.id === defaultThemeId || t.type === "dark") continue;
+      const mc = createMcTokens(t.designTokens, t.type);
+      const [editor, chrome] = [mc["--mc-bg-editor"], mc["--mc-bg-app"]];
+      const expected =
+        t.type === "hc"
+          ? t.designTokens["--color-bg-elevated"]
+          : luminance(editor) >= luminance(chrome)
+            ? editor
+            : chrome;
+      for (const name of lifted) expect(mc[name], `${t.id} ${name}`).toBe(expected);
+    }
+  });
+
   it("MC_THEME_KEYS 里的名字都是 tokens.css 定义的", () => {
     const defined = rootVars(readText("src/renderer/styles/tokens.css"));
     expect(MC_THEME_KEYS.filter((name) => !(name in defined))).toEqual([]);
+  });
+});
+
+describe("legible", () => {
+  it("已经够清楚的颜色原样返回，不是 #rrggbb 的也不动", () => {
+    expect(legible("#858d9f", ["#0b0c0e", "#1d2029"])).toBe("#858d9f");
+    expect(legible("rgba(0, 0, 0, 0.5)", ["#ffffff"])).toBe("rgba(0, 0, 0, 0.5)");
+  });
+
+  it("不够时向黑（浅底）或向白（深底）补到对全部底色都达标", () => {
+    const onLight = legible("#b4b4b4", ["#ffffff", "#fafafa"]);
+    expect(luminance(onLight)).toBeLessThan(luminance("#b4b4b4"));
+    expect(contrast(onLight, "#fafafa")).toBeGreaterThanOrEqual(4.5);
+    const onDark = legible("#4c566a", ["#2e3440", "#3b4252"]);
+    expect(luminance(onDark)).toBeGreaterThan(luminance("#4c566a"));
+    expect(contrast(onDark, "#3b4252")).toBeGreaterThanOrEqual(4.5);
   });
 });
 

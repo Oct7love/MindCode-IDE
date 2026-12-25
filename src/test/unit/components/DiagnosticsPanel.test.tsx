@@ -54,6 +54,13 @@ describe("DiagnosticsPanel", () => {
     ]);
   });
 
+  it("筛选按钮用公共的 .mc-filter，当前项有 aria-pressed", () => {
+    render(<DiagnosticsPanel />);
+    const all = screen.getByRole("button", { name: "全部" });
+    expect(all.classList.contains("mc-filter")).toBe(true);
+    expect(all.getAttribute("aria-pressed")).toBe("true");
+  });
+
   it("没有第二层标题：页签栏已经写了“问题”", () => {
     useMarkerStore.getState().setProblems(PROBLEMS);
     const { container } = render(<DiagnosticsPanel />);

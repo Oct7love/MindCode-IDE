@@ -48,6 +48,7 @@
   --mc-warning-bg: rgba(210, 153, 34, 0.12);
   --mc-danger: #f85149;
   --mc-danger-bg: rgba(248, 81, 73, 0.11);
+  --mc-text-on-danger: #0b0c0e;
 
   /* 聊天里代码块的语法色，与编辑器的 Obsidian 配色（monacoObsidianTheme.ts）保持一致 */
   --mc-syntax-keyword: #c586c0;

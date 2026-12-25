@@ -60,10 +60,6 @@
   color: var(--mc-text-secondary);
 }
 
-.status-item-dim {
-  opacity: 0.8;
-}
-
 /* 诊断计数 */
 .status-count {
   display: inline-flex;
@@ -97,10 +93,6 @@
 
 .status-index--error {
   color: var(--mc-warning);
-}
-
-.status-index--complete {
-  opacity: 0.8;
 }
 
 .status-progress {

@@ -1,5 +1,5 @@
 /**
- * 通用控件：按钮、图标按钮、键帽。新界面里同类控件只用这一套，不各写各的。
+ * 通用控件：按钮、图标按钮、筛选按钮、键帽、开关。新界面里同类控件只用这一套，不各写各的。
  */
 .mc-button {
   display: inline-flex;
@@ -23,8 +23,9 @@
     color var(--mc-duration-fast) var(--mc-ease);
 }
 
+/* 在按钮自己的底色上叠一层悬停色；浅色主题里弹层与按钮同色，不能靠换成弹层底色来表示悬停 */
 .mc-button:hover {
-  background: var(--mc-bg-overlay);
+  background: linear-gradient(var(--mc-bg-hover), var(--mc-bg-hover)) var(--mc-bg-elevated);
   border-color: var(--mc-border-strong);
 }
 
@@ -51,6 +52,54 @@
 .mc-button--primary:hover {
   background: var(--mc-accent-hover);
   border-color: transparent;
+}
+
+/* 不可恢复的操作（删除） */
+.mc-button--danger {
+  background: var(--mc-danger);
+  border-color: transparent;
+  color: var(--mc-text-on-danger);
+  font-weight: 500;
+}
+
+.mc-button--danger:hover {
+  background: linear-gradient(var(--mc-bg-hover), var(--mc-bg-hover)) var(--mc-danger);
+  border-color: transparent;
+}
+
+/* 面板内的筛选（设置、问题、性能）：一排里选一个，选中用中性底加边框，不占用强调色 */
+.mc-filter {
+  flex-shrink: 0;
+  height: 24px;
+  padding: 0 var(--mc-space-2);
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: var(--mc-radius-sm);
+  color: var(--mc-text-muted);
+  font-family: var(--mc-font-sans);
+  font-size: var(--mc-fs-sm);
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background var(--mc-duration-fast) var(--mc-ease),
+    color var(--mc-duration-fast) var(--mc-ease);
+}
+
+.mc-filter:hover {
+  color: var(--mc-text-secondary);
+}
+
+.mc-filter[aria-pressed="true"] {
+  background: var(--mc-bg-elevated);
+  border-color: var(--mc-border-strong);
+  color: var(--mc-text-primary);
+}
+
+.mc-filter:focus-visible {
+  outline: 1px solid var(--mc-border-focus);
+  outline-offset: 1px;
+  box-shadow: none;
 }
 
 .mc-icon-button {

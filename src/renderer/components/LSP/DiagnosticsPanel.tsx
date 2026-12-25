@@ -67,7 +67,7 @@ export const DiagnosticsPanel: React.FC<DiagnosticsPanelProps> = ({
             <button
               key={id}
               type="button"
-              className={`filter-btn${filter === id ? " active" : ""}`}
+              className="mc-filter"
               aria-pressed={filter === id}
               onClick={() => setFilter(id)}
             >
