@@ -117,6 +117,24 @@ export const containsModelIdentity = (text: string): boolean => {
   return patterns.some((p) => p.test(text));
 };
 
+/**
+ * 发给模型的历史。两类消息不发：
+ * - 正文为空的（只调用了工具就被停止、或没有内容的回复）：供应商会拒收空消息，整个对话就再也发不出去；
+ * - 涉及模型身份的：换过模型以后，旧回答里的“我是某某”会让新模型认错自己。
+ */
+const toChatHistory = (
+  messages: Message[],
+  askingIdentity: boolean,
+): { role: "user" | "assistant"; content: string }[] =>
+  messages
+    .filter((m) => m.role !== "system" && m.content.trim() !== "")
+    .filter((m) =>
+      m.role === "assistant"
+        ? !containsModelIdentity(m.content)
+        : !(askingIdentity && isModelIdentityQuestion(m.content)),
+    )
+    .map((m) => ({ role: m.role as "user" | "assistant", content: m.content }));
+
 // 生成模型身份信息后缀
 export const getModelInfoSuffix = (modelId: string, modelName: string): string => {
   const family = familyOf(modelId);
@@ -910,33 +928,7 @@ ${thinkingProtocol}`;
       );
       log.debug("系统提示词前200字:", systemPrompt.slice(0, 200));
 
-      // 过滤对话历史中涉及模型身份的内容，防止身份混淆
-      // 当用户询问身份问题时，过滤掉所有身份相关的问答对
-      const chatHistory = messages
-        .filter((m) => m.role !== "system")
-        .filter((m) => {
-          // 如果当前问题是身份问题，过滤掉历史中所有身份相关内容
-          if (askingModelIdentity) {
-            // 过滤用户的身份问题
-            if (m.role === "user" && isModelIdentityQuestion(m.content)) {
-              log.debug("过滤身份问题:", m.content.slice(0, 30) + "...");
-              return false;
-            }
-            // 过滤 assistant 的身份声明
-            if (m.role === "assistant" && containsModelIdentity(m.content)) {
-              log.debug("过滤身份回答:", m.content.slice(0, 50) + "...");
-              return false;
-            }
-          } else {
-            // 非身份问题时，仍然过滤掉以身份声明开头的消息（防止污染）
-            if (m.role === "assistant" && containsModelIdentity(m.content)) {
-              log.debug("过滤身份消息:", m.content.slice(0, 50) + "...");
-              return false;
-            }
-          }
-          return true;
-        })
-        .map((m) => ({ role: m.role as "user" | "assistant", content: m.content }));
+      const chatHistory = toChatHistory(messages, askingModelIdentity);
 
       // 上下文窗口管理：自动压缩超长历史
       if (chatHistory.length > 0) {
@@ -1063,20 +1055,7 @@ ${thinkingProtocol}`;
             const currentConv = getCurrentConversation();
             // 队列消息也需要检测是否是身份问题
             const queueAskingIdentity = isModelIdentityQuestion(nextMsg.content);
-            // 过滤对话历史中涉及模型身份的内容
-            const newChatHistory =
-              currentConv?.messages
-                .filter((m) => m.role !== "system")
-                .filter((m) => {
-                  if (queueAskingIdentity) {
-                    if (m.role === "user" && isModelIdentityQuestion(m.content)) return false;
-                    if (m.role === "assistant" && containsModelIdentity(m.content)) return false;
-                  } else {
-                    if (m.role === "assistant" && containsModelIdentity(m.content)) return false;
-                  }
-                  return true;
-                })
-                .map((m) => ({ role: m.role as "user" | "assistant", content: m.content })) || [];
+            const newChatHistory = toChatHistory(currentConv?.messages ?? [], queueAskingIdentity);
             let queueFinalContent = nextMsg.content;
             if (nextMsg.contexts.length > 0) {
               queueFinalContent =

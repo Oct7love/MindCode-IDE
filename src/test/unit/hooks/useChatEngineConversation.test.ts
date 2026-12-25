@@ -267,6 +267,32 @@ describe("多轮工具调用", () => {
   });
 });
 
+describe("发给模型的历史", () => {
+  it("正文为空的旧回复不发：供应商会拒收空消息，整个对话就再也发不出去", async () => {
+    const sent: { role: string; content: string }[][] = [];
+    window.mindcode.ai.chatStream = ((_m: string, messages: never, cb: Callbacks) => {
+      sent.push(messages);
+      return open(cb);
+    }) as never;
+    const silent: Message = { id: "x", role: "assistant", content: "", timestamp: new Date() };
+    useAIStore.setState((s) => ({
+      conversations: s.conversations.map((c) =>
+        c.id === "A" ? { ...c, messages: [...c.messages, silent] } : c,
+      ),
+    }));
+    const hook = setup(false);
+    await send(hook, "继续");
+    // 排队的消息走的是另一处发送代码
+    act(() => void hook.result.current.handleSend("排队的"));
+    await act(async () => streams[0].cb.onComplete(""));
+    await waitFor(() => expect(sent).toHaveLength(2), { timeout: 2000 });
+    for (const messages of sent) {
+      expect(messages.map((m) => m.content)).toContain("A 的旧回答");
+      expect(messages.filter((m) => m.content.trim() === "")).toEqual([]);
+    }
+  });
+});
+
 describe("按停止", () => {
   it("思考到一半：思考过程留着，标明已停止", async () => {
     const hook = setup(false);
