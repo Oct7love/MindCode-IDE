@@ -4,7 +4,7 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: var(--mc-space-3);
+  gap: var(--mc-space-6);
   height: var(--mc-statusbar-height);
   padding: 0 var(--mc-space-3);
   background: var(--mc-bg-app);
@@ -35,6 +35,7 @@
 }
 
 .status-item {
+  flex-shrink: 0;
   display: inline-flex;
   align-items: center;
   gap: var(--mc-space-1);
@@ -42,6 +43,18 @@
   padding: 0 var(--mc-space-1-5);
   border-radius: var(--mc-radius-sm);
   white-space: nowrap;
+}
+
+/* 放不下时只有分支名收缩，完整的名字在提示里 */
+.status-branch {
+  flex-shrink: 1;
+  min-width: 48px;
+}
+
+.status-branch > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .status-item > svg {

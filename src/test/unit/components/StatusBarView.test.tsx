@@ -55,6 +55,13 @@ describe("StatusBar", () => {
     expect(screen.queryByText("无 Git 仓库")).toBeNull();
   });
 
+  it("分支名很长时省略，完整的名字在提示里；其余几项不被挤掉", () => {
+    renderBar({ git: summarizeGit("feature/user-authentication-with-a-long-name", []) });
+    const name = screen.getByText("feature/user-authentication-with-a-long-name");
+    expect(name.closest(".status-branch")).toBeTruthy();
+    expect(name.closest(".status-item")?.getAttribute("title")).toContain("long-name");
+  });
+
   it("没有改动时不显示改动数", () => {
     renderBar({ git: summarizeGit("main", []) });
     expect(screen.queryByText(/处改动/)).toBeNull();

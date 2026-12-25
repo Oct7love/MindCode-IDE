@@ -1,6 +1,6 @@
 /**
  * LSP 状态指示器
- * 显示当前语言的语言服务状态；悬停时列出它提供的能力。
+ * 一个状态圆点（语言名就在它左边，不再重复）；悬停时列出语言服务提供的能力。
  */
 
 import React, { useState, useEffect } from "react";
@@ -65,8 +65,12 @@ export const LSPStatus: React.FC<LSPStatusProps> = ({ currentLanguage = "typescr
       onMouseEnter={() => setHover(true)}
       onMouseLeave={() => setHover(false)}
     >
-      <span className={`lsp-status-dot lsp-status-dot--${state}`} title={STATE_TEXT[state]} />
-      <span className="lsp-status-text">{currentLanguage}</span>
+      <span
+        className={`lsp-status-dot lsp-status-dot--${state}`}
+        role="img"
+        aria-label={STATE_TEXT[state]}
+        title={STATE_TEXT[state]}
+      />
 
       {hover && state === "running" && (
         <div className="lsp-status-tooltip">

@@ -1,5 +1,5 @@
 import React, { useRef, useCallback, useEffect } from "react";
-import { getFileColor } from "./icons";
+import { FileTypeIcon } from "./FileTypeIcon";
 import { McIcons } from "./McIcons";
 import "./EditorTabs.css";
 
@@ -64,11 +64,8 @@ export const EditorTabs: React.FC<EditorTabsProps> = ({
               }}
               title={file.isPreview ? `预览：${file.originalPath || file.path}` : file.path}
             >
-              <span
-                className="tab-icon"
-                style={file.isPreview ? undefined : { color: getFileColor(file.name) }}
-              >
-                <McIcons.File size={14} />
+              <span className="tab-icon">
+                <FileTypeIcon name={file.name} plain={file.isPreview} />
               </span>
               <span className="tab-label">{file.name}</span>
               <span className="tab-trailing">

@@ -73,7 +73,7 @@
   box-shadow: 0 0 0 2px var(--mc-bg-app);
   color: var(--mc-text-on-accent);
   font-family: var(--mc-font-sans);
-  font-size: 9px;
+  font-size: var(--mc-fs-xs);
   font-weight: 600;
   line-height: 14px;
   text-align: center;

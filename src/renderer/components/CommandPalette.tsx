@@ -8,6 +8,7 @@
 
 import React, { useState, useEffect, useMemo, useCallback, useRef } from "react";
 import type { FileListEntry } from "@shared/types/ipc";
+import { FileTypeIcon } from "./FileTypeIcon";
 import { McIcons } from "./McIcons";
 import { rankFiles } from "./commandPalette/rankFiles";
 import { formatShortcut, getPlatform, type Platform } from "../utils/platform";
@@ -237,7 +238,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
                 onClick={() => openFile(file)}
                 onMouseEnter={() => setSelectedIndex(idx)}
               >
-                <McIcons.File size={14} />
+                <FileTypeIcon name={file.name} />
                 <span className="command-palette-label">{file.name}</span>
                 <span className="command-palette-detail">{parentDir(file.relativePath)}</span>
               </div>

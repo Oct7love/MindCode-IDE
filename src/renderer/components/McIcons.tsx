@@ -139,6 +139,14 @@ export const McIcons = {
     </>,
   ),
   Code: icon(<path d="M9 7.5 4.5 12 9 16.5M15 7.5l4.5 4.5-4.5 4.5" />),
+  CodeSlash: icon(<path d="M8 8l-4 4 4 4M16 8l4 4-4 4M13.5 5.5l-3 13" />),
+  Hash: icon(<path d="M9.5 4.5l-2 15M16.5 4.5l-2 15M5 9h15M4 15h15" />),
+  Flask: icon(
+    <>
+      <path d="M9.5 3.5v6L4.8 18a1.7 1.7 0 0 0 1.5 2.5h11.4a1.7 1.7 0 0 0 1.5-2.5l-4.7-8.5v-6" />
+      <path d="M8 3.5h8M7.5 14.5h9" />
+    </>,
+  ),
   More: icon(
     <>
       <circle cx="6" cy="12" r="0.9" />
@@ -208,6 +216,12 @@ export const McIcons = {
     <>
       <path d="M13.5 3.5H7A1.5 1.5 0 0 0 5.5 5v14A1.5 1.5 0 0 0 7 20.5h10a1.5 1.5 0 0 0 1.5-1.5V8.5z" />
       <path d="M13.5 3.5v5h5" />
+    </>,
+  ),
+  FileText: icon(
+    <>
+      <path d="M13.5 3.5H7A1.5 1.5 0 0 0 5.5 5v14A1.5 1.5 0 0 0 7 20.5h10a1.5 1.5 0 0 0 1.5-1.5V8.5z" />
+      <path d="M13.5 3.5v5h5M9 13h6M9 16.5h4" />
     </>,
   ),
   Folder: icon(

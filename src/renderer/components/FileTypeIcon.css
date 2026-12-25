@@ -1,0 +1,12 @@
+/* 文件图标的颜色来自扩展名（--file-color）；没给就跟随文字 */
+.file-type-icon {
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  color: var(--file-color, currentColor);
+}
+
+/* 这些颜色是给深色底配的，浅色底上混进主文字色压深，细线才看得清 */
+[data-theme-type="light"] .file-type-icon[style] {
+  color: color-mix(in srgb, var(--file-color) 60%, var(--mc-text-primary));
+}

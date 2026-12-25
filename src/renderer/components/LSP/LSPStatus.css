@@ -1,4 +1,4 @@
-/* 状态栏里的语言服务状态：一个状态圆点加语言名，悬停时向上弹出能力列表 */
+/* 状态栏里的语言服务状态：一个状态圆点，悬停时向上弹出能力列表 */
 .lsp-status {
   position: relative;
   display: inline-flex;
@@ -7,14 +7,10 @@
   height: 18px;
   padding: 0 var(--mc-space-1-5);
   border-radius: var(--mc-radius-sm);
-  color: var(--mc-text-muted);
-  font-size: var(--mc-fs-xs);
-  white-space: nowrap;
 }
 
 .lsp-status:hover {
   background: var(--mc-bg-hover);
-  color: var(--mc-text-secondary);
 }
 
 .lsp-status-dot {

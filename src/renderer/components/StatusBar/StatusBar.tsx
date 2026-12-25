@@ -111,7 +111,7 @@ export const StatusBar: React.FC<StatusBarProps> = ({
       <div className="statusbar-left">
         {git.isRepo ? (
           <>
-            <span className="status-item" title={`当前分支：${git.branch}`}>
+            <span className="status-item status-branch" title={`当前分支：${git.branch}`}>
               <McIcons.GitBranch size={12} />
               <span>{git.branch || "HEAD"}</span>
             </span>

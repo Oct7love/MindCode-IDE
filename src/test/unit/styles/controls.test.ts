@@ -78,4 +78,16 @@ describe("通用控件", () => {
       "gap: var(--mc-space-1-5)",
     );
   });
+
+  it("状态栏左右两区至少隔 24px；只有分支名会收缩", () => {
+    const status = "src/renderer/components/StatusBar/StatusBar.css";
+    expect(rule(status, ".statusbar")).toContain("gap: var(--mc-space-6)");
+    expect(rule(status, ".status-item")).toContain("flex-shrink: 0");
+    expect(rule(status, ".status-branch")).toContain("flex-shrink: 1");
+  });
+
+  it("活动栏徽章的字号不小于 11px", () => {
+    const badge = rule("src/renderer/components/ActivityBar.css", ".activity-badge");
+    expect(badge).toContain("font-size: var(--mc-fs-xs)");
+  });
 });

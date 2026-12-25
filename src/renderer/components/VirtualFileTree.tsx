@@ -6,7 +6,7 @@
  */
 import React, { useState, useCallback, useMemo, useEffect, useRef } from "react";
 import { VirtualList } from "./VirtualList";
-import { getFileColor } from "./icons";
+import { FileTypeIcon } from "./FileTypeIcon";
 import { McIcons } from "./McIcons";
 import type { TreeNode } from "../stores";
 import { NO_DECORATIONS, normalizePath, type GitDecorations } from "./fileTree/gitDecorations";
@@ -146,7 +146,7 @@ const TreeLine = React.memo(function TreeLine({
           !isLoading &&
           (isOpen ? <McIcons.ChevronDown size={12} /> : <McIcons.ChevronRight size={12} />)}
       </span>
-      <span className="tree-icon" style={isFolder ? undefined : { color: getFileColor(node.name) }}>
+      <span className="tree-icon">
         {isFolder ? (
           isOpen ? (
             <McIcons.FolderOpen size={14} />
@@ -154,7 +154,7 @@ const TreeLine = React.memo(function TreeLine({
             <McIcons.Folder size={14} />
           )
         ) : (
-          <McIcons.File size={14} />
+          <FileTypeIcon name={node.name} />
         )}
       </span>
       <span className="tree-label">{node.name}</span>
