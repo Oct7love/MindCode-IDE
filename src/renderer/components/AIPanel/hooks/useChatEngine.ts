@@ -1201,9 +1201,17 @@ ${thinkingProtocol}`;
           // 这一轮说的话跟着它的第一个调用走，正文留给最后的回答；之前各轮的调用都保留
           const { text: note, thinking } = splitThinking(responseText);
           const previous = currentReply(run)?.toolCalls ?? [];
+          // 界面按 id 更新状态、按 id 决定确认卡片出现在哪一步，所以整条回复里都不能重复。
+          // 供应商给的 id 不保证这一点（每一轮从头数起，甚至一轮里就有重复的）
+          const taken = new Set(previous.map((p) => p.id));
+          const uniqueId = (id: string): string => {
+            let unique = id;
+            for (let n = 2; taken.has(unique); n++) unique = `${id}#${n}`;
+            taken.add(unique);
+            return unique;
+          };
           const calls: ToolCallStatus[] = toolCalls.map((tc, i) => ({
-            // 有的供应商每一轮都从同一个 id 数起；界面按 id 更新状态，重复了要错开
-            id: previous.some((p) => p.id === tc.id) ? `${tc.id}#${iterations}` : tc.id,
+            id: uniqueId(tc.id),
             name: tc.name,
             args: tc.arguments,
             status: "pending" as const,

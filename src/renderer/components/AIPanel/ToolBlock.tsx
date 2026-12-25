@@ -34,12 +34,35 @@ interface ToolBlockProps {
   confirm?: ToolConfirm;
 }
 
-/** 命令在哪个目录里执行：工作区根写工作区名，里面的目录写相对路径 */
+/** 不可见的控制字符、零宽字符和改变显示方向的字符写成 \u{…}：确认时看到的必须就是会执行的 */
+function revealHidden(text: string): string {
+  return text.replace(
+    // eslint-disable-next-line no-control-regex
+    /[\u0000-\u0008\u000B-\u001F\u007F\u200B-\u200F\u202A-\u202E\u2066-\u2069]/g,
+    (ch) => {
+      const code = ch.charCodeAt(0).toString(16).toUpperCase().padStart(4, "0");
+      return `\\u{${code}}`;
+    },
+  );
+}
+
+/**
+ * 命令在哪个目录里执行。和执行时一样按工作区根解析，再消掉 . 与 ..：
+ * 在工作区里的写相对路径，不在的写出真正的绝对路径，不能让人误以为还在工作区里。
+ */
 function describeCwd(cwd: string, root: string | null): string {
-  const clean = cwd.replace(/[/\\]+$/, "");
-  if (!root) return clean;
-  if (!clean || clean === "." || clean === root) return root.split(/[/\\]/).pop() || root;
-  return clean.startsWith(`${root}/`) ? clean.slice(root.length + 1) : clean;
+  const slashed = cwd.replace(/\\/g, "/");
+  if (!root) return slashed;
+  const base = root.replace(/\\/g, "/").replace(/\/+$/, "");
+  const absolute = slashed.startsWith("/") || /^[a-zA-Z]:\//.test(slashed);
+  const parts: string[] = [];
+  for (const part of (absolute ? slashed : `${base}/${slashed}`).split("/")) {
+    if (part === "..") parts.pop();
+    else if (part && part !== ".") parts.push(part);
+  }
+  const resolved = `${/^[a-zA-Z]:/.test(parts[0] ?? "") ? "" : "/"}${parts.join("/")}`;
+  if (resolved === base) return base.split("/").pop() || base;
+  return resolved.startsWith(`${base}/`) ? resolved.slice(base.length + 1) : resolved;
 }
 
 /** 展开后显示的参数：写文件的正文另起一节显示，这里只留占位 */
@@ -103,7 +126,7 @@ export const ToolBlock: React.FC<ToolBlockProps> = memo(
             )}
             <pre className="tool-confirm-command">
               <span className="tool-confirm-prompt">$ </span>
-              {command}
+              {revealHidden(command)}
             </pre>
           </ToolConfirmCard>
         );

@@ -60,6 +60,12 @@ describe("ToolTrail", () => {
     const { container } = render(<ToolTrail calls={calls} active={false} />);
     expect(screen.getByText("1 步失败")).toBeTruthy();
     expect(rows(container)).toEqual([]);
+    // 部分失败是警告；全都失败才是红叉
+    expect(container.querySelector(".tool-status--warn")).toBeTruthy();
+    cleanup();
+    const failed = [1, 2, 3].map((n) => read(n, { status: "failed", error: "没有权限" }));
+    const all = render(<ToolTrail calls={failed} active={false} />);
+    expect(all.container.querySelector(".tool-status--failed")).toBeTruthy();
   });
 
   it("写文件不收进汇总，前后的步骤各自成组", () => {

@@ -180,6 +180,7 @@ export const UnifiedChatView: React.FC<UnifiedChatViewProps> = memo(({ isResizin
               message={msg}
               isLast={idx === displayMessages.length - 2}
               isGenerating={isLoading && idx === displayMessages.length - 2}
+              confirm={idx === displayMessages.length - 2 ? confirm : undefined}
               thinkingText={msg.isStreaming ? thinkingText : undefined}
               isThinking={msg.isStreaming ? isThinking : false}
               streamingThinkingUI={

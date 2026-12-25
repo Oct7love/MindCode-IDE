@@ -111,6 +111,19 @@
   overflow: auto;
   overflow-wrap: anywhere;
   white-space: pre-wrap;
+  /* 命令很长时下面还有内容，滚动条要一直看得见 */
+  scrollbar-width: auto;
+  scrollbar-color: auto;
+}
+
+.tool-confirm-command::-webkit-scrollbar {
+  width: 6px;
+}
+
+.tool-confirm-command::-webkit-scrollbar-thumb {
+  background: var(--mc-border-strong);
+  border: 0;
+  border-radius: 3px;
 }
 
 .tool-confirm-prompt {

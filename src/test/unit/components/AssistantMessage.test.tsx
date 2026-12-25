@@ -127,6 +127,32 @@ describe("AssistantMessage", () => {
     );
   });
 
+  it("鼠标停在消息上时，在代码编辑器里按复制键不会被截走", async () => {
+    const container = renderMessage({ content: "回答", isError: false });
+    fireEvent.mouseEnter(container.querySelector(".assistant-message") as HTMLElement);
+    const editor = document.createElement("div");
+    editor.className = "monaco-editor";
+    editor.innerHTML = "<textarea></textarea>";
+    document.body.appendChild(editor);
+    copy.copyMessage.mockClear();
+    const mod = getPlatform() === "mac" ? { metaKey: true } : { ctrlKey: true };
+    const allowed = fireEvent.keyDown(editor.querySelector("textarea")!, { key: "c", ...mod });
+    expect(allowed).toBe(true);
+    await Promise.resolve();
+    expect(copy.copyMessage).not.toHaveBeenCalled();
+    editor.remove();
+  });
+
+  it("停在某一步工具调用上时，那一步已经写了“已停止”，不再另起一行重复", () => {
+    const stopped = { id: "t", name: "terminal_execute", args: { command: "ls" } };
+    const container = renderMessage({
+      content: "[已停止]",
+      toolCalls: [{ ...stopped, status: "failed", error: "已停止" }],
+    });
+    expect(container.querySelector(".message-interrupted")).toBeNull();
+    expect(screen.getAllByText("已停止")).toHaveLength(1);
+  });
+
   it("被中断的回复：正文里去掉 [已停止] 标记，另起一行说明", () => {
     const container = renderMessage({ content: "写到一半\n\n[已停止]" });
     expect(screen.getByTestId("md").textContent?.trim()).toBe("写到一半");

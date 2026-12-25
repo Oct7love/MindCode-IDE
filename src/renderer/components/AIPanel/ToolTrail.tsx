@@ -59,7 +59,8 @@ const StepGroup: React.FC<ToolTrailProps> = ({ calls, active, confirm, onCopy })
 
   let status = "success";
   if (active) status = "running";
-  else if (failed > 0) status = "failed";
+  else if (failed === calls.length) status = "failed";
+  else if (failed > 0) status = "warn";
 
   return (
     <div className={`tool-steps${open ? " expanded" : ""}`}>

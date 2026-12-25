@@ -207,6 +207,33 @@ describe("多轮工具调用", () => {
     expect(new Set(last("A").toolCalls?.map((c) => c.id)).size).toBe(2);
   });
 
+  it("同一轮里两个调用用了同一个 id 也要分开：确认的是哪个，放行的就是哪个", async () => {
+    useAIStore.setState({ mode: "agent" });
+    const execute = vi.fn(async () => ({ success: true, data: { stdout: "" } }));
+    Object.assign(window.mindcode, { terminal: { execute } });
+    const hook = setup(true);
+    await send(hook, "跑两个命令");
+    const run = (command: string): object => ({
+      id: "call_0",
+      name: "terminal_execute",
+      arguments: { command },
+    });
+    await act(async () => {
+      streams[0].cb.onToolCall([run("rm -r dist"), run("ls")]);
+      streams[0].cb.onComplete("");
+    });
+    await waitFor(() => expect(onPendingConfirm).toHaveBeenCalledTimes(1));
+    const [first, second] = last("A").toolCalls ?? [];
+    expect(first.id).not.toBe(second.id);
+    const asked = onPendingConfirm.mock.calls[0][0];
+    expect(asked.call).toMatchObject({ id: first.id, args: { command: "rm -r dist" } });
+    await act(async () => asked.resolve(false));
+    await waitFor(() => expect(onPendingConfirm).toHaveBeenCalledTimes(2));
+    expect(onPendingConfirm.mock.calls[1][0].call.id).toBe(second.id);
+    expect(execute).not.toHaveBeenCalled();
+    expect(last("A").toolCalls?.map((c) => c.status)).toEqual(["failed", "pending"]);
+  });
+
   it("达到次数上限时说明情况；恰好在最后一次给出答案时不覆盖答案", async () => {
     let calls = 0;
     const respond = (answerAt: number) => (_m: string, _x: unknown, _t: unknown, cb: Callbacks) => {

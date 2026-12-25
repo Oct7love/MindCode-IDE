@@ -6,6 +6,7 @@ import React, { memo, useState, useCallback, useRef, useEffect } from "react";
 import { MarkdownRenderer } from "../MarkdownRenderer";
 import type { ToolConfirm } from "./ToolConfirmCard";
 import { ToolTrail } from "./ToolTrail";
+import { STOPPED } from "./toolSteps";
 import { parseProviderError } from "./replyText";
 import { ThinkingBlock } from "./ThinkingBlock";
 import { ThinkingUI } from "./ThinkingUI";
@@ -123,6 +124,8 @@ export const AssistantMessage: React.FC<AssistantMessageProps> = memo(
 
     const failure = hasError ? parseProviderError(bodyText) : null;
     const toolCalls = (message.toolCalls ?? []) as ToolCallStatus[];
+    // 停在某一步工具调用上时，那一步自己写着“已停止”
+    const stoppedAtStep = !bodyText && toolCalls.at(-1)?.error === STOPPED;
     const thinkingNow = Boolean(thinkingText) || isThinking;
 
     // Apply 代码回调 - 流式输出中也可应用（超越 Cursor 的体验）
@@ -335,6 +338,9 @@ export const AssistantMessage: React.FC<AssistantMessageProps> = memo(
         // 如果是流式输出中，不响应
         if (message.isStreaming) return;
 
+        // 按键发生在代码编辑器里：要复制的是代码。编辑器自己管理选区，上面那个判断看不到
+        if (e.target instanceof Element && e.target.closest(".monaco-editor")) return;
+
         const modKey = getPlatform() === "mac" ? e.metaKey : e.ctrlKey;
 
         // Ctrl/Cmd + C；按住 Shift 时键值是大写的 C
@@ -391,7 +397,12 @@ export const AssistantMessage: React.FC<AssistantMessageProps> = memo(
               {message.thinkingContent && (
                 <ThinkingBlock content={message.thinkingContent} isThinking={false} />
               )}
-              <ToolTrail calls={toolCalls} active={isGenerating && !bodyText} onCopy={onCopyTool} />
+              <ToolTrail
+                calls={toolCalls}
+                active={isGenerating && !bodyText}
+                confirm={confirm}
+                onCopy={onCopyTool}
+              />
               {thinkingNow && (
                 <ThinkingBlock content={thinkingText ?? ""} isThinking={isThinking} />
               )}
@@ -432,7 +443,9 @@ export const AssistantMessage: React.FC<AssistantMessageProps> = memo(
                   </div>
                 </div>
               )}
-              {wasInterrupted && <div className="message-interrupted">已停止</div>}
+              {wasInterrupted && !stoppedAtStep && (
+                <div className="message-interrupted">已停止</div>
+              )}
             </>
           )}
 

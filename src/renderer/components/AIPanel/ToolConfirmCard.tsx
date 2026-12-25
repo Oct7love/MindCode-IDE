@@ -4,7 +4,7 @@
  * 不是弹窗：等待期间可以翻看上文、去编辑器里核对，也可以继续打字。
  * 因此出现时不抢焦点——正在打字的人按下的空格或回车不能落在“允许”上。
  */
-import React, { useLayoutEffect, useRef } from "react";
+import React, { useEffect, useRef } from "react";
 import { McIcons } from "../McIcons";
 import { requestAIInputFocus } from "./newConversation";
 import "./ToolConfirmCard.css";
@@ -31,14 +31,15 @@ export const ToolConfirmCard: React.FC<ToolConfirmCardProps> = ({
 }) => {
   const cardRef = useRef<HTMLDivElement>(null);
 
-  // 用 layout effect：清理时卡片还在文档里，才知道焦点是不是在它上面
-  useLayoutEffect(() => {
-    const card = cardRef.current;
-    card?.scrollIntoView?.({ block: "nearest" });
-    return () => {
-      if (card?.contains(document.activeElement)) requestAIInputFocus();
-    };
+  useEffect(() => {
+    cardRef.current?.scrollIntoView?.({ block: "nearest" });
   }, []);
+
+  /** 做完决定卡片就消失：焦点在它上面的话，先交给输入框，不能跟着一起消失 */
+  const decide = (answer: () => void) => (): void => {
+    if (cardRef.current?.contains(document.activeElement)) requestAIInputFocus();
+    answer();
+  };
 
   return (
     <div
@@ -51,7 +52,7 @@ export const ToolConfirmCard: React.FC<ToolConfirmCardProps> = ({
         // 焦点在卡片上时，Esc 只拒绝这一次；输入框里的 Esc 仍是停止整个回复
         e.stopPropagation();
         e.nativeEvent.stopImmediatePropagation();
-        confirm.onReject();
+        decide(confirm.onReject)();
       }}
     >
       <div className="tool-confirm-title">
@@ -59,11 +60,16 @@ export const ToolConfirmCard: React.FC<ToolConfirmCardProps> = ({
         <span>{title}</span>
       </div>
       {children}
-      <div className="tool-confirm-actions">
-        <button type="button" className="mc-button" onClick={confirm.onReject}>
+      {/* 用鼠标点按钮时不拿走焦点：正在编辑器里打字的人点完可以接着打 */}
+      <div className="tool-confirm-actions" onMouseDown={(e) => e.preventDefault()}>
+        <button type="button" className="mc-button" onClick={decide(confirm.onReject)}>
           拒绝
         </button>
-        <button type="button" className="mc-button mc-button--primary" onClick={confirm.onAllow}>
+        <button
+          type="button"
+          className="mc-button mc-button--primary"
+          onClick={decide(confirm.onAllow)}
+        >
           {allowLabel}
         </button>
       </div>

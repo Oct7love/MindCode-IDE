@@ -4,7 +4,7 @@
  */
 import React from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { ToolBlock } from "../../../renderer/components/AIPanel/ToolBlock";
 import { ToolTrail } from "../../../renderer/components/AIPanel/ToolTrail";
 import { FOCUS_AI_INPUT_EVENT } from "../../../renderer/components/AIPanel/newConversation";
@@ -144,10 +144,28 @@ describe("执行命令前的确认", () => {
     expect(screen.getByRole("button", { name: "运行命令" })).toBeTruthy();
   });
 
-  it("指定了别的目录时写出那个目录", async () => {
-    render(command({ command: "npm test", cwd: "packages/core" }));
+  it("看不见的控制字符和改变显示方向的字符要写出来：看到的必须就是会执行的", async () => {
+    render(command({ command: "echo ok\u202E # txt.exe\u200B\nrm x" }));
     const root = await card("请求运行命令");
-    expect(root.querySelector(".tool-confirm-cwd")?.textContent).toBe("在 packages/core 中运行");
+    expect(root.querySelector(".tool-confirm-command")?.textContent).toBe(
+      "$ echo ok\\u{202E} # txt.exe\\u{200B}\nrm x",
+    );
+  });
+
+  it.each([
+    ["工作区里的目录写相对路径", "packages/core", "packages/core"],
+    ["绝对路径但在工作区里", "/ws/task-board/packages/core/", "packages/core"],
+    ["就是工作区", "/ws/task-board", "task-board"],
+    ["写成点的工作区", "./", "task-board"],
+    ["根目录不能写成工作区", "/", "/"],
+    ["绕出工作区的相对路径写出真正的位置", "../../etc", "/etc"],
+    ["看着在工作区里、其实绕出去了", "/ws/task-board/../other", "/ws/other"],
+    ["名字只是开头相同的另一个目录", "/ws/task-board-old", "/ws/task-board-old"],
+    ["Windows 盘符", "C:\\work", "C:/work"],
+  ])("工作目录如实显示：%s", async (_name, cwd, shown) => {
+    render(command({ command: "npm test", cwd }));
+    const root = await card("请求运行命令");
+    expect(root.querySelector(".tool-confirm-cwd")?.textContent).toBe(`在 ${shown} 中运行`);
   });
 });
 
@@ -182,14 +200,31 @@ describe("确认卡片与键盘", () => {
     document.removeEventListener("keydown", outer);
   });
 
-  it("从卡片上做完决定后，焦点回到输入框", async () => {
+  it("用键盘做完决定后焦点交给输入框，而且在卡片消失之前就交出去", async () => {
+    const order: string[] = [];
+    const focusInput = (): void => void order.push("focus input");
+    onAllow.mockImplementation(() => order.push("allow"));
+    window.addEventListener(FOCUS_AI_INPUT_EVENT, focusInput);
+    render(<Panel asking />);
+    await card("请求运行命令");
+    const allow = screen.getByRole("button", { name: "运行命令" });
+    allow.focus();
+    fireEvent.click(allow);
+    expect(order).toEqual(["focus input", "allow"]);
+    window.removeEventListener(FOCUS_AI_INPUT_EVENT, focusInput);
+  });
+
+  it("用鼠标点按钮不拿走焦点：正在编辑器里打字的人点完可以接着打", async () => {
     const focusInput = vi.fn();
     window.addEventListener(FOCUS_AI_INPUT_EVENT, focusInput);
-    const { rerender } = render(<Panel asking />);
+    render(<Panel asking />);
     await card("请求运行命令");
-    screen.getByRole("button", { name: "运行命令" }).focus();
-    rerender(<Panel asking={false} />);
-    await waitFor(() => expect(focusInput).toHaveBeenCalledTimes(1));
+    const allow = screen.getByRole("button", { name: "运行命令" });
+    // fireEvent 返回 false 表示默认行为（让按钮获得焦点）被拦下了
+    expect(fireEvent.mouseDown(allow)).toBe(false);
+    fireEvent.click(allow);
+    expect(onAllow).toHaveBeenCalledTimes(1);
+    expect(focusInput).not.toHaveBeenCalled();
     window.removeEventListener(FOCUS_AI_INPUT_EVENT, focusInput);
   });
 });
