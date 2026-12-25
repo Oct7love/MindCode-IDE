@@ -41,6 +41,8 @@ interface FakeEditor {
   executeEdits: ReturnType<typeof vi.fn>;
   revealLineInCenter: ReturnType<typeof vi.fn>;
   setPosition: ReturnType<typeof vi.fn>;
+  getLayoutInfo: () => { width: number; height: number };
+  onDidLayoutChange: (cb: (info: { width: number }) => void) => { dispose: () => void };
 }
 
 interface EditorHarness {
@@ -53,6 +55,11 @@ interface EditorHarness {
 }
 
 const harness: { current: EditorHarness | null } = { current: null };
+/** 编辑器的宽度，以及它变化时通知谁 */
+const layout = vi.hoisted(() => ({
+  width: 900,
+  listener: null as null | ((info: { width: number }) => void),
+}));
 
 let modelCount = 0;
 function createFakeModel(initial: string): FakeModel {
@@ -141,6 +148,11 @@ vi.mock("monaco-editor", () => {
           executeEdits: vi.fn(),
           revealLineInCenter: vi.fn(),
           setPosition: vi.fn(),
+          getLayoutInfo: () => ({ width: layout.width, height: 600 }),
+          onDidLayoutChange: (cb) => {
+            layout.listener = cb;
+            return { dispose: vi.fn() };
+          },
         };
         harness.current = {
           editor,
@@ -562,5 +574,49 @@ describe("行内 AI 编辑写回哪里", () => {
     await act(async () => void (await Promise.resolve()));
     expect(queryByTestId("inline-edit")).toBeNull();
     expect(harness.current!.editor.executeEdits).not.toHaveBeenCalled();
+  });
+});
+
+describe("窄编辑器里的小地图与浮层", () => {
+  const minimapNow = (): boolean | undefined => {
+    const calls = harness.current!.editor.updateOptions.mock.calls.map(([o]) => o.minimap?.enabled);
+    return calls.filter((v) => v !== undefined).at(-1);
+  };
+  const resize = (width: number): void => {
+    layout.width = width;
+    act(() => layout.listener?.({ width }));
+  };
+
+  beforeEach(() => {
+    harness.current = null;
+    layout.width = 900;
+  });
+
+  it("窄于 560 时不显示小地图，把宽度让给代码；变宽后恢复", async () => {
+    render(<CodeEditor file={{ path: "/ws/A.ts", content: "A" }} />);
+    await act(async () => void (await Promise.resolve()));
+    expect(minimapNow()).toBe(true);
+    resize(500);
+    expect(minimapNow()).toBe(false);
+    resize(700);
+    expect(minimapNow()).toBe(true);
+    // 宽度没有跨过界线时不重复设置，避免“设置 → 重新布局 → 再设置”
+    const count = harness.current!.editor.updateOptions.mock.calls.length;
+    resize(720);
+    expect(harness.current!.editor.updateOptions.mock.calls.length).toBe(count);
+  });
+
+  it("关掉小地图时，再宽也不显示", async () => {
+    render(<CodeEditor file={{ path: "/ws/A.ts", content: "A" }} minimap={false} />);
+    await act(async () => void (await Promise.resolve()));
+    resize(1200);
+    expect(minimapNow()).toBe(false);
+  });
+
+  it("补全、悬停等浮层不受编辑器边缘裁切", async () => {
+    render(<CodeEditor file={{ path: "/ws/A.ts", content: "A" }} />);
+    await act(async () => void (await Promise.resolve()));
+    const options = vi.mocked(monaco.editor.create).mock.lastCall?.[1];
+    expect(options).toMatchObject({ fixedOverflowWidgets: true });
   });
 });

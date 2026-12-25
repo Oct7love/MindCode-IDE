@@ -80,14 +80,21 @@ body .monaco-editor .find-widget {
   box-shadow: none;
 }
 
-/* 小地图平时淡一些，鼠标移进编辑器或编辑器获得焦点时恢复 */
+/*
+ * 小地图平时淡一些，鼠标移进编辑器或编辑器获得焦点时恢复。只淡里面的画布，外层铺上编辑器底色：
+ * 整个变透明的话，长代码会从小地图下面透出来，两层字叠在一起。
+ */
 .monaco-editor .minimap {
+  background: var(--mc-bg-editor);
+}
+
+.monaco-editor .minimap canvas {
   opacity: 0.5;
   transition: opacity var(--mc-duration-normal) var(--mc-ease);
 }
 
-.monaco-editor:hover .minimap,
-.monaco-editor.focused .minimap {
+.monaco-editor:hover .minimap canvas,
+.monaco-editor.focused .minimap canvas {
   opacity: 1;
 }
 

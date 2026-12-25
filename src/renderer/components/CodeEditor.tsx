@@ -109,6 +109,9 @@ const getLanguageFromPath = (path: string): string => {
   return languageMap[ext] || "plaintext";
 };
 
+/** 编辑器窄于这个宽度就不显示小地图，把地方让给代码 */
+const MINIMAP_MIN_WIDTH = 560;
+
 interface EditorFile {
   path: string;
   content: string;
@@ -269,6 +272,9 @@ export const CodeEditor = forwardRef<CodeEditorHandle, CodeEditorProps>(function
   const onSaveRef = useRef(onSave);
   onContentChangeRef.current = onContentChange;
   onSaveRef.current = onSave;
+  const minimapRef = useRef(minimap);
+  minimapRef.current = minimap;
+  const syncMinimapRef = useRef<() => void>(() => undefined);
   // 程序化变更抑制：切 tab 时用 setValue 写入新文件内容会触发 onDidChangeModelContent，
   // 若不抑制会把「新文件内容」当成用户输入回写到当前 active（数据破坏）并产生假 dirty。
   const isProgrammaticChangeRef = useRef(false);
@@ -331,13 +337,16 @@ export const CodeEditor = forwardRef<CodeEditorHandle, CodeEditorProps>(function
       theme: "mindcode-dark",
       readOnly,
       minimap: {
-        enabled: minimap,
+        // 开不开由 syncMinimap 按宽度决定
+        enabled: false,
         scale: 1,
         showSlider: "mouseover",
         renderCharacters: false, // 使用色块而非字符，更清晰
         maxColumn: 80,
         side: "right",
       },
+      // 补全说明、悬停提示用 fixed 定位，不会被编辑器的边缘裁掉
+      fixedOverflowWidgets: true,
       lineNumbers,
       wordWrap,
       fontSize,
@@ -390,6 +399,18 @@ export const CodeEditor = forwardRef<CodeEditorHandle, CodeEditorProps>(function
       lastSyncedPathRef.current = file.path;
     }
     setIsReady(true);
+
+    // 小地图：设置里打开、而且编辑器够宽才显示。宽度跨过界线才设置一次
+    let minimapShown: boolean | null = null;
+    const syncMinimap = (width = editor.getLayoutInfo().width): void => {
+      const show = minimapRef.current && width >= MINIMAP_MIN_WIDTH;
+      if (show === minimapShown) return;
+      minimapShown = show;
+      editor.updateOptions({ minimap: { enabled: show } });
+    };
+    syncMinimapRef.current = syncMinimap;
+    syncMinimap();
+    const layoutDisposable = editor.onDidLayoutChange((info) => syncMinimap(info.width));
 
     // 监听光标位置变化
     const cursorDisposable = editor.onDidChangeCursorPosition((e) => {
@@ -519,6 +540,7 @@ export const CodeEditor = forwardRef<CodeEditorHandle, CodeEditorProps>(function
 
     return () => {
       cursorDisposable.dispose();
+      layoutDisposable.dispose();
       disposable.dispose();
       for (const model of modelsRef.current.values()) {
         try {
@@ -611,17 +633,11 @@ export const CodeEditor = forwardRef<CodeEditorHandle, CodeEditorProps>(function
     if (!editorRef.current) return;
     editorRef.current.updateOptions({
       readOnly,
-      minimap: {
-        enabled: minimap,
-        scale: 1,
-        showSlider: "mouseover",
-        renderCharacters: false,
-        maxColumn: 80,
-      },
       lineNumbers,
       wordWrap,
       fontSize,
     });
+    syncMinimapRef.current();
   }, [readOnly, minimap, lineNumbers, wordWrap, fontSize]);
 
   const closeInlineEdit = useCallback((): void => {

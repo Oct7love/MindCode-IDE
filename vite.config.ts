@@ -3,9 +3,10 @@ import react from "@vitejs/plugin-react";
 import wasm from "vite-plugin-wasm";
 import topLevelAwait from "vite-plugin-top-level-await";
 import path from "path";
+import { monacoChinese, monacoChineseEsbuild } from "./vite/monacoChinese";
 
 export default defineConfig({
-  plugins: [react(), wasm(), topLevelAwait()],
+  plugins: [monacoChinese(), react(), wasm(), topLevelAwait()],
   root: "src/renderer",
   base: "./",
   resolve: {
@@ -48,6 +49,9 @@ export default defineConfig({
     chunkSizeWarningLimit: 1000,
   },
   server: { port: 5173, strictPort: true, hmr: { overlay: true } },
-  optimizeDeps: { include: ["monaco-editor", "react", "react-dom", "zustand"] },
+  optimizeDeps: {
+    include: ["monaco-editor", "react", "react-dom", "zustand"],
+    esbuildOptions: { plugins: [monacoChineseEsbuild()] },
+  },
   esbuild: { legalComments: "none" },
 });
