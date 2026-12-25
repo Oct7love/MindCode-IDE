@@ -6,6 +6,7 @@ import React from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { iconGlyphs } from "../styles/css-helpers";
+import { useFileStore } from "../../../renderer/stores";
 import { SearchPanel } from "../../../renderer/components/SearchPanel";
 
 const WS = "/ws";
@@ -48,11 +49,14 @@ beforeEach(() => {
   fsApi.readFile.mockReset();
   fsApi.writeFile.mockReset().mockResolvedValue({ success: true });
   onOpenFile.mockReset();
+  useFileStore.setState({ openFiles: [] });
+  vi.spyOn(window, "confirm").mockReturnValue(true);
   vi.stubGlobal("mindcode", { fs: fsApi });
 });
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
 });
 
 describe("SearchPanel", () => {
@@ -138,10 +142,12 @@ describe("SearchPanel", () => {
     expect(fsApi.writeFile).toHaveBeenCalledWith(
       "/ws/src/utils/greet.ts",
       "return `howdy, ${name}!`;\n",
+      undefined,
     );
     expect(fsApi.writeFile).toHaveBeenCalledWith(
       "/ws/src/index.ts",
       "// howdy\n// say howdy twice\n",
+      undefined,
     );
     await waitFor(() => expect(fsApi.searchInFiles.mock.calls.length).toBeGreaterThan(before));
   });
@@ -194,5 +200,101 @@ describe("SearchPanel", () => {
     renderPanel();
     await search("hello");
     expect(screen.getByText("200 个结果，1 个文件（只显示前 200 个）")).toBeTruthy();
+  });
+});
+
+describe("全部替换的安全边界", () => {
+  const prepare = async (word = "hello"): Promise<HTMLButtonElement> => {
+    renderPanel();
+    await search(word);
+    fireEvent.click(screen.getByRole("button", { name: "替换" }));
+    fireEvent.change(screen.getByPlaceholderText("替换为"), { target: { value: "X" } });
+    return screen.getByRole("button", { name: "全部替换" }) as HTMLButtonElement;
+  };
+  beforeEach(() => {
+    fsApi.readFile.mockResolvedValue({ success: true, data: "hello\n", encoding: "utf8" });
+  });
+
+  it("关键词改了还没搜完时不能替换，不会拿旧关键词去改文件", async () => {
+    const button = await prepare();
+    expect(button.disabled).toBe(false);
+    fireEvent.change(screen.getByPlaceholderText("在文件中搜索"), { target: { value: "bar" } });
+    expect(button.disabled).toBe(true);
+    fireEvent.click(button);
+    expect(fsApi.writeFile).not.toHaveBeenCalled();
+  });
+
+  it("替换前确认，写明范围和关键词；取消就什么都不写", async () => {
+    const confirm = vi.mocked(window.confirm).mockReturnValue(false);
+    fireEvent.click(await prepare());
+    expect(confirm.mock.calls[0][0]).toContain("2 个文件");
+    expect(confirm.mock.calls[0][0]).toContain("hello");
+    await act(async () => {});
+    expect(fsApi.writeFile).not.toHaveBeenCalled();
+  });
+
+  it("按原编码写回；解码时已经丢了字符的文件跳过并计入失败", async () => {
+    fsApi.readFile.mockImplementation(async (path: string) =>
+      path.endsWith("greet.ts")
+        ? { success: true, data: "hello 中文", encoding: "gbk" }
+        : { success: true, data: "hello caf\uFFFD", encoding: "gbk" },
+    );
+    fireEvent.click(await prepare());
+    expect(await screen.findByText("有 1 个文件没有替换成功")).toBeTruthy();
+    expect(fsApi.writeFile.mock.calls).toEqual([["/ws/src/utils/greet.ts", "X 中文", "gbk"]]);
+  });
+
+  it("结果被截断时不能全部替换，并说明原因", async () => {
+    fsApi.searchInFiles.mockResolvedValue({
+      success: true,
+      data: Array.from({ length: 200 }, (_, i) => match(`src/f${i}.ts`, 1, "hello")),
+    });
+    const button = await prepare();
+    expect(button.disabled).toBe(true);
+    expect(button.title).toContain("缩小范围");
+  });
+
+  it("有未保存修改的文件跳过并说明；干净的标签立即换成新内容", async () => {
+    const file = (rel: string, isDirty: boolean): never =>
+      ({ id: rel, path: `/ws/${rel}`, name: rel, content: "hello\n", isDirty }) as never;
+    useFileStore.setState({
+      openFiles: [file("src/index.ts", true), file("src/utils/greet.ts", false)],
+    });
+    fireEvent.click(await prepare());
+    expect(await screen.findByText("1 个文件有未保存的修改，已跳过")).toBeTruthy();
+    expect(fsApi.writeFile).toHaveBeenCalledTimes(1);
+    const [dirty, clean] = useFileStore.getState().openFiles;
+    expect(dirty.content).toBe("hello\n");
+    expect(clean.content).toBe("X\n");
+  });
+
+  it("区分大小写遇到截断的结果时，不说“没有结果”", async () => {
+    fsApi.searchInFiles.mockResolvedValue({
+      success: true,
+      data: Array.from({ length: 200 }, (_, i) => match("src/big.ts", i + 1, "width")),
+    });
+    renderPanel();
+    await search("ID");
+    fireEvent.click(screen.getByRole("button", { name: "区分大小写" }));
+    expect(screen.queryByText("没有结果")).toBeNull();
+    expect(screen.getByText("前 200 个结果里没有大小写一致的，请换更具体的关键词")).toBeTruthy();
+  });
+
+  it("打开文件用系统原样的路径（Windows 反斜杠不改写）", async () => {
+    fsApi.searchInFiles.mockResolvedValue({
+      success: true,
+      data: [{ ...match("b.ts", 1, "hello"), file: "C:\\ws\\b.ts" }],
+    });
+    renderPanel();
+    await search("hello");
+    fireEvent.click(document.querySelector(".search-match") as HTMLElement);
+    expect(onOpenFile.mock.calls[0][0]).toBe("C:\\ws\\b.ts");
+  });
+
+  it("换工作区后清掉旧结果", async () => {
+    const { rerender } = render(<SearchPanel workspacePath={WS} onOpenFile={onOpenFile} />);
+    await search("hello");
+    rerender(<SearchPanel workspacePath="/other" onOpenFile={onOpenFile} />);
+    expect(document.querySelector(".search-match")).toBeNull();
   });
 });

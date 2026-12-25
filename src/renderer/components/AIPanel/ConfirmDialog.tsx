@@ -30,10 +30,13 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = memo(({ call, onConfi
         )
       : [];
     for (const el of background) el.setAttribute("inert", "");
-    cancelRef.current?.focus();
+    // 用户正在编辑器里打字时不抢焦点，否则下一个空格或回车会按在“取消”上
+    const elsewhere =
+      previous && previous !== document.body && !overlay?.parentElement?.contains(previous);
+    if (!elsewhere) cancelRef.current?.focus();
     return () => {
       for (const el of background) el.removeAttribute("inert");
-      if (previous?.isConnected) previous.focus();
+      if (!elsewhere && previous?.isConnected) previous.focus();
     };
   }, []);
 
@@ -42,6 +45,13 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = memo(({ call, onConfi
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent): void => {
       if (e.key !== "Escape") return;
+      // 编辑器等别处的 Esc（例如关掉补全列表）不归这里管
+      const target = e.target;
+      const inPanel =
+        !(target instanceof HTMLElement) ||
+        target === document.body ||
+        overlayRef.current?.parentElement?.contains(target);
+      if (!inPanel) return;
       e.stopPropagation();
       e.preventDefault();
       onCancel();

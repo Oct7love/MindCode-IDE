@@ -110,6 +110,18 @@ describe("ConfirmDialog", () => {
     expect(stopGeneration).not.toHaveBeenCalled();
   });
 
+  it("焦点在编辑器里时不抢焦点，编辑器里的 Esc 也不会取消操作", () => {
+    const editor = document.createElement("textarea");
+    document.body.appendChild(editor);
+    editor.focus();
+    const onCancel = vi.fn();
+    render(<ConfirmDialog call={CALL} onConfirm={vi.fn()} onCancel={onCancel} />);
+    expect(document.activeElement).toBe(editor);
+    fireEvent.keyDown(editor, { key: "Escape" });
+    expect(onCancel).not.toHaveBeenCalled();
+    editor.remove();
+  });
+
   it("按 Esc 等于取消", () => {
     const onCancel = vi.fn();
     render(<ConfirmDialog call={CALL} onConfirm={vi.fn()} onCancel={onCancel} />);

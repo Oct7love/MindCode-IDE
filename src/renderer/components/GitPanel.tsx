@@ -228,7 +228,7 @@ export const GitPanel: React.FC<GitPanelProps> = ({ workspacePath }) => {
   // 提交
   const commit = async () => {
     if (!workspacePath || !window.mindcode?.git || !commitMessage.trim()) return;
-    if (stagedFiles.length === 0) return;
+    if (stagedFiles.length === 0 || committing) return;
     setCommitting(true);
     setOpError(null);
     try {

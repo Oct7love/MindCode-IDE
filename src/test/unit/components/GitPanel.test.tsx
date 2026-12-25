@@ -113,6 +113,16 @@ describe("GitPanel", () => {
     expect(gitRefresh.requestGitRefresh).toHaveBeenCalled();
   });
 
+  it("提交还没结束时再按回车，不会提交第二次", async () => {
+    git.commit.mockImplementation(() => new Promise(() => {}));
+    await renderPanel();
+    const input = screen.getByPlaceholderText("提交说明");
+    fireEvent.change(input, { target: { value: "x" } });
+    fireEvent.keyDown(input, { key: "Enter" });
+    fireEvent.keyDown(input, { key: "Enter" });
+    expect(git.commit).toHaveBeenCalledTimes(1);
+  });
+
   it("没有暂存内容时“提交”和“AI 审查”都停用", async () => {
     git.status.mockResolvedValue(ok([CHANGED]));
     await renderPanel();

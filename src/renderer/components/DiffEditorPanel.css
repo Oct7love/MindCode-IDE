@@ -176,21 +176,6 @@
   color: var(--mc-danger);
 }
 
-.diff-shortcuts {
-  color: var(--mc-text-secondary);
-}
-
-.diff-shortcuts kbd {
-  display: inline-block;
-  padding: 2px 5px;
-  font-size: 10px;
-  font-family: var(--mc-font-mono);
-  background: var(--mc-bg-overlay);
-  border: 1px solid var(--mc-border-default);
-  border-radius: 3px;
-  margin: 0 2px;
-}
-
 /* 分栏分隔线（新增/删除行与底色由 Monaco 主题 diffEditor.* 统一提供） */
 .diff-editor-panel .monaco-diff-editor .editor.modified {
   border-left: 1px solid var(--mc-border-default);

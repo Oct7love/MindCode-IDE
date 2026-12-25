@@ -2161,12 +2161,15 @@
   cursor: not-allowed;
 }
 
+/* 文字用编辑器底色：深色主题是深字、浅色主题是白字，压在危险色上都看得清 */
 .input-dialog-btn.confirm.danger {
   background: var(--mc-danger);
+  color: var(--mc-bg-editor);
 }
 
 .input-dialog-btn.confirm.danger:hover {
   background: var(--mc-danger);
+  opacity: 0.88;
 }
 
 @keyframes dropZonePulse {

@@ -4,7 +4,9 @@
  * “区分大小写”在这里对结果再筛一遍。
  */
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import type { EncodingId } from "../../shared/types/encoding";
 import type { SearchMatch } from "../../shared/types/ipc";
+import { useFileStore } from "../stores";
 import { McIcons } from "./McIcons";
 import "./SearchPanel.css";
 
@@ -77,6 +79,8 @@ export const SearchPanel: React.FC<Props> = ({ workspacePath, onOpenFile }) => {
   const [replaceText, setReplaceText] = useState("");
   const [replacing, setReplacing] = useState(false);
   const [replaceFailures, setReplaceFailures] = useState(0);
+  /** 因为有未保存修改而跳过的文件数 */
+  const [replaceSkipped, setReplaceSkipped] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const requestRef = useRef(0);
@@ -129,6 +133,18 @@ export const SearchPanel: React.FC<Props> = ({ workspacePath, onOpenFile }) => {
     [workspacePath],
   );
 
+  // 换了工作区：旧结果作废，还在路上的搜索也作废
+  useEffect(() => {
+    requestRef.current++;
+    if (timerRef.current) clearTimeout(timerRef.current);
+    setHits([]);
+    setSearchedQuery("");
+    setError(null);
+    setSearching(false);
+    setReplaceFailures(0);
+    setReplaceSkipped(0);
+  }, [workspacePath]);
+
   const onChange = useCallback(
     (v: string) => {
       setQuery(v);
@@ -145,7 +161,17 @@ export const SearchPanel: React.FC<Props> = ({ workspacePath, onOpenFile }) => {
 
   const results = useMemo(
     () =>
-      groupByFile(caseSensitive ? hits.filter((hit) => hit.text.includes(searchedQuery)) : hits),
+      groupByFile(
+        caseSensitive
+          ? hits.filter(
+              (hit) =>
+                hit.text.includes(searchedQuery) ||
+                // 主进程给的行文字去了首尾空白、只留 200 字；看不全的不能断定大小写不一致
+                hit.text.length >= 200 ||
+                searchedQuery !== searchedQuery.trim(),
+            )
+          : hits,
+      ),
     [hits, caseSensitive, searchedQuery],
   );
   const total = results.reduce((sum, file) => sum + file.matches.length, 0);
@@ -159,7 +185,8 @@ export const SearchPanel: React.FC<Props> = ({ workspacePath, onOpenFile }) => {
     });
 
   const open = (file: FileResult, match: SearchMatch): void => {
-    onOpenFile(file.filePath.replace(/\\/g, "/"), file.name, {
+    // 路径原样传：文件树和标签都按系统原样的路径比较
+    onOpenFile(file.filePath, file.name, {
       line: match.line,
       column: match.column,
     });
@@ -175,24 +202,52 @@ export const SearchPanel: React.FC<Props> = ({ workspacePath, onOpenFile }) => {
       // 用函数给出替换内容：替换文字里的 $& 之类不会被当成特殊记号
       const next = readRes.data.replace(toRegExp(searchedQuery, caseSensitive), () => replaceText);
       if (next === readRes.data) return true;
-      const writeRes = await fs.writeFile(filePath, next);
-      return Boolean(writeRes?.success);
+      // 解码时已经丢了字符（编码没认对）：写回去会毁掉原文件
+      if (readRes.data.includes("\uFFFD")) return false;
+      const writeRes = await fs.writeFile(filePath, next, readRes.encoding as EncodingId);
+      if (!writeRes?.success) return false;
+      // 开着的标签直接换成新内容，否则之后一保存就把替换结果盖回去
+      const store = useFileStore.getState();
+      const tab = store.openFiles.find((f) => f.path === filePath && !f.isPreview);
+      if (tab && !tab.isDirty) store.reloadFromDisk(tab.id, next);
+      return true;
     },
     [searchedQuery, replaceText, caseSensitive],
   );
 
+  const truncated = hits.length >= MAX_RESULTS;
+  /** 不能替换的原因；null 表示可以。结果必须对应输入框里现在的关键词，而且是完整的 */
+  let replaceBlocked: string | null = null;
+  if (searching || query !== searchedQuery) replaceBlocked = "等搜索完成后再替换";
+  else if (results.length === 0) replaceBlocked = "没有可替换的内容";
+  else if (truncated)
+    replaceBlocked = `结果超过 ${MAX_RESULTS} 个，没有全部列出，请先用更具体的关键词缩小范围`;
+
   const replaceAll = useCallback(async () => {
-    if (!searchedQuery || results.length === 0) return;
+    if (replaceBlocked) return;
+    const confirmed = window.confirm(
+      `把 ${results.length} 个文件里的“${searchedQuery}”${replaceText ? `替换为“${replaceText}”` : "全部删除"}？会直接写入磁盘，不能撤销。`,
+    );
+    if (!confirmed) return;
     setReplacing(true);
     let failures = 0;
+    let skipped = 0;
     for (const file of results) {
+      const dirty = useFileStore
+        .getState()
+        .openFiles.some((f) => f.path === file.filePath && f.isDirty);
+      if (dirty) {
+        skipped++;
+        continue;
+      }
       const ok = await replaceInFile(file.filePath).catch(() => false);
       if (!ok) failures++;
     }
     setReplaceFailures(failures);
+    setReplaceSkipped(skipped);
     setReplacing(false);
     void doSearch(searchedQuery);
-  }, [searchedQuery, results, replaceInFile, doSearch]);
+  }, [replaceBlocked, replaceText, searchedQuery, results, replaceInFile, doSearch]);
 
   if (!workspacePath) {
     return <div className="search-panel search-panel-empty">先打开一个文件夹，再在其中搜索</div>;
@@ -202,10 +257,13 @@ export const SearchPanel: React.FC<Props> = ({ workspacePath, onOpenFile }) => {
   if (error) summary = `搜索失败：${error}`;
   else if (searching) summary = "正在搜索…";
   else if (!searchedQuery) summary = "输入关键词开始搜索";
-  else if (total === 0) summary = "没有结果";
+  else if (total === 0)
+    summary = truncated
+      ? `前 ${MAX_RESULTS} 个结果里没有大小写一致的，请换更具体的关键词`
+      : "没有结果";
   else {
-    const truncated = hits.length >= MAX_RESULTS ? `（只显示前 ${MAX_RESULTS} 个）` : "";
-    summary = `${total} 个结果，${results.length} 个文件${truncated}`;
+    const partial = truncated ? `（只显示前 ${MAX_RESULTS} 个）` : "";
+    summary = `${total} 个结果，${results.length} 个文件${partial}`;
   }
 
   return (
@@ -270,7 +328,8 @@ export const SearchPanel: React.FC<Props> = ({ workspacePath, onOpenFile }) => {
             type="button"
             className="mc-button search-replace-all"
             onClick={replaceAll}
-            disabled={replacing || results.length === 0}
+            disabled={replacing || replaceBlocked !== null}
+            title={replaceBlocked ?? undefined}
           >
             {replacing ? "正在替换…" : "全部替换"}
           </button>
@@ -278,6 +337,10 @@ export const SearchPanel: React.FC<Props> = ({ workspacePath, onOpenFile }) => {
       </div>
       {replaceFailures > 0 && (
         <div className="search-summary search-error">有 {replaceFailures} 个文件没有替换成功</div>
+      )}
+
+      {replaceSkipped > 0 && (
+        <div className="search-summary">{replaceSkipped} 个文件有未保存的修改，已跳过</div>
       )}
 
       <div className="search-results">

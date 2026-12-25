@@ -31,3 +31,12 @@ describe("DiffEditorPanel 的主题", () => {
     expect(themeUsed()).toBe("mindcode-dark");
   });
 });
+
+it("按钮是中文，不显示没有实现的快捷键", () => {
+  const { container } = render(
+    <DiffEditorPanel originalPath="a.ts" originalContent="a" modifiedContent="b" />,
+  );
+  expect(container.textContent).toContain("应用");
+  expect(container.innerHTML).not.toMatch(/Inline|Reject|Apply|Ctrl\+Enter|Esc/);
+  cleanup();
+});
