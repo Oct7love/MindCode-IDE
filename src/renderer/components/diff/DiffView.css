@@ -1,0 +1,191 @@
+/* 逐行差异。底色与编辑器一致，行高 20px；整块一起横向滚动，行号留在左侧 */
+.diff-view {
+  position: relative;
+  background: var(--mc-bg-editor);
+  color: var(--mc-text-secondary);
+  font-family: var(--mc-font-mono);
+  font-size: var(--mc-fs-sm);
+  line-height: 20px;
+  overflow: auto;
+}
+
+/* 细滚动条一直显示：代码超出宽度时，这是唯一的提示。标准属性会盖过 ::-webkit-scrollbar，先还原 */
+.diff-view,
+.diff-side {
+  scrollbar-width: auto;
+  scrollbar-color: auto;
+}
+
+.diff-view::-webkit-scrollbar,
+.diff-side::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+.diff-view::-webkit-scrollbar-thumb,
+.diff-side::-webkit-scrollbar-thumb {
+  background: var(--mc-border-strong);
+  border: 0;
+  border-radius: 3px;
+}
+
+/* 所有行一样宽，底色才能铺满到最长的那一行 */
+.diff-rows {
+  width: max-content;
+  min-width: 100%;
+}
+
+.diff-row {
+  display: flex;
+  min-height: 20px;
+}
+
+.diff-gutter {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  flex-shrink: 0;
+  display: flex;
+  background: var(--mc-bg-editor);
+  color: var(--mc-text-muted);
+  user-select: none;
+}
+
+.diff-num {
+  width: calc(var(--diff-digits, 2) * 1ch + var(--mc-space-4));
+  padding-right: var(--mc-space-1-5);
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.diff-sign {
+  width: 16px;
+  text-align: center;
+}
+
+.diff-text {
+  padding-right: var(--mc-space-3);
+  white-space: pre;
+}
+
+.diff-row[data-type="added"] {
+  background: var(--mc-success-bg);
+}
+
+.diff-row[data-type="removed"] {
+  background: var(--mc-danger-bg);
+}
+
+.diff-row[data-type="blank"] {
+  background: var(--mc-bg-hover);
+}
+
+/* 行号列是粘住的，要有不透明的底色，横向滚动时代码才不会从下面透出来 */
+.diff-row[data-type="added"] > .diff-gutter {
+  background: linear-gradient(var(--mc-success-bg), var(--mc-success-bg)) var(--mc-bg-editor);
+}
+
+.diff-row[data-type="removed"] > .diff-gutter {
+  background: linear-gradient(var(--mc-danger-bg), var(--mc-danger-bg)) var(--mc-bg-editor);
+}
+
+.diff-row[data-type="added"] > .diff-text,
+.diff-row[data-type="removed"] > .diff-text {
+  color: var(--mc-text-primary);
+}
+
+.diff-row[data-type="added"] .diff-sign {
+  color: var(--mc-success);
+}
+
+.diff-row[data-type="removed"] .diff-sign {
+  color: var(--mc-danger);
+}
+
+/* 收起的部分 */
+.diff-fold,
+.diff-more {
+  display: block;
+  width: 100%;
+  height: 24px;
+  padding: 0;
+  background: var(--mc-bg-input);
+  border: 0;
+  color: var(--mc-text-muted);
+  font-family: var(--mc-font-sans);
+  font-size: var(--mc-fs-xs);
+  text-align: left;
+  cursor: pointer;
+}
+
+.diff-fold-label {
+  position: sticky;
+  left: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--mc-space-1-5);
+  padding: 0 var(--mc-space-3);
+}
+
+.diff-more {
+  position: sticky;
+  left: 0;
+  padding: 0 var(--mc-space-3);
+}
+
+.diff-fold:hover,
+.diff-more:hover {
+  background: var(--mc-bg-elevated);
+  color: var(--mc-text-secondary);
+}
+
+.diff-fold:focus-visible,
+.diff-more:focus-visible {
+  outline: 1px solid var(--mc-border-focus);
+  outline-offset: -1px;
+  box-shadow: none;
+}
+
+.diff-empty {
+  padding: var(--mc-space-2) var(--mc-space-3);
+  color: var(--mc-text-muted);
+  font-size: var(--mc-fs-sm);
+}
+
+/* 分栏：两侧各自横向滚动，一起纵向滚动 */
+.diff-view--split {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-content: start;
+}
+
+.diff-side {
+  min-width: 0;
+  overflow-x: auto;
+}
+
+.diff-side + .diff-side {
+  border-left: 1px solid var(--mc-border-default);
+}
+
+.diff-view--split > .diff-more {
+  grid-column: 1 / -1;
+}
+
+/* 增删行数 */
+.diff-stat {
+  flex-shrink: 0;
+  display: inline-flex;
+  gap: var(--mc-space-1-5);
+  font-family: var(--mc-font-mono);
+  font-size: var(--mc-fs-xs);
+  font-variant-numeric: tabular-nums;
+}
+
+.diff-stat-added {
+  color: var(--mc-success);
+}
+
+.diff-stat-removed {
+  color: var(--mc-danger);
+}

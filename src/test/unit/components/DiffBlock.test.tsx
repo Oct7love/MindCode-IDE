@@ -73,6 +73,25 @@ describe("DiffBlock 待确认的操作", () => {
     }
   });
 
+  it("标题栏显示文件名、目录和增删行数；改动直接可见，前面没改的收起", () => {
+    const before = Array.from({ length: 40 }, (_, i) => `line ${i + 1}`);
+    const after = before.map((l, i) => (i === 19 ? "changed" : l));
+    const { container } = render(
+      <DiffBlock
+        filePath="src/store/tasks.ts"
+        oldContent={before.join("\n")}
+        newContent={after.join("\n")}
+        isApplied
+      />,
+    );
+    expect(container.querySelector(".diff-block-filename")?.textContent).toBe("tasks.ts");
+    expect(container.querySelector(".diff-block-path")?.textContent).toBe("src/store");
+    expect(container.querySelector(".diff-stat")?.textContent).toBe("+1-1");
+    expect(screen.getByText("changed")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "已隐藏 16 行未改动代码" })).toBeTruthy();
+    expect(container.querySelector<HTMLElement>(".diff-view")?.style.maxHeight).toBe("260px");
+  });
+
   it("已应用 / 已拒绝显示成一行状态文字，不再有按钮", () => {
     const { rerender } = render(
       <DiffBlock filePath="a.ts" oldContent="a" newContent="b" onApply={vi.fn()} isApplied />,

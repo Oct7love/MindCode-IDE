@@ -209,7 +209,6 @@ export const WriteFileToolBlock: React.FC<WriteFileToolBlockProps> = memo(
         filePath={filePath}
         oldContent={oldContent}
         newContent={newContent}
-        language={getLanguageFromPath(filePath)}
         onApply={handleApply}
         onReject={handleReject}
         onOpenInEditor={handleOpenInEditor}

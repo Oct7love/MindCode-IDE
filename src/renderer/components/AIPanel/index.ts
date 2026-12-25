@@ -23,7 +23,6 @@ export { ToolBlock } from "./ToolBlock";
 export type { ToolStatus } from "./ToolBlock";
 export { WriteFileToolBlock } from "./WriteFileToolBlock";
 export { DiffBlock } from "./DiffBlock";
-export type { DiffLineType } from "./DiffBlock";
 export { TypingIndicator } from "./TypingIndicator";
 export { CopyFeedback, useCopyFeedback, copyToClipboard } from "./CopyFeedback";
 
