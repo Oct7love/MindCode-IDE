@@ -17,6 +17,7 @@ const open = (extra: Partial<Props> = {}): ReturnType<typeof render> =>
     <InlineEditWidget
       position={{ top: 40, left: 60 }}
       selectedCode={"const a = 1;"}
+      firstLine={36}
       language="typescript"
       platform="mac"
       onApply={onApply}
@@ -106,6 +107,14 @@ describe("生成与结果", () => {
     expect(onApply).toHaveBeenCalledTimes(1);
     fireEvent.keyDown(accept, { key: "Escape" });
     expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it("差异里的行号是文件里的行号，不是从 1 重新数", () => {
+    const { container } = open();
+    generate();
+    finish("const a = 2;");
+    const numbers = [...container.querySelectorAll(".diff-num")].map((el) => el.textContent);
+    expect(numbers).toEqual(["36", "36"]);
   });
 
   it("只在自己里面认 Tab：焦点在别处时按 Tab 不会接受修改", () => {

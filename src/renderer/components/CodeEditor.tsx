@@ -689,7 +689,7 @@ export const CodeEditor = forwardRef<CodeEditorHandle, CodeEditorProps>(function
       {!isReady && (
         <div className="code-editor-loading">
           <div className="loading-spinner" />
-          <span>Loading editor...</span>
+          <span>正在加载编辑器…</span>
         </div>
       )}
 
@@ -697,6 +697,7 @@ export const CodeEditor = forwardRef<CodeEditorHandle, CodeEditorProps>(function
         <InlineEditWidget
           position={inlineEdit.position}
           selectedCode={inlineEdit.code}
+          firstLine={inlineEdit.range.startLineNumber}
           language={currentLanguage}
           onClose={closeInlineEdit}
           onApply={applyInlineEdit}

@@ -25,6 +25,8 @@ interface InlineEditWidgetProps {
   /** 希望出现的位置（相对编辑器）；放不下时往回挪 */
   position: { top: number; left: number };
   selectedCode: string;
+  /** 这段代码在文件里从第几行开始 */
+  firstLine: number;
   language: string;
   /** 默认取当前平台；测试里显式传入 */
   platform?: Platform;
@@ -62,6 +64,7 @@ function stripFence(result: string): string {
 export const InlineEditWidget: React.FC<InlineEditWidgetProps> = ({
   position,
   selectedCode,
+  firstLine,
   language,
   platform = getPlatform(),
   onClose,
@@ -207,7 +210,7 @@ export const InlineEditWidget: React.FC<InlineEditWidgetProps> = ({
 
       {code !== null && (
         <div className="inline-edit-diff">
-          <DiffView before={selectedCode} after={code} maxHeight={240} />
+          <DiffView before={selectedCode} after={code} firstLine={firstLine} maxHeight={240} />
         </div>
       )}
 

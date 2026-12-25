@@ -37,6 +37,17 @@ describe("DiffView", () => {
     ]);
   });
 
+  it("只给了文件里的一段时，行号从那一段在文件里的位置开始数", () => {
+    const { container, rerender } = render(
+      <DiffView before={"a\nb"} after={"a\nx"} firstLine={98} />,
+    );
+    expect(texts(container, ".diff-num")).toEqual(["98", "99", "99"]);
+    rerender(<DiffView view="split" before={"a\nb"} after={"a\nx"} firstLine={99} />);
+    expect(texts(container, ".diff-num")).toEqual(["99", "100", "99", "100"]);
+    const root = container.querySelector<HTMLElement>(".diff-view")!;
+    expect(root.style.getPropertyValue("--diff-digits")).toBe("3");
+  });
+
   it("行号列的宽度按两侧最大的行号算，末尾是短的一侧时也够宽", () => {
     const long = Array.from({ length: 120 }, (_, i) => `old ${i}`).join("\n");
     const { container } = render(<DiffView before={long} after="new" />);

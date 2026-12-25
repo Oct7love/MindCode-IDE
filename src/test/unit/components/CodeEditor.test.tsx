@@ -205,6 +205,7 @@ vi.mock("../../../renderer/services/completionService", () => ({
 const widget = vi.hoisted(() => ({
   props: null as null | {
     selectedCode: string;
+    firstLine: number;
     onApply: (code: string) => void;
     onAsk: (prompt: string, callbacks: object) => () => void;
   },
@@ -557,6 +558,16 @@ describe("行内 AI 编辑写回哪里", () => {
     const [, edits] = harness.current!.editor.executeEdits.mock.calls[0];
     expect(edits[0]).toMatchObject({ text: "const a = 9;", range: { startLineNumber: 1 } });
     expect(queryByTestId("inline-edit")).toBeNull();
+  });
+
+  it("把那一段在文件里的起始行交给它，差异才能标对行号", async () => {
+    const view = render(<CodeEditor file={A} />);
+    await act(async () => void (await Promise.resolve()));
+    harness.current!.editor.getPosition = () => ({ lineNumber: 2, column: 1 });
+    act(() => harness.current!.fireInlineEdit());
+    expect(widget.props?.selectedCode).toBe("const b = 2;");
+    expect(widget.props?.firstLine).toBe(2);
+    view.unmount();
   });
 
   it("那一段在等待期间被改过：不写入，说明原因，结果还留着", async () => {

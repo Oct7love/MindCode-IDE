@@ -18,6 +18,8 @@ interface DiffViewProps {
   view?: "unified" | "split";
   /** 超过这个高度在内部滚动；不给就由外层决定 */
   maxHeight?: number;
+  /** 比较的是文件里的一段时，这一段从第几行开始 */
+  firstLine?: number;
 }
 
 /** 分栏里的一行：两侧各一行，缺的一侧留空 */
@@ -75,7 +77,7 @@ const Fold: React.FC<{ fold: DiffFold; onOpen: () => void }> = ({ fold, onOpen }
 );
 
 export const DiffView: React.FC<DiffViewProps> = memo(
-  ({ before, after, view = "unified", maxHeight }) => {
+  ({ before, after, view = "unified", maxHeight, firstLine = 1 }) => {
     const lines = useMemo(() => diffLines(before, after), [before, after]);
     const folded = useMemo(() => foldUnchanged(lines), [lines]);
     /** 点开了的折叠段。按对象记：内容一换就是新的对象，之前点开的自然不会套用过去 */
@@ -93,6 +95,8 @@ export const DiffView: React.FC<DiffViewProps> = memo(
     const pairs = view === "split" ? toPairs(rows) : [];
     const total = view === "split" ? pairs.length : rows.length;
 
+    const inFile = (line?: number): number | undefined => line && line + firstLine - 1;
+
     const side = (which: "left" | "right"): React.ReactElement => (
       <div className="diff-side mc-scroll">
         <div className="diff-rows">
@@ -100,7 +104,7 @@ export const DiffView: React.FC<DiffViewProps> = memo(
             if (row.type === "fold") return <Fold key={i} fold={row} onOpen={() => open(row)} />;
             const line = row[which];
             const number = which === "left" ? line?.oldLine : line?.newLine;
-            return <Row key={i} line={line} number={number} />;
+            return <Row key={i} line={line} number={inFile(number)} />;
           })}
         </div>
       </div>
@@ -108,7 +112,7 @@ export const DiffView: React.FC<DiffViewProps> = memo(
 
     // 行号列的宽度按最大行号的位数定，每一行才对得齐
     const lastLine = lines.reduce((max, l) => Math.max(max, l.oldLine ?? 0, l.newLine ?? 0), 0);
-    const digits = String(lastLine).length;
+    const digits = String(inFile(lastLine)).length;
     const style = { maxHeight, "--diff-digits": digits } as React.CSSProperties;
 
     return (
@@ -126,7 +130,7 @@ export const DiffView: React.FC<DiffViewProps> = memo(
                 row.type === "fold" ? (
                   <Fold key={i} fold={row} onOpen={() => open(row)} />
                 ) : (
-                  <Row key={i} line={row} number={row.newLine ?? row.oldLine} />
+                  <Row key={i} line={row} number={inFile(row.newLine ?? row.oldLine)} />
                 ),
               )}
           </div>
