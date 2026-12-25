@@ -150,7 +150,7 @@
 
 .titlebar-button--ai[aria-pressed="true"] {
   background: var(--mc-accent-subtle);
-  color: var(--mc-accent);
+  color: var(--mc-accent-text);
 }
 
 .window-controls {

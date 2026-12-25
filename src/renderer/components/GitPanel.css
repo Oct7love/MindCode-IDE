@@ -75,7 +75,7 @@
 }
 
 .git-generate:not(:disabled):hover {
-  color: var(--mc-accent);
+  color: var(--mc-accent-text);
 }
 
 .git-commit-actions {

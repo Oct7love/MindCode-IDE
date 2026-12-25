@@ -33,7 +33,7 @@
 .diff-icon {
   display: flex;
   align-items: center;
-  color: var(--mc-accent);
+  color: var(--mc-accent-text);
 }
 
 .diff-filename {

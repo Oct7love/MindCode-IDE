@@ -40,6 +40,7 @@
   --mc-accent: #7c86ff;
   --mc-accent-hover: #8e97ff;
   --mc-accent-subtle: rgba(124, 134, 255, 0.14);
+  --mc-accent-text: #7c86ff; /* 强调色当文字、图标用；其他主题会按底色补足对比度 */
   --mc-text-on-accent: #0b0c0e;
 
   --mc-success: #3fb950;

@@ -127,7 +127,12 @@
   white-space: nowrap;
 }
 
+/* 选中行的底色更亮，说明文字跟着提一档才读得清 */
+.ai-model-option.active .ai-model-option-desc {
+  color: var(--mc-text-secondary);
+}
+
 .ai-model-option-check {
   flex-shrink: 0;
-  color: var(--mc-accent);
+  color: var(--mc-accent-text);
 }

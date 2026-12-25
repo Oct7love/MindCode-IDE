@@ -56,7 +56,7 @@
 }
 
 .terminal-prompt-dir {
-  color: var(--mc-accent);
+  color: var(--mc-accent-text);
 }
 
 .terminal-prompt-symbol {

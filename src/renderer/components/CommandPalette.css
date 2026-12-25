@@ -103,6 +103,11 @@
   text-overflow: ellipsis;
 }
 
+/* 选中行的底色更亮，说明文字跟着提一档才读得清 */
+.command-palette-item[aria-selected="true"] .command-palette-detail {
+  color: var(--mc-text-secondary);
+}
+
 .command-palette-item > .mc-kbd {
   margin-left: auto;
 }

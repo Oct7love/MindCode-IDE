@@ -102,6 +102,22 @@ export function contrast(fgHex: string, bgHex: string): number {
   return (hi + 0.05) / (lo + 0.05);
 }
 
+/** 半透明的一层（rgba 或 color-mix 到 transparent）盖在 #rrggbb 上之后的颜色 */
+export function over(layer: string, bgHex: string): string {
+  const rgba = layer.match(/^rgba\((\d+), (\d+), (\d+), ([\d.]+)\)$/);
+  const mixed = layer.match(/^color-mix\(in srgb, #([0-9a-f]{6}) (\d+)%, transparent\)$/i);
+  if (!rgba && !mixed) throw new Error(`认不出的半透明底色：${layer}`);
+  const top = rgba
+    ? rgba.slice(1, 4).map(Number)
+    : [0, 2, 4].map((i) => parseInt(mixed![1].slice(i, i + 2), 16));
+  const alpha = rgba ? Number(rgba[4]) : Number(mixed![2]) / 100;
+  const channels = top.map((v, i) => {
+    const under = parseInt(bgHex.slice(1 + i * 2, 3 + i * 2), 16);
+    return Math.round(v * alpha + under * (1 - alpha));
+  });
+  return `#${channels.map((v) => v.toString(16).padStart(2, "0")).join("")}`;
+}
+
 function resolveImport(fromFile: string, spec: string): string | null {
   // CSS URL 或纯锚点不是源码模块
   if (/^(https?:|data:)/.test(spec)) return null;

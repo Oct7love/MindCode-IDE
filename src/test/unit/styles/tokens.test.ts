@@ -139,6 +139,14 @@ describe("--mc-* 的唯一性", () => {
     expect(offenders).toEqual([]);
   });
 
+  it("强调色当文字、图标用时写 --mc-accent-text；默认主题里两者同值", () => {
+    expect(norm(defined["--mc-accent-text"])).toBe(norm(defined["--mc-accent"]));
+    const offenders = reachableCss().filter((file) =>
+      /(^|[;{\s])color:\s*var\(--mc-accent\)/.test(stripComments(readText(file))),
+    );
+    expect(offenders).toEqual([]);
+  });
+
   it("引用的 --mc-* 都已定义", () => {
     const missing = new Set<string>();
     for (const file of reachableFiles()) {

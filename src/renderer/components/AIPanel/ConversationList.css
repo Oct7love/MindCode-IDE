@@ -94,6 +94,12 @@
   white-space: nowrap;
 }
 
+/* 选中行的底色更亮，说明文字跟着提一档才读得清 */
+.conv-item.active .conv-item-meta,
+.conv-item.active .conv-item-preview {
+  color: var(--mc-text-secondary);
+}
+
 .conv-item-delete {
   flex-shrink: 0;
   opacity: 0;

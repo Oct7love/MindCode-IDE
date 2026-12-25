@@ -125,7 +125,7 @@
 
 .plan-header > svg {
   flex-shrink: 0;
-  color: var(--mc-accent);
+  color: var(--mc-accent-text);
 }
 
 .plan-title {

@@ -33,7 +33,7 @@
 .inline-edit-row > svg {
   flex-shrink: 0;
   margin: 3px 0 0 2px;
-  color: var(--mc-accent);
+  color: var(--mc-accent-text);
 }
 
 /* 随内容增高，最多约 5 行 */
@@ -145,7 +145,6 @@
 }
 
 .inline-edit-key {
-  opacity: 0.7;
   font-size: var(--mc-fs-xs);
   font-weight: 400;
 }

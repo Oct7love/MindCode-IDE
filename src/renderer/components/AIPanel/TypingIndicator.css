@@ -133,7 +133,7 @@
 }
 
 .typing-cursor-block {
-  color: var(--mc-accent);
+  color: var(--mc-accent-text);
   animation: typingCursorBlink 1s step-end infinite;
 }
 

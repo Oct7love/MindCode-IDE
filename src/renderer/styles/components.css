@@ -220,7 +220,7 @@
   padding: var(--space-1-5) var(--space-3);
   font-size: var(--font-size-sm);
   font-weight: var(--font-weight-medium);
-  color: var(--mc-accent);
+  color: var(--mc-accent-text);
   background: var(--mc-bg-active);
   border: none;
   border-radius: var(--mc-radius-md);
@@ -525,7 +525,7 @@
 /* AI Button - 特殊渐变按钮 */
 .btn-ai {
   background: var(--gradient-ai-subtle);
-  color: var(--mc-accent);
+  color: var(--mc-accent-text);
   border-color: var(--mc-border-focus);
 }
 
@@ -637,7 +637,7 @@
 .command-input-icon {
   width: 22px;
   height: 22px;
-  color: var(--mc-accent);
+  color: var(--mc-accent-text);
   flex-shrink: 0;
 }
 
@@ -726,7 +726,7 @@
 }
 
 .command-item.selected .command-item-icon {
-  color: var(--mc-accent);
+  color: var(--mc-accent-text);
 }
 
 .command-item-icon svg {
@@ -746,7 +746,7 @@
 /* 匹配高亮 */
 .command-item-label mark {
   background: transparent;
-  color: var(--mc-accent);
+  color: var(--mc-accent-text);
   font-weight: var(--font-weight-semibold);
 }
 
@@ -1215,7 +1215,7 @@
 
 .badge-primary {
   background: var(--mc-accent-subtle);
-  color: var(--mc-accent);
+  color: var(--mc-accent-text);
 }
 
 .badge-success {
@@ -1501,7 +1501,7 @@
 }
 
 .palette-match {
-  color: var(--mc-accent);
+  color: var(--mc-accent-text);
   font-weight: var(--font-weight-semibold);
   text-decoration: underline;
   text-decoration-color: var(--mc-border-focus);

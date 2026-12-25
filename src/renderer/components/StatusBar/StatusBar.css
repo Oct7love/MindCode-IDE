@@ -250,7 +250,7 @@
 }
 
 .encoding-picker-item > svg {
-  color: var(--mc-accent);
+  color: var(--mc-accent-text);
 }
 
 /* 触发器与选项是 <button>：去掉浏览器默认外观，沿用上面的样式 */

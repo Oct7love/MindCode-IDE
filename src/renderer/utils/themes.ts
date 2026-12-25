@@ -81,6 +81,7 @@ export const MC_THEME_KEYS: readonly string[] = [
   "--mc-accent",
   "--mc-accent-hover",
   "--mc-accent-subtle",
+  "--mc-accent-text",
   "--mc-text-on-accent",
   "--mc-text-on-danger",
   "--mc-syntax-keyword",
@@ -143,8 +144,19 @@ function contrastRatio(a: string, b: string): number {
   return (hi + 0.05) / (lo + 0.05);
 }
 
-/** 每次混向黑或白的比例 */
-const LEGIBLE_STEP = 0.04;
+/** percent% 的 color 盖在 bg 上之后的颜色；两者都是 #rrggbb */
+function blend(color: string, percent: number, bg: string): string {
+  const channels = [1, 3, 5].map((i) => {
+    const [top, under] = [color, bg].map((hex) => parseInt(hex.slice(i, i + 2), 16));
+    return Math.round(under + ((top - under) * percent) / 100);
+  });
+  return `#${channels.map((v) => v.toString(16).padStart(2, "0")).join("")}`;
+}
+
+/** 每次混向黑或白的百分比 */
+const LEGIBLE_STEP = 4;
+/** 正文、次要文字、说明文字之间，对比度至少差这么多倍 */
+const LEVEL_STEP = 1.15;
 
 /**
  * 保证文字在给定的每一层底色上都读得清：不够 min 时逐步混向黑（底色亮）或白（底色暗）。
@@ -155,12 +167,10 @@ export function legible(color: string, backgrounds: string[], min = 4.5): string
   if (!HEX.test(color) || solid.length === 0) return color;
   const clear = (c: string): boolean => solid.every((bg) => contrastRatio(c, bg) >= min);
   const target = solid.reduce((sum, bg) => sum + relativeLuminance(bg), 0) / solid.length;
-  const end = target > 0.18 ? 0 : 255;
-  const channels = [1, 3, 5].map((i) => parseInt(color.slice(i, i + 2), 16));
+  const end = target > 0.18 ? "#000000" : "#ffffff";
   let current = color;
-  for (let mix = LEGIBLE_STEP; !clear(current) && mix <= 1; mix += LEGIBLE_STEP) {
-    const mixed = channels.map((v) => Math.round(v + (end - v) * mix));
-    current = `#${mixed.map((v) => v.toString(16).padStart(2, "0")).join("")}`;
+  for (let mix = LEGIBLE_STEP; !clear(current) && mix <= 100; mix += LEGIBLE_STEP) {
+    current = blend(end, mix, color);
   }
   return current;
 }
@@ -201,7 +211,38 @@ export function createMcTokens(
       ? chrome
       : editor;
   const lifted = type === "light" ? brightest : raised;
-  const text = (name: string): string => legible(designTokens[name], [editor, chrome, lifted]);
+  const surfaces = [editor, chrome, lifted].filter((bg) => HEX.test(bg));
+  const washed = (color: string, percent: number, under = surfaces): string[] =>
+    [color, ...under].every((c) => HEX.test(c)) ? under.map((bg) => blend(color, percent, bg)) : [];
+  const ownWash = (name: keyof typeof semantic, under = surfaces): string[] =>
+    washed(semantic[name], SEMANTIC_BG_PERCENT[name], under);
+  // 正文和次要文字还会落在悬停、选中、差异行这些盖了一层浅底的地方，在那里也要读得清
+  const anywhere = [
+    ...surfaces,
+    ...washed(lightSurface ? "#000000" : "#ffffff", 6),
+    ...washed(accent, 13),
+    ...ownWash("success"),
+    ...ownWash("warning"),
+    ...ownWash("danger"),
+  ];
+  // 逐级补：很多主题的次要文字和说明文字补足之后一样醒目，要让上一级始终高出一档
+  const above = (lower: string, name: string): string =>
+    legible(
+      legible(designTokens[name], anywhere),
+      [editor],
+      LEVEL_STEP * contrastRatio(lower, editor),
+    );
+  const muted = legible(designTokens["--color-text-tertiary"], surfaces);
+  const secondary = above(muted, "--color-text-secondary");
+  const primary = above(secondary, "--color-text-primary");
+  // 状态色除了各层底色，还会落在自己的浅底上，以及文件树的选中行上
+  const status = (name: keyof typeof semantic): string =>
+    legible(semantic[name], [
+      ...surfaces,
+      ...ownWash(name, [editor, chrome]),
+      ...washed(accent, 13, [chrome]),
+    ]);
+  const code = (color: string): string => legible(color, [editor, chrome]);
   return {
     "--mc-bg-app": chrome,
     "--mc-bg-sidebar": chrome,
@@ -214,10 +255,10 @@ export function createMcTokens(
     "--mc-bg-pressed": `rgba(${ink}, 0.06)`,
     "--mc-bg-active": tint(13),
     "--mc-bg-selection": tint(22),
-    "--mc-text-primary": text("--color-text-primary"),
-    "--mc-text-secondary": text("--color-text-secondary"),
-    "--mc-text-muted": text("--color-text-tertiary"),
-    "--mc-text-prose": text("--color-text-primary"),
+    "--mc-text-primary": primary,
+    "--mc-text-secondary": secondary,
+    "--mc-text-muted": muted,
+    "--mc-text-prose": primary,
     "--mc-editor-line-number": designTokens["--color-text-tertiary"],
     "--mc-border-faint": solidBorder ?? `rgba(${ink}, 0.045)`,
     "--mc-border-subtle": solidBorder ?? `rgba(${ink}, 0.06)`,
@@ -227,20 +268,21 @@ export function createMcTokens(
     "--mc-accent": accent,
     "--mc-accent-hover": `color-mix(in srgb, ${accent} 85%, ${lightSurface ? "black" : "white"})`,
     "--mc-accent-subtle": tint(14),
+    "--mc-accent-text": legible(accent, surfaces),
     "--mc-text-on-accent": textOnAccent(accent),
-    "--mc-text-on-danger": textOnAccent(semantic.danger),
-    "--mc-syntax-keyword": syntax.keyword,
-    "--mc-syntax-string": syntax.string,
-    "--mc-syntax-number": syntax.number,
-    "--mc-syntax-comment": syntax.comment,
-    "--mc-syntax-function": syntax.function,
-    "--mc-syntax-variable": syntax.variable,
-    "--mc-syntax-operator": syntax.operator,
-    "--mc-success": semantic.success,
+    "--mc-text-on-danger": textOnAccent(status("danger")),
+    "--mc-syntax-keyword": code(syntax.keyword),
+    "--mc-syntax-string": code(syntax.string),
+    "--mc-syntax-number": code(syntax.number),
+    "--mc-syntax-comment": code(syntax.comment),
+    "--mc-syntax-function": code(syntax.function),
+    "--mc-syntax-variable": code(syntax.variable),
+    "--mc-syntax-operator": code(syntax.operator),
+    "--mc-success": status("success"),
     "--mc-success-bg": lightSurface ? wash("success") : "rgba(63, 185, 80, 0.11)",
-    "--mc-warning": semantic.warning,
+    "--mc-warning": status("warning"),
     "--mc-warning-bg": lightSurface ? wash("warning") : "rgba(210, 153, 34, 0.12)",
-    "--mc-danger": semantic.danger,
+    "--mc-danger": status("danger"),
     "--mc-danger-bg": lightSurface ? wash("danger") : "rgba(248, 81, 73, 0.11)",
     "--mc-shadow-overlay": `0 12px 32px rgba(0, 0, 0, ${lightSurface ? "0.14" : "0.62"}), 0 0 0 1px ${solidBorder ?? `rgba(${ink}, 0.08)`}`,
   };

@@ -13,7 +13,7 @@ import {
   themes,
 } from "../../../renderer/utils/themes";
 import { OBSIDIAN_MONACO_THEME } from "../../../renderer/services/monacoObsidianTheme";
-import { contrast, luminance, norm, readText, rootVars } from "../styles/css-helpers";
+import { contrast, luminance, norm, over, readText, rootVars } from "../styles/css-helpers";
 
 vi.mock("monaco-editor", () => ({ editor: { setTheme: vi.fn(), defineTheme: vi.fn() } }));
 
@@ -104,6 +104,16 @@ describe("applyTheme", () => {
   });
 });
 
+/** 状态色会出现在哪些底色上：各层底色、自己的浅底、文件树的选中行 */
+function statusGrounds(mc: Record<string, string>, color: string): string[] {
+  const [chrome, editor, elevated] = ["sidebar", "editor", "elevated"].map(
+    (name) => mc[`--mc-bg-${name}`],
+  );
+  const wash = mc[`${color}-bg`];
+  const selected = over(mc["--mc-bg-active"], chrome);
+  return [chrome, editor, elevated, over(wash, chrome), over(wash, editor), selected];
+}
+
 describe("createMcTokens", () => {
   it("每套主题都能推导出完整的 --mc-* 颜色", () => {
     for (const t of themes) {
@@ -175,19 +185,29 @@ describe("createMcTokens", () => {
     }
   });
 
-  it("深色底的主题沿用 tokens.css 的语义色", () => {
+  it("深色底的主题沿用 tokens.css 的语义色，底色偏亮、看不清时才调亮；浅底一律不变", () => {
     const defined = rootVars(readText("src/renderer/styles/tokens.css"));
-    const tokens = createMcTokens(theme("dracula").designTokens, "dark");
-    for (const name of [
-      "--mc-success",
-      "--mc-success-bg",
-      "--mc-warning",
-      "--mc-warning-bg",
-      "--mc-danger",
-      "--mc-danger-bg",
-    ]) {
-      expect(norm(tokens[name]), name).toBe(norm(defined[name]));
+    let kept = 0;
+    let lightened = 0;
+    for (const t of themes) {
+      if (t.id === defaultThemeId) continue;
+      const mc = createMcTokens(t.designTokens, t.type);
+      if (luminance(mc["--mc-bg-editor"]) > 0.5) continue;
+      for (const color of ["--mc-success", "--mc-warning", "--mc-danger"]) {
+        expect(norm(mc[`${color}-bg`]), `${t.id} ${color}`).toBe(norm(defined[`${color}-bg`]));
+        const grounds = statusGrounds(mc, color);
+        if (grounds.every((ground) => contrast(defined[color], ground) >= 4.5)) {
+          expect(norm(mc[color]), `${t.id} ${color}`).toBe(norm(defined[color]));
+          kept++;
+        } else {
+          expect(luminance(mc[color]), `${t.id} ${color}`).toBeGreaterThan(
+            luminance(defined[color]),
+          );
+          lightened++;
+        }
+      }
     }
+    expect(Math.min(kept, lightened)).toBeGreaterThan(20);
   });
 
   it("默认主题下聊天代码块的语法色与编辑器的 Obsidian 配色一致", () => {
@@ -207,7 +227,7 @@ describe("createMcTokens", () => {
     }
   });
 
-  it("浅色底的主题换用深色的语法色，在编辑器底色上不低于 4.5:1；深色底沿用 tokens.css 的", () => {
+  it("代码块的语法色在每套主题里都不低于 4.5:1；本来就够清楚的原样沿用", () => {
     const SYNTAX = ["keyword", "string", "number", "comment", "function", "variable", "operator"];
     const defaults = rootVars(readText("src/renderer/styles/tokens.css"));
     for (const theme of themes) {
@@ -216,10 +236,13 @@ describe("createMcTokens", () => {
       const bg = mc["--mc-bg-editor"];
       if (!/^#[0-9a-f]{6}$/i.test(bg)) continue;
       const light = contrast("#000000", bg) > contrast("#ffffff", bg);
+      const grounds = [bg, mc["--mc-bg-app"]];
       for (const name of SYNTAX) {
         const key = `--mc-syntax-${name}`;
-        if (light) expect(contrast(mc[key], bg), `${theme.id} ${name}`).toBeGreaterThanOrEqual(4.5);
-        else expect(norm(mc[key]), `${theme.id} ${name}`).toBe(norm(defaults[key]));
+        const clear = (color: string): boolean => grounds.every((g) => contrast(color, g) >= 4.5);
+        expect(clear(mc[key]), `${theme.id} ${name}`).toBe(true);
+        if (!light && clear(defaults[key]))
+          expect(norm(mc[key]), `${theme.id} ${name}`).toBe(norm(defaults[key]));
       }
     }
   });
@@ -238,6 +261,77 @@ describe("createMcTokens", () => {
         }
       }
     }
+  });
+
+  it("强调色文字和状态色在每一层底色上都不低于 4.5:1；正文和次要文字落在悬停、选中、差异行上也一样", () => {
+    const layers = ["bg-hover", "bg-pressed", "bg-active", "success-bg", "warning-bg", "danger-bg"];
+    const everywhere = layers.map((name) => `--mc-${name}`);
+    const LANDS_ON: Record<string, string[]> = {
+      "--mc-text-primary": everywhere,
+      "--mc-text-prose": everywhere,
+      "--mc-text-secondary": everywhere,
+      "--mc-accent-text": [],
+      "--mc-success": [],
+      "--mc-warning": [],
+      "--mc-danger": [],
+    };
+    const surfaces = ["app", "sidebar", "editor", "input", "composer", "elevated", "overlay"];
+    const tooFaint: string[] = [];
+    for (const t of themes) {
+      const mc =
+        t.id === defaultThemeId
+          ? rootVars(readText("src/renderer/styles/tokens.css"))
+          : createMcTokens(t.designTokens, t.type);
+      for (const [name, washes] of Object.entries(LANDS_ON)) {
+        for (const surface of surfaces) {
+          const bg = mc[`--mc-bg-${surface}`];
+          for (const ground of [bg, ...washes.map((wash) => over(mc[wash], bg))]) {
+            const ratio = contrast(mc[name] ?? bg, ground);
+            if (ratio < 4.5) tooFaint.push(`${t.id} ${name} ${surface} ${ratio.toFixed(2)}`);
+          }
+        }
+      }
+    }
+    expect(tooFaint).toEqual([]);
+  });
+
+  it("状态色落在自己的浅底上、落在文件树的选中行上也不低于 4.5:1", () => {
+    const tooFaint: string[] = [];
+    for (const t of themes) {
+      const mc =
+        t.id === defaultThemeId
+          ? rootVars(readText("src/renderer/styles/tokens.css"))
+          : createMcTokens(t.designTokens, t.type);
+      for (const color of ["--mc-success", "--mc-warning", "--mc-danger"]) {
+        for (const ground of statusGrounds(mc, color)) {
+          const ratio = contrast(mc[color], ground);
+          if (ratio < 4.5) tooFaint.push(`${t.id} ${color} ${ground} ${ratio.toFixed(2)}`);
+        }
+      }
+    }
+    expect(tooFaint).toEqual([]);
+  });
+
+  it("主题自己的强调色原样用在填充上，只有当文字用的那个会调整", () => {
+    const solarized = createMcTokens(theme("solarized-light").designTokens, "light");
+    const accent = theme("solarized-light").designTokens["--color-accent-primary"];
+    expect(solarized["--mc-accent"]).toBe(accent);
+    expect(luminance(solarized["--mc-accent-text"])).toBeLessThan(luminance(accent));
+  });
+
+  it("补足对比度之后三级文字仍有层次：正文、次要文字、说明文字依次高出一档", () => {
+    const flat: string[] = [];
+    for (const t of themes) {
+      // 高对比主题的文字本来就接近纯黑或纯白，没有再拉开的余地
+      if (t.id === defaultThemeId || t.type === "hc") continue;
+      const mc = createMcTokens(t.designTokens, t.type);
+      const [primary, secondary, muted] = ["primary", "secondary", "muted"].map((level) =>
+        contrast(mc[`--mc-text-${level}`], mc["--mc-bg-editor"]),
+      );
+      if (primary < secondary * 1.14 || secondary < muted * 1.14)
+        flat.push(`${t.id} ${[primary, secondary, muted].map((n) => n.toFixed(2)).join(" ")}`);
+    }
+    expect(flat).toEqual([]);
   });
 
   it("浅色主题里可输入、可点的表面用最亮的底色，不再是发灰的一块；高对比主题不变", () => {

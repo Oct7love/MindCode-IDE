@@ -80,12 +80,11 @@ ol.md-list {
 }
 
 .md-link {
-  color: var(--mc-accent);
+  color: var(--mc-accent-text);
   text-decoration: none;
 }
 
 .md-link:hover {
-  color: var(--mc-accent-hover);
   text-decoration: underline;
 }
 
@@ -175,7 +174,7 @@ ol.md-list {
 /* “应用”是这一行里的主操作：用强调色的文字，不加底色和边框 */
 .code-block-btn--accept,
 .code-block-btn--accept:hover {
-  color: var(--mc-accent);
+  color: var(--mc-accent-text);
 }
 
 .code-block-btn--accept.applying {
@@ -339,7 +338,7 @@ ol.md-list {
 
 .callout-icon {
   flex-shrink: 0;
-  color: var(--mc-accent);
+  color: var(--mc-accent-text);
 }
 
 .callout-content {

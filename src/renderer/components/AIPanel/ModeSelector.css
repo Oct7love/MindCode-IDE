@@ -84,7 +84,7 @@
 }
 
 .ai-mode-option-check {
-  color: var(--mc-accent);
+  color: var(--mc-accent-text);
 }
 
 .ai-mode-trigger:focus-visible {

@@ -85,7 +85,7 @@
 
 .context-menu-item:hover:not(.disabled) .context-menu-item-icon,
 .context-menu-item.active:not(.disabled) .context-menu-item-icon {
-  color: var(--mc-accent);
+  color: var(--mc-accent-text);
 }
 
 .context-menu-item-label {
