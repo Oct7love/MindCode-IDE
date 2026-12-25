@@ -73,6 +73,17 @@ body {
   font-feature-settings: "cv02", "cv03", "cv04", "cv11";
 }
 
+/* 切换主题时的 200ms 过渡（类名由 utils/themes.ts 的 applyTheme 加上再移除） */
+:root.theme-transitioning *,
+:root.theme-transitioning *::before,
+:root.theme-transitioning *::after {
+  transition:
+    background-color 200ms ease,
+    border-color 200ms ease,
+    color 200ms ease,
+    box-shadow 200ms ease;
+}
+
 /* 选中文本 */
 ::selection {
   background: var(--mc-bg-selection);

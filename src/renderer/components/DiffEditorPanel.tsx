@@ -5,6 +5,7 @@
 
 import React, { useRef, useEffect, useState, useCallback } from "react";
 import * as monaco from "monaco-editor";
+import { DEFAULT_THEME_ID, monacoThemeName } from "../services/monacoTheme";
 import "./DiffEditorPanel.css";
 
 interface DiffEditorPanelProps {
@@ -93,7 +94,10 @@ export const DiffEditorPanel: React.FC<DiffEditorPanelProps> = ({
       readOnly: false,
       originalEditable: false,
       enableSplitViewResizing: true,
-      theme: "mindcode-dark",
+      // Monaco 的主题是全局的：必须沿用当前主题，否则会把旁边的编辑器一起改掉
+      theme: monacoThemeName(
+        document.documentElement.getAttribute("data-theme") ?? DEFAULT_THEME_ID,
+      ),
       fontSize: 13,
       fontFamily: "'JetBrains Mono', 'Fira Code', Consolas, monospace",
       lineNumbers: "on",
