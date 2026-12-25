@@ -133,15 +133,6 @@ interface CodeEditorProps {
   /** 要求定位到某个位置（例如点击“问题”里的条目）；行列从 1 开始，每次请求的 nonce 不同 */
   reveal?: { path: string; line: number; column: number; nonce: number } | null;
   onLSPStatusChange?: (status: { connected: boolean; language: string | null }) => void; // LSP状态回调
-  onAIEdit?: (
-    prompt: string,
-    code: string,
-    callbacks: {
-      onToken: (token: string) => void;
-      onComplete: (result: string) => void;
-      onError: (error: string) => void;
-    },
-  ) => void;
 }
 
 // AI 代码补全提供者
@@ -263,7 +254,6 @@ export const CodeEditor = forwardRef<CodeEditorHandle, CodeEditorProps>(function
     openPaths,
     reveal,
     onLSPStatusChange,
-    onAIEdit,
   },
   ref,
 ) {
@@ -298,11 +288,15 @@ export const CodeEditor = forwardRef<CodeEditorHandle, CodeEditorProps>(function
     [],
   );
 
-  // 内联编辑状态
-  const [showInlineEdit, setShowInlineEdit] = useState(false);
-  const [inlineEditPosition, setInlineEditPosition] = useState({ top: 0, left: 0 });
-  const [selectedCode, setSelectedCode] = useState("");
-  const [selectionRange, setSelectionRange] = useState<monaco.Range | null>(null);
+  // 行内 AI 编辑：打开时记下是哪个文件的哪一段
+  const [inlineEdit, setInlineEdit] = useState<{
+    model: monaco.editor.ITextModel;
+    range: monaco.Range;
+    code: string;
+    position: { top: number; left: number };
+  } | null>(null);
+  // 换了文件就关掉：结果是给原来那个文件的
+  useEffect(() => setInlineEdit(null), [file?.path]);
 
   // LSP 语言服务器集成 - 提供定义跳转/Hover/诊断
   const lspState = useLSP(editorRef.current, { workspacePath, enabled: !!workspacePath });
@@ -494,51 +488,33 @@ export const CodeEditor = forwardRef<CodeEditorHandle, CodeEditorProps>(function
     // ========== 编辑快捷键 ==========
     // Ctrl+K - 内联编辑
     editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyK, () => {
+      const model = editor.getModel();
       const selection = editor.getSelection();
-      if (!selection || selection.isEmpty()) {
-        // 没有选中内容，选中当前行
-        const position = editor.getPosition();
-        if (position) {
-          const lineNumber = position.lineNumber;
-          const lineContent = editor.getModel()?.getLineContent(lineNumber) || "";
-          setSelectedCode(lineContent);
-          setSelectionRange(new monaco.Range(lineNumber, 1, lineNumber, lineContent.length + 1));
-
-          // 计算位置
-          const coords = editor.getScrolledVisiblePosition(position);
-          if (coords) {
-            const editorRect = containerRef.current?.getBoundingClientRect();
-            if (editorRect) {
-              setInlineEditPosition({
-                top: coords.top + coords.height + 10,
-                left: Math.min(coords.left, editorRect.width - 440),
-              });
-            }
-          }
-          setShowInlineEdit(true);
-        }
-      } else {
-        // 有选中内容
-        const model = editor.getModel();
-        if (model) {
-          const selectedText = model.getValueInRange(selection);
-          setSelectedCode(selectedText);
-          setSelectionRange(selection);
-
-          // 计算位置
-          const coords = editor.getScrolledVisiblePosition(selection.getStartPosition());
-          if (coords) {
-            const editorRect = containerRef.current?.getBoundingClientRect();
-            if (editorRect) {
-              setInlineEditPosition({
-                top: coords.top + coords.height + 10,
-                left: Math.min(coords.left, editorRect.width - 440),
-              });
-            }
-          }
-          setShowInlineEdit(true);
-        }
-      }
+      const cursor = editor.getPosition();
+      if (!model || !selection || !cursor) return;
+      // 没有选中内容时改当前行
+      const line = cursor.lineNumber;
+      const range = selection.isEmpty()
+        ? new monaco.Range(line, 1, line, model.getLineMaxColumn(line))
+        : selection;
+      const below = editor.getScrolledVisiblePosition({
+        lineNumber: range.endLineNumber,
+        column: range.endColumn,
+      });
+      const beside = editor.getScrolledVisiblePosition({
+        lineNumber: range.startLineNumber,
+        column: range.startColumn,
+      });
+      setInlineEdit({
+        model,
+        range,
+        code: model.getValueInRange(range),
+        // 贴在选区下面；选区末尾不在屏幕上时交给组件往回挪
+        position: {
+          top: below ? below.top + below.height + 4 : editor.getLayoutInfo().height,
+          left: beside?.left ?? 0,
+        },
+      });
     });
 
     return () => {
@@ -648,60 +624,44 @@ export const CodeEditor = forwardRef<CodeEditorHandle, CodeEditorProps>(function
     });
   }, [readOnly, minimap, lineNumbers, wordWrap, fontSize]);
 
-  // 处理内联编辑应用
-  const handleApplyInlineEdit = useCallback(
-    (newCode: string) => {
-      if (!editorRef.current || !selectionRange) return;
+  const closeInlineEdit = useCallback((): void => {
+    setInlineEdit(null);
+    editorRef.current?.focus();
+  }, []);
 
-      const model = editorRef.current.getModel();
-      if (model) {
-        // 执行编辑操作
-        editorRef.current.executeEdits("inline-edit", [
-          {
-            range: selectionRange,
-            text: newCode,
-            forceMoveMarkers: true,
-          },
-        ]);
-
-        // 触发内容变化回调
-        onContentChange?.(editorRef.current.getValue());
+  /** 写回当初选中的那一段。这期间那段代码如果被改过就不写，位置已经对不上了 */
+  const applyInlineEdit = useCallback(
+    (newCode: string): void => {
+      const editor = editorRef.current;
+      if (!editor || !inlineEdit) return;
+      const { model, range, code } = inlineEdit;
+      if (editor.getModel() !== model || model.getValueInRange(range) !== code) {
+        window.alert("选中的代码在这期间被改动过，没有写入。请重新选中再试。");
+        return;
       }
-
-      setShowInlineEdit(false);
-      setSelectedCode("");
-      setSelectionRange(null);
-
-      // 聚焦回编辑器
-      editorRef.current.focus();
+      editor.executeEdits("inline-edit", [{ range, text: newCode, forceMoveMarkers: true }]);
+      closeInlineEdit();
     },
-    [selectionRange, onContentChange],
+    [inlineEdit, closeInlineEdit],
   );
 
-  // 处理 AI 编辑请求
-  const handleAIChat = useCallback(
+  const askAI = useCallback(
     (
       prompt: string,
-      code: string,
       callbacks: {
         onToken: (token: string) => void;
         onComplete: (result: string) => void;
         onError: (error: string) => void;
       },
-    ) => {
-      if (onAIEdit) {
-        onAIEdit(prompt, code, callbacks);
-      } else if (window.mindcode?.ai?.chatStream) {
-        window.mindcode.ai.chatStream(
-          DEFAULT_CHAT_MODEL,
-          [{ role: "user", content: prompt }],
-          callbacks,
-        ); // 内联编辑使用默认聊天模型
-      } else {
-        setTimeout(() => callbacks.onComplete(code + "\n// AI 编辑示例"), 500); // 开发模式 fallback
+    ): (() => void) => {
+      const stream = window.mindcode?.ai?.chatStream;
+      if (!stream) {
+        callbacks.onError("当前环境没有可用的 AI 接口");
+        return () => undefined;
       }
+      return stream(DEFAULT_CHAT_MODEL, [{ role: "user", content: prompt }], callbacks);
     },
-    [onAIEdit],
+    [],
   );
 
   // 获取当前语言
@@ -717,19 +677,16 @@ export const CodeEditor = forwardRef<CodeEditorHandle, CodeEditorProps>(function
         </div>
       )}
 
-      {/* 内联编辑组件 */}
-      <InlineEditWidget
-        isOpen={showInlineEdit}
-        position={inlineEditPosition}
-        selectedCode={selectedCode}
-        language={currentLanguage}
-        onClose={() => {
-          setShowInlineEdit(false);
-          editorRef.current?.focus();
-        }}
-        onApply={handleApplyInlineEdit}
-        onAIChat={handleAIChat}
-      />
+      {inlineEdit && (
+        <InlineEditWidget
+          position={inlineEdit.position}
+          selectedCode={inlineEdit.code}
+          language={currentLanguage}
+          onClose={closeInlineEdit}
+          onApply={applyInlineEdit}
+          onAsk={askAI}
+        />
+      )}
     </div>
   );
 });

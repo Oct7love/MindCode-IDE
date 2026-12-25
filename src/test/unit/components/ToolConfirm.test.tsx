@@ -170,7 +170,8 @@ describe("执行命令前的确认", () => {
     ["多余的斜杠和点不影响", "/ws/task-board//packages/./core", "packages/core"],
     ["看着在工作区里、其实绕出去了", "/ws/task-board/../other", "/ws/task-board/../other"],
     ["名字只是开头相同的另一个目录", "/ws/task-board-old", "/ws/task-board-old"],
-    ["反斜杠按执行时的规则换成斜杠", "a\\b", "a/b"],
+    ["相对路径里的反斜杠按执行时的规则换成斜杠", "a\\b", "a/b"],
+    ["绝对路径里的反斜杠是文件名的一部分，要看得见", "/ws/task-board/a\\b", "a\\b"],
     ["藏着看不见的字符", "src\u200B", "src\\u{200B}"],
   ])("工作目录如实显示：%s", async (_name, cwd, shown) => {
     render(command({ command: "npm test", cwd }));
@@ -180,37 +181,41 @@ describe("执行命令前的确认", () => {
 });
 
 describe("卡片上写的目录就是执行时用的目录", () => {
-  it.each(["packages/core", "../x", "a\\b", "/ws/task-board/./src", "/", "."])(
-    "%s",
-    async (cwd) => {
-      const { agentToolService: real } = await vi.importActual<
-        typeof import("../../../renderer/services/agentToolService")
-      >("../../../renderer/services/agentToolService");
-      const execute = vi.fn(async () => ({ success: true }));
-      vi.stubGlobal("mindcode", {
-        terminal: { execute },
-        fs: { exists: async () => ({ success: true, data: true }) },
-      });
-      real.setContext({ workspaceRoot: "/ws/task-board", getActiveFile: () => null });
-      await real.execute("terminal_execute", { command: "ls", cwd });
-      const used = String((execute.mock.calls[0] as unknown[])[1]);
+  it.each([
+    "packages/core",
+    "../x",
+    "a\\b",
+    "/ws/task-board/a\\b",
+    "/ws/task-board/./src",
+    "/",
+    ".",
+  ])("%s", async (cwd) => {
+    const { agentToolService: real } = await vi.importActual<
+      typeof import("../../../renderer/services/agentToolService")
+    >("../../../renderer/services/agentToolService");
+    const execute = vi.fn(async () => ({ success: true }));
+    vi.stubGlobal("mindcode", {
+      terminal: { execute },
+      fs: { exists: async () => ({ success: true, data: true }) },
+    });
+    real.setContext({ workspaceRoot: "/ws/task-board", getActiveFile: () => null });
+    await real.execute("terminal_execute", { command: "ls", cwd });
+    const used = String((execute.mock.calls[0] as unknown[])[1]);
 
-      render(command({ command: "ls", cwd }));
-      const text =
-        (await card("请求运行命令")).querySelector(".tool-confirm-cwd")?.textContent ?? "";
-      const shown = text.replace(/^在 | 中运行$/g, "");
-      // 写成相对路径或工作区名时，换回绝对路径必须和执行时的是同一个目录
-      let absolute = `/ws/task-board/${shown}`;
-      if (shown === "task-board") absolute = "/ws/task-board";
-      else if (shown.startsWith("/")) absolute = shown;
-      const tidy = (path: string): string =>
-        `/${path
-          .split("/")
-          .filter((part) => part && part !== ".")
-          .join("/")}`;
-      expect(tidy(absolute)).toBe(tidy(used));
-    },
-  );
+    render(command({ command: "ls", cwd }));
+    const text = (await card("请求运行命令")).querySelector(".tool-confirm-cwd")?.textContent ?? "";
+    const shown = text.replace(/^在 | 中运行$/g, "");
+    // 写成相对路径或工作区名时，换回绝对路径必须和执行时的是同一个目录
+    let absolute = `/ws/task-board/${shown}`;
+    if (shown === "task-board") absolute = "/ws/task-board";
+    else if (shown.startsWith("/")) absolute = shown;
+    const tidy = (path: string): string =>
+      `/${path
+        .split("/")
+        .filter((part) => part && part !== ".")
+        .join("/")}`;
+    expect(tidy(absolute)).toBe(tidy(used));
+  });
 });
 
 describe("确认卡片与键盘", () => {

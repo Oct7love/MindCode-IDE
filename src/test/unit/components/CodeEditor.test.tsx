@@ -10,6 +10,8 @@ type Listener = () => void;
 
 interface FakeModel {
   uri: { toString: () => string };
+  getLineMaxColumn: (line: number) => number;
+  getValueInRange: (range: { startLineNumber: number }) => string;
   getValue: () => string;
   setValue: (v: string) => void;
   isDisposed: () => boolean;
@@ -45,6 +47,7 @@ interface EditorHarness {
   editor: FakeEditor;
   contentListeners: Listener[];
   saveHandler: (() => void) | null;
+  fireInlineEdit: () => void;
   fireUserEdit: (next: string) => void;
   fireSave: () => void;
 }
@@ -58,6 +61,8 @@ function createFakeModel(initial: string): FakeModel {
   const address = `inmemory://model/${++modelCount}`;
   return {
     uri: { toString: () => address },
+    getLineMaxColumn: (line) => value.split("\n")[line - 1].length + 1,
+    getValueInRange: (range) => value.split("\n")[range.startLineNumber - 1],
     getValue: () => value,
     setValue: (v: string) => {
       value = v;
@@ -101,6 +106,7 @@ vi.mock("monaco-editor", () => {
         const contentListeners: Listener[] = [];
         let model = createFakeModel(opts?.value || "");
         let saveHandler: (() => void) | null = null;
+        let inlineEditHandler: (() => void) | null = null;
         const editor: FakeEditor = {
           getValue: () => model.getValue(),
           setValue: (v: string) => {
@@ -124,6 +130,7 @@ vi.mock("monaco-editor", () => {
             if (key === KeyMod.CtrlCmd + KeyCode.KeyS || key === (KeyMod.CtrlCmd | KeyCode.KeyS)) {
               saveHandler = cb;
             }
+            if (key === (KeyMod.CtrlCmd | KeyCode.KeyK)) inlineEditHandler = cb;
           },
           addAction: vi.fn(),
           updateOptions: vi.fn(),
@@ -147,6 +154,7 @@ vi.mock("monaco-editor", () => {
           fireSave: () => {
             saveHandler?.();
           },
+          fireInlineEdit: () => inlineEditHandler?.(),
         };
         return editor;
       }),
@@ -181,8 +189,19 @@ vi.mock("../../../renderer/services/completionService", () => ({
   completionService: { getCompletion: vi.fn(), cancel: vi.fn() },
 }));
 
+/** 行内 AI 编辑的界面另有测试；这里只看编辑器把什么交给它、接受之后写到哪里 */
+const widget = vi.hoisted(() => ({
+  props: null as null | {
+    selectedCode: string;
+    onApply: (code: string) => void;
+    onAsk: (prompt: string, callbacks: object) => () => void;
+  },
+}));
 vi.mock("../../../renderer/components/InlineEditWidget", () => ({
-  InlineEditWidget: () => null,
+  InlineEditWidget: (props: NonNullable<typeof widget.props>) => {
+    widget.props = props;
+    return <div data-testid="inline-edit" />;
+  },
 }));
 
 vi.mock("../../../renderer/utils/logger", () => ({
@@ -501,5 +520,47 @@ describe("CodeEditor 行内补全开关", () => {
     render(<CodeEditor file={{ path: "/ws/A.ts", content: "A" }} onContentChange={vi.fn()} />);
     expect(registerGhostText).toHaveBeenCalledTimes(1);
     completionAvailable.value = false;
+  });
+});
+
+describe("行内 AI 编辑写回哪里", () => {
+  const A = { path: "/ws/A.ts", content: "const a = 1;\nconst b = 2;" };
+  const openWidget = async (): Promise<ReturnType<typeof render>> => {
+    const view = render(<CodeEditor file={A} />);
+    await act(async () => void (await Promise.resolve()));
+    act(() => harness.current!.fireInlineEdit());
+    return view;
+  };
+
+  beforeEach(() => {
+    harness.current = null;
+    widget.props = null;
+    vi.spyOn(window, "alert").mockImplementation(() => undefined);
+  });
+
+  it("没有选中内容时改当前行，接受后写回那一段并关闭", async () => {
+    const { queryByTestId } = await openWidget();
+    expect(widget.props?.selectedCode).toBe("const a = 1;");
+    act(() => widget.props!.onApply("const a = 9;"));
+    const [, edits] = harness.current!.editor.executeEdits.mock.calls[0];
+    expect(edits[0]).toMatchObject({ text: "const a = 9;", range: { startLineNumber: 1 } });
+    expect(queryByTestId("inline-edit")).toBeNull();
+  });
+
+  it("那一段在等待期间被改过：不写入，说明原因，结果还留着", async () => {
+    const { queryByTestId } = await openWidget();
+    act(() => harness.current!.fireUserEdit("// 新加一行\nconst a = 1;\nconst b = 2;"));
+    act(() => widget.props!.onApply("const a = 9;"));
+    expect(harness.current!.editor.executeEdits).not.toHaveBeenCalled();
+    expect(window.alert).toHaveBeenCalledTimes(1);
+    expect(queryByTestId("inline-edit")).toBeTruthy();
+  });
+
+  it("切到别的文件就关掉，结果不会写进别的文件", async () => {
+    const { rerender, queryByTestId } = await openWidget();
+    rerender(<CodeEditor file={{ path: "/ws/B.ts", content: "B" }} />);
+    await act(async () => void (await Promise.resolve()));
+    expect(queryByTestId("inline-edit")).toBeNull();
+    expect(harness.current!.editor.executeEdits).not.toHaveBeenCalled();
   });
 });

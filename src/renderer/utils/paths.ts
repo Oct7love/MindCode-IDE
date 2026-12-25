@@ -1,11 +1,13 @@
-/**
- * 路径的显示用拆分：文件名，以及相对工作区的目录（不在工作区里就给完整目录）。
- * 同时认 / 与 \，Windows 路径也适用。
- */
+/** 按目录拆开。以 / 开头的路径里，反斜杠是文件名的一部分，不能当成分隔符 */
+export function pathSegments(path: string): string[] {
+  return path.split(path.startsWith("/") ? "/" : /[/\\]/);
+}
+
+/** 路径的显示用拆分：文件名，以及相对工作区的目录（不在工作区里就给完整目录） */
 export function splitPath(path: string, root?: string | null): { name: string; dir: string } {
-  const parts = path.split(/[/\\]/);
+  const parts = pathSegments(path);
   const name = parts.pop() || path;
-  const rootParts = root ? root.split(/[/\\]/).filter(Boolean) : [];
+  const rootParts = root ? pathSegments(root).filter(Boolean) : [];
   const dirParts = parts.filter(Boolean);
   const inside = rootParts.length > 0 && rootParts.every((part, i) => dirParts[i] === part);
   return { name, dir: inside ? dirParts.slice(rootParts.length).join("/") : parts.join("/") };

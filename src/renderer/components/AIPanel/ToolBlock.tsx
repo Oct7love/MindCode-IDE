@@ -8,7 +8,7 @@ import { highlightCode, getLanguageFromPath } from "../MarkdownRenderer";
 import { McIcons } from "../McIcons";
 import { toolIcon, toolLabel } from "./aiIcons";
 import { useFileStore } from "../../stores";
-import { resolveWorkspacePath } from "../../utils/paths";
+import { pathSegments, resolveWorkspacePath } from "../../utils/paths";
 import { revealHidden } from "../../utils/revealHidden";
 import { StatusMark } from "./StatusMark";
 import { ToolConfirmCard, type ToolConfirm } from "./ToolConfirmCard";
@@ -43,7 +43,7 @@ interface ToolBlockProps {
 function describeCwd(dir: string, root: string | null): string {
   if (!root) return dir;
   const segments = (path: string): string[] =>
-    path.split(/[/\\]/).filter((part) => part && part !== ".");
+    pathSegments(path).filter((part) => part && part !== ".");
   const base = segments(root);
   const parts = segments(dir);
   const inside = base.every((part, i) => parts[i] === part) && !parts.includes("..");
