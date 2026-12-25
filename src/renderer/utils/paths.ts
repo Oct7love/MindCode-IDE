@@ -10,3 +10,14 @@ export function splitPath(path: string, root?: string | null): { name: string; d
   const inside = rootParts.length > 0 && rootParts.every((part, i) => dirParts[i] === part);
   return { name, dir: inside ? dirParts.slice(rootParts.length).join("/") : parts.join("/") };
 }
+
+/**
+ * 模型给的路径常是相对的，按工作区根解析；绝对路径（含 Windows 盘符）原样返回。
+ * 执行工具和界面上的显示都用它：两处各算各的，确认时看到的就可能不是真正执行的位置。
+ */
+export function resolveWorkspacePath(path: string, root: string | null | undefined): string {
+  if (!root) return path;
+  if (!path) return root;
+  if (path.startsWith("/") || /^[a-zA-Z]:[/\\]/.test(path)) return path;
+  return `${root}/${path}`.replace(/\\/g, "/");
+}

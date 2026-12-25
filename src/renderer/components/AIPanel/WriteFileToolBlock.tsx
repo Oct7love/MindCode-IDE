@@ -7,7 +7,7 @@ import React, { memo, useEffect, useMemo, useState } from "react";
 import { useFileStore, type ToolCallStatus } from "../../stores";
 import { agentToolService } from "../../services/agentToolService";
 import { diffLines } from "../../utils/lineDiff";
-import { splitPath } from "../../utils/paths";
+import { resolveWorkspacePath, splitPath } from "../../utils/paths";
 import { revealHidden } from "../../utils/revealHidden";
 import { DiffStat, DiffView } from "../diff/DiffView";
 import { McIcons } from "../McIcons";
@@ -19,14 +19,6 @@ import { declinedLabel } from "./toolSteps";
 
 /** 写入之前的内容 */
 type Before = { kind: "loading" | "new" | "unknown" } | { kind: "text"; text: string };
-
-/** 相对路径按工作区根解析；绝对路径（含 Windows 盘符）原样返回 */
-function resolveWorkspacePath(filePath: string, workspaceRoot: string | null): string {
-  if (!workspaceRoot || filePath.startsWith("/") || /^[a-zA-Z]:[/\\]/.test(filePath)) {
-    return filePath;
-  }
-  return `${workspaceRoot}/${filePath}`.replace(/\\/g, "/");
-}
 
 /** 还没写：磁盘上的就是。文件不存在和读不出来要分开，不能把读不出来的当成新文件 */
 async function readFromDisk(path: string): Promise<Before> {

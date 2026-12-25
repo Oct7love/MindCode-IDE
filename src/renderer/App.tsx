@@ -6,7 +6,8 @@ import "./styles/markdown.css";
 import "./styles/editor.css";
 import CodeEditor from "./components/CodeEditor";
 import { CommandPalette, type CommandPaletteMode } from "./components/CommandPalette";
-import { FileContextMenu, InputDialog, ConfirmDialog } from "./components/FileContextMenu";
+import { FileContextMenu } from "./components/FileContextMenu";
+import { ConfirmDialog, InputDialog } from "./components/Dialogs";
 import { GitPanel } from "./components/GitPanel";
 import { AIPanel } from "./components/AIPanel";
 import { requestAIInputFocus, startFreshConversation } from "./components/AIPanel/newConversation";
@@ -793,6 +794,7 @@ const App: React.FC = () => {
         isOpen={fileOps.confirmDialog.isOpen}
         title={fileOps.confirmDialog.title}
         message={fileOps.confirmDialog.message}
+        subject={fileOps.confirmDialog.subject}
         confirmText="删除"
         danger={true}
         onConfirm={fileOps.confirmDialog.onConfirm}

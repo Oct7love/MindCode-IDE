@@ -9,6 +9,7 @@
  * 5. 智能重试 - 临时失败自动重试
  */
 
+import { resolveWorkspacePath } from "../utils/paths";
 import { isToolCallBlocked } from "../../core/ai/tools/schemas";
 import { getLSPClient } from "../../core/lsp/client";
 import type { DocumentSymbol } from "../../core/lsp/types";
@@ -203,9 +204,7 @@ export class AgentToolService {
   // ==================== Private Methods ====================
 
   private resolvePath(p: string): string {
-    if (!p) return this.workspaceRoot || "";
-    if (p.match(/^[a-zA-Z]:[/\\]/) || p.startsWith("/")) return p;
-    return this.workspaceRoot ? `${this.workspaceRoot}/${p}`.replace(/\\/g, "/") : p;
+    return resolveWorkspacePath(p, this.workspaceRoot);
   }
 
   private async createCheckpoint(path: string): Promise<string | undefined> {

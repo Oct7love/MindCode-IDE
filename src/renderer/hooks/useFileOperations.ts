@@ -25,7 +25,9 @@ interface InputDialogState {
 interface ConfirmDialogState {
   isOpen: boolean;
   title: string;
+  /** 其中的 {subject} 由对话框换成下面的名字 */
   message: string;
+  subject: string;
   onConfirm: () => void;
 }
 
@@ -58,6 +60,7 @@ export function useFileOperations(
     isOpen: false,
     title: "",
     message: "",
+    subject: "",
     onConfirm: () => {},
   });
 
@@ -172,7 +175,8 @@ export function useFileOperations(
       setConfirmDialog({
         isOpen: true,
         title: "确认删除",
-        message: `确定要删除${isFolder ? "文件夹" : "文件"} "${name}" 吗？此操作不可撤销。`,
+        message: `确定要删除${isFolder ? "文件夹" : "文件"} {subject} 吗？此操作不可撤销。`,
+        subject: name,
         onConfirm: async () => {
           if (!window.mindcode?.fs) return;
           const result = await window.mindcode.fs.delete(path);

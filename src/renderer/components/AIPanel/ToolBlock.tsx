@@ -8,6 +8,7 @@ import { highlightCode, getLanguageFromPath } from "../MarkdownRenderer";
 import { McIcons } from "../McIcons";
 import { toolIcon, toolLabel } from "./aiIcons";
 import { useFileStore } from "../../stores";
+import { resolveWorkspacePath } from "../../utils/paths";
 import { revealHidden } from "../../utils/revealHidden";
 import { StatusMark } from "./StatusMark";
 import { ToolConfirmCard, type ToolConfirm } from "./ToolConfirmCard";
@@ -36,19 +37,18 @@ interface ToolBlockProps {
 }
 
 /**
- * 命令在哪个目录里执行。只把明显在工作区里的写短，其余（带 .. 的、工作区外的）照模型给的原样写：
- * 替用户换算出来的结果，遇到符号链接会和系统实际进入的目录不一样。
+ * 命令在哪个目录里执行，dir 是真正传给执行的那个路径。明显在工作区里的写成相对路径，其余写完整路径。
+ * 带 .. 的不替用户换算：遇到符号链接，算出来的会和系统实际进入的目录不一样。
  */
-function describeCwd(cwd: string, root: string | null): string {
-  if (!root) return cwd;
-  // 反斜杠只在 Windows 上是分隔符，在别的系统上是文件名的一部分
-  const slashes = (path: string): string =>
-    /^[a-zA-Z]:/.test(root) ? path.replace(/\\/g, "/") : path;
-  const base = slashes(root).replace(/\/+$/, "");
-  const dir = slashes(cwd).replace(/(?<=.)\/+$/, "");
-  if (!cwd || dir === "." || dir === base) return base.split("/").pop() || base;
-  const inside = dir.startsWith(`${base}/`) && !dir.split("/").includes("..");
-  return inside ? dir.slice(base.length + 1) : cwd;
+function describeCwd(dir: string, root: string | null): string {
+  if (!root) return dir;
+  const segments = (path: string): string[] =>
+    path.split(/[/\\]/).filter((part) => part && part !== ".");
+  const base = segments(root);
+  const parts = segments(dir);
+  const inside = base.every((part, i) => parts[i] === part) && !parts.includes("..");
+  if (!inside) return dir;
+  return parts.slice(base.length).join("/") || base[base.length - 1];
 }
 
 /** 展开后显示的参数：写文件的正文另起一节显示，这里只留占位 */
@@ -102,7 +102,9 @@ export const ToolBlock: React.FC<ToolBlockProps> = memo(
     if (confirm) {
       const command = name === "terminal_execute" ? argStr(args.command) : "";
       if (command) {
-        const cwd = revealHidden(describeCwd(argStr(args.cwd), workspaceRoot));
+        const cwd = revealHidden(
+          describeCwd(resolveWorkspacePath(argStr(args.cwd), workspaceRoot), workspaceRoot),
+        );
         return (
           <ToolConfirmCard confirm={confirm} title="请求运行命令" allowLabel="运行命令">
             {cwd && (

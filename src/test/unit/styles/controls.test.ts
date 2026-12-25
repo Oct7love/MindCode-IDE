@@ -49,4 +49,19 @@ describe("通用控件", () => {
       ),
     ).toContain("var(--mc-text-secondary)");
   });
+
+  it("命令面板：快捷键靠右，列表与输入行之间留 6px", () => {
+    const palette = "src/renderer/components/CommandPalette.css";
+    expect(rule(palette, ".command-palette-item > .mc-kbd")).toContain("margin-left: auto");
+    expect(rule(palette, ".command-palette-list")).toContain("padding: var(--mc-space-1-5)");
+  });
+
+  it("对话框没有毛玻璃：宽 380、圆角 10、内边距 20", () => {
+    const dialogs = "src/renderer/components/Dialogs.css";
+    expect(readText(dialogs)).not.toContain("blur");
+    const box = rule(dialogs, ".dialog");
+    expect(box).toContain("width: 380px");
+    expect(box).toContain("border-radius: var(--mc-radius-xl)");
+    expect(box).toContain("padding: var(--mc-space-5)");
+  });
 });
