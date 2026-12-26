@@ -73,6 +73,18 @@ describe("编码跟着原来的文件", () => {
     expect(disk[FILE]).toEqual({ data: "// 旧\n", encoding });
   });
 
+  it.each(["gbk", "utf8"])(
+    "原来的内容里有读不出来的字符时一个字节都不写：编码认错了，手里的内容已经残缺，写回去和撤销都会毁掉它（当成 %s）",
+    async (encoding) => {
+      disk[FILE] = { data: "/* Copyright \uFFFD 2010 */\nint x;\n", encoding };
+      const result = await write("/* Copyright \uFFFD 2010 */\nint y;\n");
+      expect(result.success).toBe(false);
+      expect(result.error).toContain("没有写入");
+      expect(writeFile).not.toHaveBeenCalled();
+      expect(agentToolService.getCheckpoints()).toEqual([]);
+    },
+  );
+
   it("原来的编码存不下新内容时不写，说明原因，文件保持原样，也不留待确认的修改", async () => {
     disk[FILE] = { data: "// 旧\n", encoding: "gbk" };
     const result = await write("// 好了 \u{1F389}\n");

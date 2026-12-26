@@ -4,7 +4,7 @@
  */
 import React from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { AssistantMessage } from "../../../renderer/components/AIPanel/AssistantMessage";
 import { agentToolService } from "../../../renderer/services/agentToolService";
 import { useFileStore } from "../../../renderer/stores";
@@ -88,6 +88,30 @@ describe("应用代码块", () => {
     await card("请求写入文件");
     fireEvent.click(screen.getByRole("button", { name: "允许写入" }));
     await waitFor(() => expect(disk["/ws/src/b.ts"]).toBe("更新的"));
+  });
+
+  it("等着决定的时候打开了另一个项目：卡片收走，不会写进新项目里同名的文件", async () => {
+    show("修改 `src/b.ts`：\n\n```ts\n新\n```\n");
+    fireEvent.click(screen.getByRole("button", { name: "应用" }));
+    await card("请求写入文件");
+    act(() => useFileStore.setState({ workspaceRoot: "/other" }));
+    expect(screen.queryByRole("group", { name: "请求写入文件" })).toBeNull();
+    expect(await screen.findByRole("button", { name: "应用" })).toBeTruthy();
+    expect(writeFile).not.toHaveBeenCalled();
+  });
+
+  it("回复还没写完时没有“应用”：代码可能只收到一半；写完才出现", () => {
+    const reply = (isGenerating: boolean): React.ReactElement => (
+      <AssistantMessage
+        message={{ id: "a1", role: "assistant", content: "```ts\nconst x = 1;\n```\n" }}
+        isLast
+        isGenerating={isGenerating}
+      />
+    );
+    const { rerender } = render(reply(true));
+    expect(screen.queryByRole("button", { name: "应用" })).toBeNull();
+    rerender(reply(false));
+    expect(screen.getByRole("button", { name: "应用" })).toBeTruthy();
   });
 
   it("没打开项目时只在编辑器里打开预览，不写盘", () => {

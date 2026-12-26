@@ -124,6 +124,11 @@ export const AssistantMessage: React.FC<AssistantMessageProps> = memo(
     /** 点了代码块的“应用”：先看差异再决定写不写（见 ApplyCode） */
     const [applyRequest, setApplyRequest] = useState<ApplyRequest | null>(null);
     const applyRef = useRef<ApplyRequest | null>(null);
+    // 换了项目就收走：路径是相对原来那个项目的，留着会写进新项目里同名的文件
+    useEffect(() => {
+      applyRef.current?.settle(false);
+      setApplyRequest(null);
+    }, [workspaceRoot]);
 
     // 返回有没有写进去；同一条回复里再点另一段时，上一段就不写了
     const handleApplyCode = useCallback(
@@ -366,7 +371,8 @@ export const AssistantMessage: React.FC<AssistantMessageProps> = memo(
                     <MarkdownRenderer
                       content={bodyText}
                       onOpenInEditor={handleOpenInEditor}
-                      onApplyCode={handleApplyCode}
+                      // 还没写完时不给：代码块可能只收到一半，应用的会是半截
+                      onApplyCode={isGenerating ? undefined : handleApplyCode}
                       onPreviewCode={handlePreviewCode}
                     />
                     {message.isStreaming && <span className="streaming-cursor" />}

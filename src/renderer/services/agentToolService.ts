@@ -72,6 +72,9 @@ export interface CheckpointEntry {
   timestamp: number;
 }
 
+/** 解码时遇到不认识的字节，会换成这个字符 */
+const UNREADABLE = "\uFFFD";
+
 /** 换行符换成和原来的文件一样的 */
 function withLineEndingsOf(original: string, content: string): string {
   const all = original.match(/\n/g)?.length ?? 0;
@@ -294,6 +297,15 @@ export class AgentToolService {
     }
 
     const { originalContent, encoding } = original;
+    // 有读不出来的字符，说明编码认错了，手里的“原内容”已经残缺：写进去会毁掉文件，撤销也还原不了。一个字节都不能写
+    if (originalContent.includes(UNREADABLE)) {
+      this.checkpoints.delete(original.id);
+      return {
+        success: false,
+        error:
+          "没有写入：这个文件的编码认不准，有些字符读不出来，改写会损坏它。先把它转成 UTF-8 再改",
+      };
+    }
     const text = withLineEndingsOf(originalContent, content);
     const result = await this.put(path, text, encoding);
     // GBK 这类编码存不下所有字符，存不下的会悄悄变成问号：读回来对一遍，对不上就恢复原样
