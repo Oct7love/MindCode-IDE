@@ -113,9 +113,10 @@
   padding: 0 var(--mc-space-3);
 }
 
+/* 盖一层而不是换底色：别的主题里浮起的底色和这一行本来的底色是同一个 */
 .diff-fold:hover,
 .diff-more:hover {
-  background: var(--mc-bg-elevated);
+  background-image: linear-gradient(var(--mc-bg-hover), var(--mc-bg-hover));
   color: var(--mc-text-secondary);
 }
 

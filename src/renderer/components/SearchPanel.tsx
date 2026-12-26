@@ -378,7 +378,7 @@ export const SearchPanel: React.FC<Props> = ({ workspacePath, onOpenFile }) => {
                     <span className="search-match-line">{m.line}</span>
                     <span className="search-match-text">
                       {highlight(
-                        excerpt(m.text.trim(), searchedQuery),
+                        excerpt(m.text.trim(), searchedQuery, caseSensitive),
                         searchedQuery,
                         caseSensitive,
                       )}

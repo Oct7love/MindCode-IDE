@@ -21,6 +21,12 @@ describe("excerpt", () => {
     expect(excerpt("没有这个词", "dueAt")).toBe("没有这个词");
   });
 
+  it("区分大小写时从真正命中的那一处开始，不停在前面大小写不同的词上", () => {
+    const line = "type DueAt = number; // 任务的截止时间，见 formatDue(dueAt)";
+    expect(excerpt(line, "dueAt", true)).toMatch(/^….{0,12}dueAt\)$/);
+    expect(excerpt(line, "dueAt", false).startsWith("type DueAt")).toBe(true);
+  });
+
   it("不分大小写；很长的一行只留一段", () => {
     expect(excerpt(`${"x".repeat(60)} DUEAT`, "dueat")).toContain("DUEAT");
     expect(excerpt(`a ${"y".repeat(500)}`, "a").length).toBeLessThanOrEqual(160);
