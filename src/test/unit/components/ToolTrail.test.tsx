@@ -68,6 +68,17 @@ describe("ToolTrail", () => {
     expect(all.container.querySelector(".tool-status--failed")).toBeTruthy();
   });
 
+  it("有一步被拒绝时，收起的那一行也看得出来：不打勾，写明几步已拒绝", () => {
+    const calls = [read(1), read(2), read(3, { status: "failed", error: "用户取消" })];
+    const { container } = render(<ToolTrail calls={calls} active={false} />);
+    expect(summary().getAttribute("aria-label")).toBe(
+      "已执行 2 步 · 读取 f1.ts、读取 f2.ts，1 步已拒绝",
+    );
+    expect(screen.getByText("1 步已拒绝")).toBeTruthy();
+    expect(container.querySelector(".tool-status--success")).toBeNull();
+    expect(container.querySelector(".tool-status--declined")).toBeTruthy();
+  });
+
   it("写文件不收进汇总，前后的步骤各自成组", () => {
     const write: ToolCallStatus = {
       id: "w",

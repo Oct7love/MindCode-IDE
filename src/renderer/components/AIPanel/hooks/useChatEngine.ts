@@ -203,11 +203,9 @@ export function useChatEngine(options: ChatEngineOptions) {
     setLoading,
     streamingText,
     setStreamingText,
-    appendStreamingText,
     contexts,
     thinkingText,
     setThinkingText,
-    appendThinkingText,
     isThinking,
     setIsThinking,
     updateLastMessage,
@@ -231,6 +229,8 @@ export function useChatEngine(options: ChatEngineOptions) {
 
   const runRef = useRef<Run | null>(null);
   const lastConversationIdRef = useRef<string | null>(null);
+  /** 收到了、还没显示出来的原文；null 表示没有 */
+  const unshown = useRef<string | null>(null);
 
   const startRun = useCallback((conversationId: string): Run => {
     runRef.current?.cancel?.();
@@ -280,7 +280,7 @@ export function useChatEngine(options: ChatEngineOptions) {
     (run: Run): void => {
       const reply = currentReply(run);
       if (!reply) return;
-      const { text, thinking } = splitThinking(run.text);
+      const { text, thinking } = splitThinking(run.text, false);
       const kept = text || reply.content;
       updateLastMessage(
         kept ? `${kept}\n\n[已停止]` : "[已停止]",
@@ -302,6 +302,7 @@ export function useChatEngine(options: ChatEngineOptions) {
   const abandonRun = useCallback(
     (run: Run): void => {
       runRef.current = null;
+      unshown.current = null;
       if (!run.done && !run.stopped) {
         closeInterrupted(run);
         setLoading(false);
@@ -327,125 +328,40 @@ export function useChatEngine(options: ChatEngineOptions) {
     lastConversationIdRef.current = activeConversationId;
   }, [activeConversationId, abandonRun]);
 
-  // Thinking 标签解析状态（传统模式）
-  const thinkingStateRef = useRef({ isInThinking: false, buffer: "" });
-
-  // Thinking UI 流式解析状态（新模式）
-  const thinkingUIBufferRef = useRef("");
-
-  // 处理流式 token，解析 <thinking> 标签
-  // 核心原则：尽可能快速输出内容，只缓冲可能是标签的部分
-  const handleStreamToken = useCallback(
-    (token: string) => {
-      const state = thinkingStateRef.current;
-      state.buffer += token;
-
-      // 调试日志
-      log.debug(
-        "ThinkingParser token:",
-        JSON.stringify(token.slice(0, 50)),
-        "isInThinking:",
-        state.isInThinking,
-        "bufferLen:",
-        state.buffer.length,
-      );
-
-      // 循环处理 buffer 直到无法继续
-      let processing = true;
-      while (processing) {
-        processing = false;
-
-        if (!state.isInThinking) {
-          // === 未在思考模式 ===
-          const startIdx = state.buffer.indexOf("<thinking>");
-          if (startIdx !== -1) {
-            // 找到完整的开始标签
-            log.debug("ThinkingParser >>> ENTER thinking mode");
-            const before = state.buffer.slice(0, startIdx);
-            if (before) appendStreamingText(before);
-            state.isInThinking = true;
-            setIsThinking(true);
-            state.buffer = state.buffer.slice(startIdx + 10);
-            processing = true;
-          } else {
-            // 检查是否有部分 <thinking> 标签
-            // 只需要保留最后可能是标签开头的部分
-            const partialMatch = state.buffer.match(
-              /<(?:t(?:h(?:i(?:n(?:k(?:i(?:n(?:g)?)?)?)?)?)?)?)?$/,
-            );
-            if (partialMatch) {
-              // 有部分标签，输出前面的安全内容
-              const safeEnd = state.buffer.length - partialMatch[0].length;
-              if (safeEnd > 0) {
-                appendStreamingText(state.buffer.slice(0, safeEnd));
-                state.buffer = state.buffer.slice(safeEnd);
-              }
-              // 等待更多数据
-            } else {
-              // 没有部分标签，全部输出
-              appendStreamingText(state.buffer);
-              state.buffer = "";
-            }
-          }
-        } else {
-          // === 在思考模式中 ===
-          const endIdx = state.buffer.indexOf("</thinking>");
-          if (endIdx !== -1) {
-            // 找到完整的结束标签
-            log.debug("ThinkingParser <<< EXIT thinking mode, content length:", endIdx);
-            const thinkContent = state.buffer.slice(0, endIdx);
-            if (thinkContent) {
-              log.debug("ThinkingParser appendThinkingText:", thinkContent.slice(0, 100));
-              appendThinkingText(thinkContent);
-            }
-            state.isInThinking = false;
-            setIsThinking(false);
-            state.buffer = state.buffer.slice(endIdx + 11);
-            processing = true;
-          } else {
-            // 检查是否有部分 </thinking> 标签
-            const partialMatch = state.buffer.match(
-              /<(?:\/(?:t(?:h(?:i(?:n(?:k(?:i(?:n(?:g)?)?)?)?)?)?)?)?)?$/,
-            );
-            if (partialMatch) {
-              // 有部分结束标签，输出前面的思考内容
-              const safeEnd = state.buffer.length - partialMatch[0].length;
-              if (safeEnd > 0) {
-                log.debug(
-                  "ThinkingParser streaming thinking (partial end):",
-                  state.buffer.slice(0, safeEnd).slice(0, 50),
-                );
-                appendThinkingText(state.buffer.slice(0, safeEnd));
-                state.buffer = state.buffer.slice(safeEnd);
-              }
-              // 等待更多数据
-            } else {
-              // 没有部分标签，全部输出为思考内容
-              log.debug("ThinkingParser streaming thinking:", state.buffer.slice(0, 50));
-              appendThinkingText(state.buffer);
-              state.buffer = "";
-            }
-          }
-        }
-      }
+  /** 把已经收到的原文拆成正文和思考显示出来。来得再快，一帧也只显示一次 */
+  const showReply = useCallback(
+    (raw: string): void => {
+      const scheduled = unshown.current !== null;
+      unshown.current = raw;
+      if (scheduled) return;
+      setTimeout(() => {
+        if (unshown.current === null) return; // 这期间已经收尾了
+        const { text, thinking, open } = splitThinking(unshown.current, false);
+        unshown.current = null;
+        setStreamingText(text);
+        setThinkingText(thinking);
+        setIsThinking(open);
+      }, 16);
     },
-    [appendStreamingText, appendThinkingText, setIsThinking],
+    [setStreamingText, setThinkingText, setIsThinking],
   );
 
   // 重置思考状态
   const resetThinkingState = useCallback(() => {
-    thinkingStateRef.current = { isInThinking: false, buffer: "" };
+    unshown.current = null;
     setThinkingText("");
     setIsThinking(false);
   }, [setThinkingText, setIsThinking]);
 
   // === Thinking UI 模式相关 ===
 
-  // 处理 Thinking UI 流式 token
+  // Thinking UI 模式收到的原文
+  const thinkingUIBufferRef = useRef("");
+
+  // 处理 Thinking UI 流式输出（buffer 是到目前为止收到的全部）
   const handleThinkingUIToken = useCallback(
-    (token: string) => {
-      thinkingUIBufferRef.current += token;
-      const buffer = thinkingUIBufferRef.current;
+    (buffer: string) => {
+      thinkingUIBufferRef.current = buffer;
 
       // 尝试增量解析 JSON
       try {
@@ -1008,10 +924,10 @@ ${thinkingProtocol}`;
       const write = (target: Run, content: string, extra?: Partial<Message>): void => {
         if (isCurrent(target)) updateLastMessage(content, extra, target.conversationId);
       };
-      const receive = (target: Run, token: string, show: (token: string) => void): void => {
+      const receive = (target: Run, token: string, show: (raw: string) => void): void => {
         if (target.stopped || !isCurrent(target)) return;
         target.text += token;
-        if (isVisible(target)) show(token);
+        if (isVisible(target)) show(target.text);
       };
       /** 这次发送是否还应该处理结束 / 报错回调 */
       const accepts = (target: Run): boolean => isCurrent(target) && !target.stopped;
@@ -1075,7 +991,7 @@ ${thinkingProtocol}`;
             resetThinkingState();
             // 队列消息也使用智能路由后的模型
             const cleanup = window.mindcode?.ai?.chatStream?.(effectiveModel, queueApiMessages, {
-              onToken: (token: string) => receive(queued, token, handleStreamToken),
+              onToken: (token: string) => receive(queued, token, showReply),
               onComplete: (fullText: string) => {
                 if (!accepts(queued)) return;
                 const { text, thinking } = splitThinking(fullText);
@@ -1131,7 +1047,7 @@ ${thinkingProtocol}`;
                 {
                   onToken: (token) => {
                     responseText += token;
-                    receive(run, token, handleStreamToken);
+                    receive(run, token, showReply);
                   },
                   onToolCall: (calls) => {
                     log.debug("收到工具调用:", calls);
@@ -1180,7 +1096,7 @@ ${thinkingProtocol}`;
           }
 
           // 这一轮说的话跟着它的第一个调用走，正文留给最后的回答；之前各轮的调用都保留
-          const { text: note, thinking } = splitThinking(responseText);
+          const { text: note, thinking } = splitThinking(responseText, false);
           const previous = currentReply(run)?.toolCalls ?? [];
           // 界面按 id 更新状态、按 id 决定确认卡片出现在哪一步，所以整条回复里都不能重复。
           // 供应商给的 id 不保证这一点（每一轮从头数起，甚至一轮里就有重复的）
@@ -1293,7 +1209,7 @@ ${thinkingProtocol}`;
         addMessage({ role: "assistant", content: "", mode, isError: false }, run.conversationId);
         resetThinkingState();
         const cleanup = window.mindcode?.ai?.chatStream?.(effectiveModel, apiMessages, {
-          onToken: (token: string) => receive(run, token, handleStreamToken),
+          onToken: (token: string) => receive(run, token, showReply),
           onComplete: (fullText: string) => {
             if (!accepts(run)) return;
             const { text: cleanedText, thinking } = splitThinking(fullText);

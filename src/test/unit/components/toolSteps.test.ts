@@ -44,13 +44,25 @@ describe("summarizeSteps", () => {
     expect(summarizeSteps(calls)).toEqual({
       text: "已执行 2 步 · 读取 a.ts、运行 npm test 等",
       failed: 1,
+      declined: [],
     });
   });
 
-  it("用户拒绝或停止的步骤不算失败", () => {
-    const declined = { ...read("a.ts"), status: "failed" as const, error: "用户取消" };
-    const stopped = { ...read("b.ts"), status: "failed" as const, error: "已停止" };
-    expect(summarizeSteps([declined, stopped, read("c.ts")]).failed).toBe(0);
+  it("用户拒绝或停止的步骤没有执行过：不算进步数，也不算失败，单独写明", () => {
+    const not = (error: string, command: string): ToolCallStatus => ({
+      ...call("terminal_execute", { command }, "failed"),
+      error,
+    });
+    expect(summarizeSteps([read("c.ts"), not("用户取消", "rm x"), not("已停止", "ls")])).toEqual({
+      text: "已执行 1 步 · 读取 c.ts",
+      failed: 0,
+      declined: ["1 步已拒绝", "1 步已停止"],
+    });
+    expect(summarizeSteps([not("用户取消", "rm x"), not("用户取消", "rm y")])).toEqual({
+      text: "没有执行 · 运行 rm x、运行 rm y",
+      failed: 0,
+      declined: ["2 步已拒绝"],
+    });
   });
 
   it("很长的命令截断，Windows 路径也只取文件名，没有参数的工具只写名称", () => {

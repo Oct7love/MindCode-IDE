@@ -50,12 +50,25 @@ function describe(call: ToolCallStatus): string {
   return short ? `${toolVerb(call.name)} ${short}` : toolVerb(call.name);
 }
 
-export function summarizeSteps(calls: ToolCallStatus[]): { text: string; failed: number } {
-  const finished = calls.filter((c) => c.status === "success" || c.status === "failed");
-  const actions = [...new Set(calls.map(describe))];
-  const listed = actions.slice(0, 2).join("、");
+interface StepSummary {
+  text: string;
+  /** 出错的步数 */
+  failed: number;
+  /** 用户没让执行的，例如“1 步已拒绝”；没有就是空的 */
+  declined: string[];
+}
+
+export function summarizeSteps(calls: ToolCallStatus[]): StepSummary {
+  const allowed = calls.filter((c) => !declinedLabel(c));
+  const finished = allowed.filter((c) => c.status === "success" || c.status === "failed");
+  const actions = [...new Set((allowed.length > 0 ? allowed : calls).map(describe))];
+  const listed = `${actions.slice(0, 2).join("、")}${actions.length > 2 ? " 等" : ""}`;
+  const labels = calls.map(declinedLabel).filter((label) => label !== null);
   return {
-    text: `已执行 ${finished.length} 步 · ${listed}${actions.length > 2 ? " 等" : ""}`,
-    failed: calls.filter((c) => c.status === "failed" && !declinedLabel(c)).length,
+    text: `${allowed.length > 0 ? `已执行 ${finished.length} 步` : "没有执行"} · ${listed}`,
+    failed: allowed.filter((c) => c.status === "failed").length,
+    declined: [...new Set(labels)].map(
+      (label) => `${labels.filter((l) => l === label).length} 步${label}`,
+    ),
   };
 }

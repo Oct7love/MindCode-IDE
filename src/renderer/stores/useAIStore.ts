@@ -173,9 +173,7 @@ interface AIActions {
   clearContexts: () => void;
   setLoading: (loading: boolean) => void;
   setStreamingText: (text: string) => void;
-  appendStreamingText: (text: string) => void;
   setThinkingText: (text: string) => void;
-  appendThinkingText: (text: string) => void;
   setIsThinking: (thinking: boolean) => void;
   setPinned: (pinned: boolean) => void;
   createConversation: () => string;
@@ -220,38 +218,6 @@ interface AIActions {
 }
 
 const DEFAULT_MODEL = DEFAULT_CHAT_MODEL;
-
-// 流式文本缓冲区：批量刷入 zustand state（16ms ≈ 60fps），避免逐 token 触发 React 重渲染
-let _streamBuf = "";
-let _thinkBuf = "";
-let _flushTimer: ReturnType<typeof setTimeout> | null = null;
-
-function cancelFlush(): void {
-  if (_flushTimer) {
-    clearTimeout(_flushTimer);
-    _flushTimer = null;
-  }
-}
-
-function scheduleFlush(): void {
-  if (_flushTimer) return;
-  _flushTimer = setTimeout(() => {
-    _flushTimer = null;
-    const state = useAIStore.getState();
-    const updates: Partial<AIState> = {};
-    if (_streamBuf) {
-      updates.streamingText = state.streamingText + _streamBuf;
-      _streamBuf = "";
-    }
-    if (_thinkBuf) {
-      updates.thinkingText = state.thinkingText + _thinkBuf;
-      _thinkBuf = "";
-    }
-    if (Object.keys(updates).length > 0) {
-      useAIStore.setState(updates);
-    }
-  }, 16);
-}
 
 const defaultConversation: Conversation = {
   id: "1",
@@ -303,24 +269,8 @@ export const useAIStore = create<AIState & AIActions>((set, get) => {
     clearContexts: () => set({ contexts: [] }),
 
     setLoading: (isLoading) => set({ isLoading }),
-    setStreamingText: (streamingText) => {
-      _streamBuf = "";
-      cancelFlush();
-      set({ streamingText });
-    },
-    appendStreamingText: (text) => {
-      _streamBuf += text;
-      scheduleFlush();
-    },
-    setThinkingText: (thinkingText) => {
-      _thinkBuf = "";
-      cancelFlush();
-      set({ thinkingText });
-    },
-    appendThinkingText: (text) => {
-      _thinkBuf += text;
-      scheduleFlush();
-    },
+    setStreamingText: (streamingText) => set({ streamingText }),
+    setThinkingText: (thinkingText) => set({ thinkingText }),
     setIsThinking: (isThinking) => set({ isThinking }),
     setPinned: (isPinned) => set({ isPinned }),
 

@@ -51,7 +51,7 @@ const Step: React.FC<StepProps> = ({ call, confirm, onCopy }) => (
 
 const StepGroup: React.FC<ToolTrailProps> = ({ calls, active, confirm, onCopy }) => {
   const [open, setOpen] = useState(false);
-  const { text, failed } = summarizeSteps(calls);
+  const { text, failed, declined } = summarizeSteps(calls);
   // 正在执行或等着确认的那一步，不管排在哪里都要露在外面：确认卡片就在它上面，藏起来任务就卡死了
   const current = calls.find((c) => c.status === "running" || c.status === "pending");
   let visible: ToolCallStatus[] = [];
@@ -63,6 +63,7 @@ const StepGroup: React.FC<ToolTrailProps> = ({ calls, active, confirm, onCopy })
   if (active || current) status = "running";
   else if (failed === calls.length) status = "failed";
   else if (failed > 0) status = "warn";
+  else if (declined.length > 0) status = "declined";
 
   return (
     <div className={`tool-steps${open ? " expanded" : ""}`}>
@@ -70,7 +71,7 @@ const StepGroup: React.FC<ToolTrailProps> = ({ calls, active, confirm, onCopy })
         type="button"
         className="tool-steps-summary"
         aria-expanded={open}
-        aria-label={failed > 0 ? `${text}，${failed} 步失败` : text}
+        aria-label={[text, ...(failed > 0 ? [`${failed} 步失败`] : []), ...declined].join("，")}
         onClick={() => setOpen(!open)}
       >
         <StatusMark status={status} />
@@ -78,6 +79,7 @@ const StepGroup: React.FC<ToolTrailProps> = ({ calls, active, confirm, onCopy })
           {text}
         </span>
         {failed > 0 && <span className="tool-steps-failed">{failed} 步失败</span>}
+        {declined.length > 0 && <span className="tool-block-detail">{declined.join("、")}</span>}
         <McIcons.ChevronRight size={11} className="tool-compact-chevron" />
       </button>
       {visible.length > 0 && (

@@ -264,6 +264,47 @@ describe("多轮工具调用", () => {
     expect(last("A").toolCalls?.[0].note).toBeUndefined();
   });
 
+  it("模型忘了写结束标签时，回答仍然在正文里", async () => {
+    const hook = setup(true);
+    await send(hook, "问");
+    await act(async () => {
+      streams[0].cb.onToken("<thinking>\n先想想\n\n答案是 42。");
+      streams[0].cb.onComplete("");
+    });
+    expect(last("A").content).toContain("答案是 42。");
+    expect(last("A").thinkingContent).toBeUndefined();
+  });
+
+  it("想到一半就去调用工具：没写完的那段仍是思考，不当成对用户说的话", async () => {
+    const hook = setup(true);
+    await send(hook, "问");
+    await round(0, "<thinking>要先看文件", "t1", "a.ts");
+    await nextRequest(2);
+    expect(last("A").thinkingContent).toBe("要先看文件");
+    expect(last("A").toolCalls?.[0].note).toBeUndefined();
+  });
+
+  it("边收边显示：思考和正文分开；代码里提到标签时后面的话照常显示", async () => {
+    const hook = setup(true);
+    await send(hook, "问");
+    const shown = (): object => {
+      const { streamingText, thinkingText, isThinking } = useAIStore.getState();
+      return { streamingText, thinkingText, isThinking };
+    };
+    act(() => streams[0].cb.onToken("<thinking>想"));
+    await waitFor(() =>
+      expect(shown()).toEqual({ streamingText: "", thinkingText: "想", isThinking: true }),
+    );
+    act(() => streams[0].cb.onToken("好了</thinking>用 `<thinking>` 标签"));
+    await waitFor(() =>
+      expect(shown()).toEqual({
+        streamingText: "用 `<thinking>` 标签",
+        thinkingText: "想好了",
+        isThinking: false,
+      }),
+    );
+  });
+
   it("供应商每一轮都用同一个调用 id 时，各步的状态互不影响", async () => {
     const hook = setup(true);
     await send(hook, "问");
