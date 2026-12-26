@@ -446,6 +446,19 @@ describe("发给模型的历史", () => {
     expect(times("普通的问题")).toBe(1);
   });
 
+  it("历史从用户的第一句话开始：新对话开头的问候是界面自己写的，不发给模型", async () => {
+    const sent: { role: string; content: string }[][] = [];
+    window.mindcode.ai.chatStream = ((_m: string, messages: never, cb: Callbacks) => {
+      sent.push(messages);
+      return open(cb);
+    }) as never;
+    act(() => void useAIStore.getState().createConversation());
+    const hook = setup(false);
+    await send(hook, "第一个问题");
+    expect(sent[0].map((m) => m.role)).toEqual(["system", "user"]);
+    expect(sent[0][1].content).toBe("第一个问题");
+  });
+
   it("换过模型以后，旧回答里的“我是某某”不发；问身份时连以前问身份的话也不发", async () => {
     const sent: { role: string; content: string }[][] = [];
     window.mindcode.ai.chatStream = ((_m: string, messages: never, cb: Callbacks) => {

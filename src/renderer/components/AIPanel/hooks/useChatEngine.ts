@@ -119,15 +119,15 @@ export const containsModelIdentity = (text: string): boolean => {
 };
 
 /**
- * 发给模型的历史。两类消息不发：
+ * 发给模型的历史，从用户的第一句话开始（新对话开头的问候是界面自己写的）。两类消息不发：
  * - 正文为空的（只调用了工具就被停止、或没有内容的回复）：供应商会拒收空消息，整个对话就再也发不出去；
  * - 涉及模型身份的：换过模型以后，旧回答里的“我是某某”会让新模型认错自己。
  */
 const toChatHistory = (
   messages: Message[],
   askingIdentity: boolean,
-): { role: "user" | "assistant"; content: string }[] =>
-  messages
+): { role: "user" | "assistant"; content: string }[] => {
+  const history = messages
     .filter((m) => m.role !== "system" && m.content.trim() !== "")
     .filter((m) =>
       m.role === "assistant"
@@ -135,6 +135,9 @@ const toChatHistory = (
         : !(askingIdentity && isModelIdentityQuestion(m.content)),
     )
     .map((m) => ({ role: m.role as "user" | "assistant", content: m.content }));
+  const start = history.findIndex((m) => m.role === "user");
+  return start < 0 ? [] : history.slice(start);
+};
 
 // 生成模型身份信息后缀
 export const getModelInfoSuffix = (modelId: string, modelName: string): string => {
