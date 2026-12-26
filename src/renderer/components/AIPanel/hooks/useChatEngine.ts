@@ -790,6 +790,9 @@ ${thinkingProtocol}`;
             .join("\n\n") + `\n\n用户: ${userContent}`;
       }
 
+      // 历史要在加进这次的消息之前取：这次的消息最后单独附上，否则会发两遍
+      const messages = getCurrentConversation()?.messages ?? [];
+
       // 添加用户消息（包含图片）
       addMessage({
         role: "user",
@@ -801,8 +804,6 @@ ${thinkingProtocol}`;
       setLoading(true);
       setStreamingText("");
 
-      const conversation = getCurrentConversation();
-      const messages = conversation?.messages || [];
       let systemPrompt = getSystemPrompt();
       const modelInfo = MODELS.find((m) => m.id === model) || MODELS[0];
       const tools = getTools();
@@ -961,6 +962,7 @@ ${thinkingProtocol}`;
             const nextMsg = dequeueMessage();
             if (!nextMsg) return;
             const queued = startRun(finished.conversationId);
+            const earlier = getCurrentConversation()?.messages ?? [];
             addMessage({
               role: "user",
               content: nextMsg.content,
@@ -971,10 +973,9 @@ ${thinkingProtocol}`;
             setStreamingText("");
 
             const newSystemPrompt = getSystemPrompt();
-            const currentConv = getCurrentConversation();
             // 队列消息也需要检测是否是身份问题
             const queueAskingIdentity = isModelIdentityQuestion(nextMsg.content);
-            const newChatHistory = toChatHistory(currentConv?.messages ?? [], queueAskingIdentity);
+            const newChatHistory = toChatHistory(earlier, queueAskingIdentity);
             let queueFinalContent = nextMsg.content;
             if (nextMsg.contexts.length > 0) {
               queueFinalContent =

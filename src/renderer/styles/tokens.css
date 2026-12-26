@@ -27,6 +27,7 @@
   --mc-text-secondary: #a6adbc;
   --mc-text-muted: #858d9f;
   --mc-text-prose: #d4d8e4; /* AI 回复正文 */
+  --mc-editor-text: #d4d8e4; /* 编辑器里的代码；其他主题用它自己的颜色 */
   --mc-editor-line-number: #4b5263;
 
   /* 4. 1px 边框 */

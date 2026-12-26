@@ -72,6 +72,7 @@ export const MC_THEME_KEYS: readonly string[] = [
   "--mc-text-secondary",
   "--mc-text-muted",
   "--mc-text-prose",
+  "--mc-editor-text",
   "--mc-editor-line-number",
   "--mc-border-faint",
   "--mc-border-subtle",
@@ -259,6 +260,8 @@ export function createMcTokens(
     "--mc-text-secondary": secondary,
     "--mc-text-muted": muted,
     "--mc-text-prose": primary,
+    // 代码的颜色是主题的脸面：在编辑器底色上看得清就原样用，不跟着界面文字调亮
+    "--mc-editor-text": legible(designTokens["--color-text-primary"], [editor]),
     "--mc-editor-line-number": designTokens["--color-text-tertiary"],
     "--mc-border-faint": solidBorder ?? `rgba(${ink}, 0.045)`,
     "--mc-border-subtle": solidBorder ?? `rgba(${ink}, 0.06)`,

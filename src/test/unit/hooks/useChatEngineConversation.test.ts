@@ -417,6 +417,72 @@ describe("结构化思考模式", () => {
 });
 
 describe("发给模型的历史", () => {
+  it("这次的问题只发一遍：普通发送、带工具、排队的都一样", async () => {
+    const sent: { role: string; content: string }[][] = [];
+    const record = (messages: never, cb: Callbacks): (() => void) => {
+      sent.push(messages);
+      return open(cb);
+    };
+    Object.assign(window.mindcode.ai, {
+      chatStream: (_m: string, messages: never, cb: Callbacks) => record(messages, cb),
+      chatStreamWithTools: (_m: string, messages: never, _t: unknown, cb: Callbacks) =>
+        record(messages, cb),
+    });
+    const times = (question: string): number =>
+      sent.at(-1)!.filter((m) => m.role === "user" && m.content.includes(question)).length;
+
+    const hook = setup(true);
+    await send(hook, "带工具的问题");
+    expect(times("带工具的问题")).toBe(1);
+    act(() => void hook.result.current.handleSend("排队的问题"));
+    await act(async () => streams[0].cb.onComplete(""));
+    await waitFor(() => expect(sent).toHaveLength(2), { timeout: 2000 });
+    expect(times("排队的问题")).toBe(1);
+    expect(times("带工具的问题")).toBe(1);
+    hook.unmount();
+
+    act(() => useAIStore.setState({ isLoading: false }));
+    await send(setup(false), "普通的问题");
+    expect(times("普通的问题")).toBe(1);
+  });
+
+  it("换过模型以后，旧回答里的“我是某某”不发；问身份时连以前问身份的话也不发", async () => {
+    const sent: { role: string; content: string }[][] = [];
+    window.mindcode.ai.chatStream = ((_m: string, messages: never, cb: Callbacks) => {
+      sent.push(messages);
+      return open(cb);
+    }) as never;
+    const said = (role: "user" | "assistant", content: string): Message => ({
+      id: content,
+      role,
+      content,
+      timestamp: new Date(),
+    });
+    const history = [
+      said("user", "你是什么模型"),
+      said("assistant", "我是 GPT-4，由 OpenAI 开发的模型。"),
+      said("user", "闭包是什么"),
+      said("assistant", "闭包是函数和它能访问的变量。"),
+    ];
+    const ask = async (question: string): Promise<string[]> => {
+      useAIStore.setState((s) => ({
+        isLoading: false,
+        conversations: s.conversations.map((c) => (c.id === "A" ? { ...c, messages: history } : c)),
+      }));
+      const hook = setup(false);
+      await send(hook, question);
+      hook.unmount();
+      return sent
+        .at(-1)!
+        .slice(1, -1)
+        .map((m) => m.content);
+    };
+    expect(await ask("举个例子")).toEqual(
+      [history[0], history[2], history[3]].map((m) => m.content),
+    );
+    expect((await ask("你是什么模型")).filter((text) => /模型/.test(text))).toEqual([]);
+  });
+
   it("正文为空的旧回复不发：供应商会拒收空消息，整个对话就再也发不出去", async () => {
     const sent: { role: string; content: string }[][] = [];
     window.mindcode.ai.chatStream = ((_m: string, messages: never, cb: Callbacks) => {

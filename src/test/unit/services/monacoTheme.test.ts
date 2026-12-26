@@ -42,7 +42,8 @@ describe("buildMonacoTheme", () => {
   const dracula: Record<string, string> = {
     "--mc-bg-editor": "#282a36",
     "--mc-bg-overlay": "#343746",
-    "--mc-text-primary": "#f8f8f2",
+    "--mc-text-primary": "#ffffff",
+    "--mc-editor-text": "#f8f8f2",
     "--mc-text-secondary": "#6272a4",
     "--mc-editor-line-number": "#6272a4",
     "--mc-accent": "#bd93f9",

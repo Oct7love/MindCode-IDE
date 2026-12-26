@@ -87,6 +87,7 @@
 }
 
 .mc-filter:hover {
+  background: var(--mc-bg-hover);
   color: var(--mc-text-secondary);
 }
 

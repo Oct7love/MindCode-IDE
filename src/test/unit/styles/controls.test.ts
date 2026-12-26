@@ -31,6 +31,10 @@ describe("通用控件", () => {
     expect(danger).toContain("color: var(--mc-text-on-danger)");
   });
 
+  it("筛选按钮悬停时有底色，不只是文字变一点点深浅", () => {
+    expect(rule(CONTROLS, ".mc-filter:hover")).toContain("background: var(--mc-bg-hover)");
+  });
+
   it("按钮悬停是在自己的底色上叠一层悬停色：浅色主题里弹层与按钮同色，换成弹层的底色会看不出变化", () => {
     const hover = rule(CONTROLS, ".mc-button:hover");
     expect(hover).toContain("var(--mc-bg-hover)");

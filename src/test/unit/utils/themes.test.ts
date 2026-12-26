@@ -312,6 +312,20 @@ describe("createMcTokens", () => {
     expect(tooFaint).toEqual([]);
   });
 
+  it("编辑器里的代码保持主题自己的颜色：在编辑器底色上看得清就不动，不跟着界面文字一起调亮", () => {
+    const changed: string[] = [];
+    for (const t of themes) {
+      if (t.id === defaultThemeId) continue;
+      const mc = createMcTokens(t.designTokens, t.type);
+      const own = t.designTokens["--color-text-primary"];
+      const bg = mc["--mc-bg-editor"];
+      expect(contrast(mc["--mc-editor-text"], bg), t.id).toBeGreaterThanOrEqual(4.5);
+      if (contrast(own, bg) >= 4.5) expect(mc["--mc-editor-text"], t.id).toBe(own);
+      else changed.push(t.id);
+    }
+    expect(changed).not.toContain("solarized-dark");
+  });
+
   it("主题自己的强调色原样用在填充上，只有当文字用的那个会调整", () => {
     const solarized = createMcTokens(theme("solarized-light").designTokens, "light");
     const accent = theme("solarized-light").designTokens["--color-accent-primary"];

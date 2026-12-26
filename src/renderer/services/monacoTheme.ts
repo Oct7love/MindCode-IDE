@@ -186,7 +186,7 @@ export function buildMonacoTheme(read: (name: string) => string): DerivedMonacoT
     ["editor.background", background],
     ["editorGutter.background", background],
     ["minimap.background", background],
-    ["editor.foreground", hex("--mc-text-primary")],
+    ["editor.foreground", hex("--mc-editor-text")],
     ["editor.lineHighlightBackground", withAlpha(ink, 0.03)],
     ["editor.lineHighlightBorder", "#00000000"],
     ["editor.selectionBackground", selection],

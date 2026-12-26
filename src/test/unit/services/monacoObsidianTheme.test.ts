@@ -16,6 +16,7 @@ describe("Obsidian 编辑器配色", () => {
 
   it("行号、光标与变量一致；当前行行号用规格指定的 #9BA1B0", () => {
     same("editorLineNumber.foreground", "--mc-editor-line-number");
+    same("editor.foreground", "--mc-editor-text");
     same("editorCursor.foreground", "--mc-accent");
     expect(norm(colors["editorLineNumber.activeForeground"])).toBe("#9ba1b0");
   });
