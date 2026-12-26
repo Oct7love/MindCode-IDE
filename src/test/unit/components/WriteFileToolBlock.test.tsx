@@ -1,3 +1,4 @@
+import React from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import { WriteFileToolBlock } from "../../../renderer/components/AIPanel/WriteFileToolBlock";
@@ -44,6 +45,29 @@ describe("WriteFileToolBlock 从历史里打开时读取原内容", () => {
     renderBlock("src/utils/greet.ts");
     const diff = await screen.findByTestId("diff");
     await waitFor(() => expect(diff.getAttribute("data-old")).toBe("写入之前\n"));
+  });
+
+  it("同一个文件写过两次：各自对着自己那次写之前的内容，第一次的已经接受了就不拿第二次的顶替", async () => {
+    service.getCheckpoints.mockReturnValue([
+      { id: "cp2", filePath: "/ws/a.ts", originalContent: "一\n二\n", timestamp: 2 },
+    ]);
+    const block = (newContent: string, checkpointId: string): React.ReactElement => (
+      <WriteFileToolBlock
+        filePath="a.ts"
+        newContent={newContent}
+        status="success"
+        checkpointId={checkpointId}
+      />
+    );
+    render(
+      <>
+        {block("一\n二\n", "cp1")}
+        {block("一\n二\n三\n", "cp2")}
+      </>,
+    );
+    const [first, second] = await screen.findAllByTestId("diff");
+    expect(first.getAttribute("data-old")).toBeNull();
+    expect(second.getAttribute("data-old")).toBe("一\n二\n");
   });
 
   it("没有检查点时不拿现在的磁盘内容冒充：那已经是写完之后、甚至又改过的内容", async () => {

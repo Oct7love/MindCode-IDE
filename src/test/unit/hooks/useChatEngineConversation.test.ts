@@ -276,6 +276,21 @@ describe("多轮工具调用", () => {
     expect(new Set(last("A").toolCalls?.map((c) => c.id)).size).toBe(2);
   });
 
+  it("供应商每次请求都从头编号：第二条回复里的结果记在第二条上，不改动第一条", async () => {
+    const hook = setup(true);
+    await send(hook, "读 a");
+    await round(0, "", "call_0", "a.ts");
+    await nextRequest(2);
+    await act(async () => streams[1].cb.onComplete(""));
+    const first = last("A");
+    readFile.mockResolvedValue({ success: false, error: "没有这个文件" });
+    await send(hook, "读 b");
+    await round(2, "", "call_0", "b.ts");
+    await nextRequest(4);
+    expect(last("A").toolCalls).toMatchObject([{ args: { path: "b.ts" }, status: "failed" }]);
+    expect(messagesOf("A").find((m) => m.id === first.id)?.toolCalls).toEqual(first.toolCalls);
+  });
+
   it("同一轮里两个调用用了同一个 id 也要分开：确认的是哪个，放行的就是哪个", async () => {
     useAIStore.setState({ mode: "agent" });
     const execute = vi.fn(async () => ({ success: true, data: { stdout: "" } }));

@@ -43,6 +43,8 @@ export interface ToolCallStatus {
   error?: string;
   /** 模型在调用它之前说的话（一轮里有几个调用时，记在第一个上） */
   note?: string;
+  /** 写文件之前的备份，显示差异时拿它当原内容 */
+  checkpointId?: string;
 }
 
 // Thinking UI 相关类型
@@ -457,8 +459,11 @@ export const useAIStore = create<AIState & AIActions>((set, get) => {
         if (idx === -1) return {};
         const conv = state.conversations[idx];
         const msgs = [...conv.messages];
-        // 按调用 id 找消息：工具执行期间后面可能已经追加了排队的消息
-        const at = msgs.findIndex((m) => m.toolCalls?.some((tc) => tc.id === toolCallId));
+        // 按调用 id 找消息：工具执行期间后面可能已经追加了排队的消息。
+        // 从后往前找：供应商可能每次请求都从头编号，前面的回复里会有同样的 id
+        const at = msgs
+          .map((m) => m.toolCalls?.some((tc) => tc.id === toolCallId) ?? false)
+          .lastIndexOf(true);
         if (at !== -1) {
           msgs[at] = {
             ...msgs[at],

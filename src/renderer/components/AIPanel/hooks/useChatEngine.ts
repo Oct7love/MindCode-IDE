@@ -146,6 +146,7 @@ interface ToolResult {
   success: boolean;
   data?: unknown;
   error?: string;
+  checkpointId?: string;
 }
 
 interface PendingConfirm {
@@ -1231,6 +1232,7 @@ ${thinkingProtocol}`;
                 status: result.success ? "success" : "failed",
                 result: result.data,
                 error: result.error,
+                checkpointId: result.checkpointId,
               },
               run.conversationId,
             );

@@ -35,13 +35,13 @@ async function readFromDisk(path: string): Promise<Before> {
   }
 }
 
-/** 已经写过了（从历史里打开）：只有最早的检查点里还留着改之前的内容 */
-function readFromCheckpoint(path: string): Before {
-  const oldest = agentToolService
+/** 已经写过了（从历史里打开）：改之前的内容只留在那一次写入的检查点里。以前保存的记录没写是哪个，取最早的 */
+function readFromCheckpoint(path: string, id: string | undefined): Before {
+  const own = agentToolService
     .getCheckpoints()
-    .filter((cp) => cp.filePath === path)
+    .filter((cp) => (id ? cp.id === id : cp.filePath === path))
     .sort((a, b) => a.timestamp - b.timestamp)[0];
-  return oldest ? { kind: "text", text: oldest.originalContent } : { kind: "unknown" };
+  return own ? { kind: "text", text: own.originalContent } : { kind: "unknown" };
 }
 
 const sameContent = (a: Before, b: Before): boolean =>
@@ -51,6 +51,7 @@ function useContentBefore(
   path: string,
   asking: boolean,
   finished: boolean,
+  checkpointId: string | undefined,
 ): { before: Before; changed: boolean; recheck: () => Promise<boolean> } {
   const [before, setBefore] = useState<Before>({ kind: "loading" });
   /** 等待确认期间文件被改过，现在的差异是重新比的 */
@@ -60,7 +61,7 @@ function useContentBefore(
 
   useEffect(() => {
     if (restored) {
-      setBefore(readFromCheckpoint(path));
+      setBefore(readFromCheckpoint(path, checkpointId));
       return;
     }
     if (!asking) return; // 还没轮到，或者已经读过、正在写
@@ -71,7 +72,7 @@ function useContentBefore(
     return () => {
       cancelled = true;
     };
-  }, [path, asking, restored]);
+  }, [path, asking, restored, checkpointId]);
 
   const recheck = async (): Promise<boolean> => {
     const now = await readFromDisk(path);
@@ -92,11 +93,13 @@ interface WriteFileToolBlockProps {
   newContent: string;
   status: ToolCallStatus["status"];
   error?: string;
+  /** 这次写入之前的备份 */
+  checkpointId?: string;
   confirm?: ToolConfirm;
 }
 
 export const WriteFileToolBlock: React.FC<WriteFileToolBlockProps> = memo(
-  ({ filePath: rawPath, newContent, status, error, confirm }) => {
+  ({ filePath: rawPath, newContent, status, error, checkpointId, confirm }) => {
     /** 只用来显示；读写都用 fullPath */
     const filePath = revealHidden(rawPath);
     const workspaceRoot = useFileStore((state) => state.workspaceRoot);
@@ -105,6 +108,7 @@ export const WriteFileToolBlock: React.FC<WriteFileToolBlockProps> = memo(
       fullPath,
       Boolean(confirm),
       status !== "pending",
+      checkpointId,
     );
     const oldContent = before.kind === "text" ? before.text : "";
     const lines = useMemo(() => diffLines(oldContent, newContent), [oldContent, newContent]);

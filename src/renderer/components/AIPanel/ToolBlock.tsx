@@ -31,6 +31,8 @@ interface ToolBlockProps {
   result?: unknown;
   error?: string;
   duration?: number;
+  /** 写文件之前的备份 */
+  checkpointId?: string;
   onCopy?: (content: string) => void;
   /** 正在等用户决定要不要执行这一次 */
   confirm?: ToolConfirm;
@@ -63,7 +65,7 @@ function formatArgs(args: Record<string, unknown>): string {
 }
 
 export const ToolBlock: React.FC<ToolBlockProps> = memo(
-  ({ id: _id, name, args, status, result, error, duration, onCopy, confirm }) => {
+  ({ id: _id, name, args, status, result, error, duration, checkpointId, onCopy, confirm }) => {
     const workspaceRoot = useFileStore((state) => state.workspaceRoot);
     const [expanded, setExpanded] = useState(false);
     const [copied, setCopied] = useState(false);
@@ -96,6 +98,7 @@ export const ToolBlock: React.FC<ToolBlockProps> = memo(
           newContent={args.content}
           status={status}
           error={error}
+          checkpointId={checkpointId}
           confirm={confirm}
         />
       );

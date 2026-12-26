@@ -42,6 +42,7 @@ const Step: React.FC<StepProps> = ({ call, confirm, onCopy }) => (
       status={call.status}
       result={call.result}
       error={call.error}
+      checkpointId={call.checkpointId}
       confirm={confirm?.callId === call.id ? confirm : undefined}
       onCopy={onCopy}
     />

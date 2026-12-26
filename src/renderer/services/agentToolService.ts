@@ -13,6 +13,7 @@ import { resolveWorkspacePath } from "../utils/paths";
 import { isToolCallBlocked } from "../../core/ai/tools/schemas";
 import { getLSPClient } from "../../core/lsp/client";
 import type { DocumentSymbol } from "../../core/lsp/types";
+import type { EncodingId } from "../../shared/types/encoding";
 
 // ==================== Types ====================
 
@@ -48,6 +49,8 @@ export interface ToolResult {
   success: boolean;
   data?: unknown;
   error?: string;
+  /** 写文件之前留的备份 */
+  checkpointId?: string;
 }
 
 export interface ToolCallRecord {
@@ -64,7 +67,17 @@ export interface CheckpointEntry {
   id: string;
   filePath: string;
   originalContent: string;
+  /** 原来的编码；读的时候没说就是 UTF-8 */
+  encoding?: EncodingId;
   timestamp: number;
+}
+
+/** 换行符换成和原来的文件一样的 */
+function withLineEndingsOf(original: string, content: string): string {
+  const all = original.match(/\n/g)?.length ?? 0;
+  if (all === 0) return content;
+  const windows = original.match(/\r\n/g)?.length ?? 0;
+  return content.replace(/\r?\n/g, windows > all - windows ? "\r\n" : "\n");
 }
 
 /** 从 unknown error 中安全提取 message */
@@ -123,7 +136,8 @@ export class AgentToolService {
     let attempts = 0;
     while (attempts <= MAX_RETRY_COUNT) {
       try {
-        result = await this.executeHandler(name, args);
+        const checkpoint = checkpointId ? this.checkpoints.get(checkpointId) : undefined;
+        result = await this.executeHandler(name, args, checkpoint);
         break;
       } catch (e: unknown) {
         attempts++;
@@ -147,7 +161,8 @@ export class AgentToolService {
     result = this.truncateResult(result!);
 
     // 5. 审计日志
-    return this.logAndReturn(name, args, startTime, result, checkpointId);
+    this.logAndReturn(name, args, startTime, result, checkpointId);
+    return checkpointId ? { ...result, checkpointId } : result;
   }
 
   /** 回滚到检查点 */
@@ -158,11 +173,9 @@ export class AgentToolService {
     }
 
     try {
-      const result = await window.mindcode?.fs?.writeFile?.(
-        checkpoint.filePath,
-        checkpoint.originalContent,
-      );
-      if (result?.success) {
+      const { filePath, originalContent, encoding } = checkpoint;
+      const result = await this.put(filePath, originalContent, encoding);
+      if (result.success) {
         this.checkpoints.delete(checkpointId);
         return { success: true, data: { rolledBack: checkpoint.filePath } };
       }
@@ -222,6 +235,7 @@ export class AgentToolService {
           id,
           filePath: fullPath,
           originalContent: existing.data,
+          encoding: existing.encoding as EncodingId | undefined,
           timestamp: Date.now(),
         });
         return id;
@@ -232,7 +246,53 @@ export class AgentToolService {
     return undefined;
   }
 
-  private async executeHandler(name: string, args: ToolArgs): Promise<ToolResult> {
+  private async put(path: string, text: string, encoding?: EncodingId): Promise<ToolResult> {
+    const write = window.mindcode?.fs?.writeFile;
+    if (!write) return { success: false, error: "写入失败" };
+    return encoding && encoding !== "utf8" ? write(path, text, encoding) : write(path, text);
+  }
+
+  /**
+   * 写文件。换行符和编码跟着原来的文件走：模型写出来的都是 \n 和 UTF-8，照写回去，Windows 换行或
+   * GBK 的文件会整份变样，而确认时用户看到的只是其中几行改动。
+   */
+  private async writeFile(args: ToolArgs, original?: CheckpointEntry): Promise<ToolResult> {
+    // content 是 schema 必填项；缺失时不落盘（原先会把 undefined 送到主进程并由 fs 抛错失败）
+    const content = args.content;
+    if (typeof content !== "string") return { success: false, error: "写入失败" };
+    const path = this.resolvePath(argString(args, "path"));
+
+    if (!original) {
+      const result = await this.put(path, content);
+      if (result.success || !/ENOENT/.test(result.error ?? "")) return result;
+      // 要放的文件夹还没有：建好再写
+      await window.mindcode?.fs?.createFolder?.(path.replace(/[/\\][^/\\]*$/, ""));
+      return this.put(path, content);
+    }
+
+    const { originalContent, encoding } = original;
+    const text = withLineEndingsOf(originalContent, content);
+    const result = await this.put(path, text, encoding);
+    // GBK 这类编码存不下所有字符，存不下的会悄悄变成问号：读回来对一遍，对不上就恢复原样
+    if (result.success && encoding && !encoding.startsWith("utf")) {
+      const written = await window.mindcode?.fs?.readFile?.(path, encoding);
+      if (written?.data !== text) {
+        const restored = await this.put(path, originalContent, encoding);
+        if (restored.success) this.checkpoints.delete(original.id);
+        return {
+          success: false,
+          error: `没有写入：这个文件是 ${encoding.toUpperCase()} 编码，新内容里有它存不下的字符`,
+        };
+      }
+    }
+    return result;
+  }
+
+  private async executeHandler(
+    name: string,
+    args: ToolArgs,
+    checkpoint?: CheckpointEntry,
+  ): Promise<ToolResult> {
     switch (name) {
       case "workspace_listDir":
         return (
@@ -245,20 +305,8 @@ export class AgentToolService {
       case "workspace_readFile":
         return await this.handleReadFile(args);
 
-      case "workspace_writeFile": {
-        // content 是 schema 必填项；缺失时不落盘（原先会把 undefined 送到主进程并由 fs 抛错失败）
-        const content = args.content;
-        if (typeof content !== "string") return { success: false, error: "写入失败" };
-        return (
-          (await window.mindcode?.fs?.writeFile?.(
-            this.resolvePath(argString(args, "path")),
-            content,
-          )) || {
-            success: false,
-            error: "写入失败",
-          }
-        );
-      }
+      case "workspace_writeFile":
+        return await this.writeFile(args, checkpoint);
 
       case "workspace_search":
         return await this.handleSearch(args);
