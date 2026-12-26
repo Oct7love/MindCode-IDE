@@ -22,12 +22,21 @@ export function buildMessageTable(devBundle: string, chineseBundle: string): Mes
   const translations = sandbox._VSCODE_NLS_MESSAGES as (string | undefined)[];
 
   const table: MessageTable = {};
+  const found = new Set<number>();
+  // 两种写法：localize(12, "…") 和 (0, nls.localize)(12, "…")
   const calls =
-    /localize2?\(\s*(\d+)\s*,\s*("(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|`(?:[^`\\]|\\.)*`)/g;
+    /localize2?\)?\(\s*(\d+)\s*,\s*("(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|`(?:[^`\\]|\\.)*`)/g;
   for (const [, index, literal] of devBundle.matchAll(calls)) {
     const original = vm.runInNewContext(literal) as string;
     const translated = translations[Number(index)];
-    if (translated && !(original in table)) table[original] = translated;
+    found.add(Number(index));
+    if (translated && !Object.hasOwn(table, original)) table[original] = translated;
+  }
+  const lost = translations.filter((text, index) => text && !found.has(index)).length;
+  if (lost > 0) {
+    throw new Error(
+      `monaco-editor 的文案写法变了：有 ${lost} 条译文找不到对应的原文，中文界面要重新适配`,
+    );
   }
   return table;
 }

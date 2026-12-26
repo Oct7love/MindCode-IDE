@@ -20,7 +20,22 @@ describe("译文对照表", () => {
     expect(table["Copy"]).toBe("复制");
     expect(table["Command Palette"]).toBe("命令面板");
     expect(table["No results"]).toBe("无结果");
-    expect(Object.keys(table).length).toBeGreaterThan(1000);
+    // 压缩后的另一种写法：(0, nls.localize)(…)
+    expect(table["Set Selection Anchor"]).toBe("设置选择定位点");
+    expect(table["Go to Line/Column..."]).toBe("转到行/列...");
+    // 和对象自带的属性同名的原文也要收进来
+    expect(Object.entries(table)).toContainEqual(["constructor", "构造函数"]);
+  });
+
+  it("译文一条不漏都找到了原文；有找不到的就报错，不会悄悄留下一部分英文", () => {
+    const chinese = (messages: string[]): string =>
+      `define([], function () { globalThis._VSCODE_NLS_MESSAGES = ${JSON.stringify(messages)}; });`;
+    const dev = 'nls.localize(0, "Find"); (0, nls_1.localize)(1, "Copy"); say(2, "Paste");';
+    expect(buildMessageTable(dev, chinese(["查找", "复制"]))).toEqual({
+      Find: "查找",
+      Copy: "复制",
+    });
+    expect(() => buildMessageTable(dev, chinese(["查找", "复制", "粘贴"]))).toThrow(/1 条译文/);
   });
 
   it("占位符原样保留", () => {
