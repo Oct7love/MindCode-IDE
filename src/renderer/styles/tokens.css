@@ -1,72 +1,127 @@
+/**
+ * MindCode Precision Obsidian —— 设计变量的唯一来源。
+ *
+ * 所有 --mc-* 只在这里定义。组件样式引用这些变量，不写颜色字面量。
+ * 其他主题在运行时由 utils/themes.ts 的 applyTheme() 覆盖其中的颜色变量。
+ * 数值依据：docs/superpowers/specs/2026-12-22-ui-obsidian-brief.md 第四节。
+ */
 :root {
-  /* === 基础层级 (Surface) === */
-  --bg-app: #1e1e1e; /* 编辑器深色背景 */
-  --bg-sidebar: #252526; /* 侧边栏/面板背景 */
-  --bg-surface: #2d2d2d; /* 浮层/卡片/输入框背景 */
-  --bg-hover: #2a2d2e; /* 悬停态 */
-  --bg-active: #37373d; /* 激活态 */
-  --bg-selected: #04395e; /* 列表选中项背景 */
+  /* 1. 背景与表面：外围暗、中央亮，编辑器是工作焦点 */
+  --mc-bg-app: #0b0c0e; /* 标题栏、活动栏、状态栏、终端 */
+  --mc-bg-sidebar: #0f1115; /* 资源管理器、AI 面板 */
+  --mc-bg-editor: #13151a; /* 编辑器、欢迎页 */
+  --mc-bg-input: #14171f; /* 搜索框与各处输入框 */
+  --mc-bg-composer: #161922; /* AI 输入框的唯一表面 */
+  --mc-bg-elevated: #181b22; /* 用户消息、次级按钮 */
+  --mc-bg-overlay: #1d2029; /* 下拉菜单、命令面板、浮层 */
+  --mc-bg-scrim: rgba(0, 0, 0, 0.5); /* 弹层后的遮罩 */
 
-  /* === 文本 (Text) === */
-  --text-primary: #cccccc; /* 主要文字 */
-  --text-secondary: #969696; /* 次要文字/注释 */
-  --text-disabled: #5a5a5a; /* 禁用态 */
-  --text-inverse: #ffffff; /* 反色/高亮 */
+  /* 2. 交互反馈 */
+  --mc-bg-hover: rgba(255, 255, 255, 0.045);
+  --mc-bg-pressed: rgba(255, 255, 255, 0.06); /* 选中按钮的中性底 */
+  --mc-bg-active: rgba(124, 134, 255, 0.13); /* 当前项 */
+  --mc-bg-selection: rgba(124, 134, 255, 0.22);
 
-  /* === 品牌色 (Brand/Accent) - 类似 Cursor/VS Code 的现代蓝 === */
-  --accent-primary: #3794ff;
-  --accent-hover: #1f80eb;
-  --accent-subtle: rgba(55, 148, 255, 0.1);
-  --accent-text: #ffffff;
+  /* 3. 文字：三级在所有底色上都不低于 4.5:1 */
+  --mc-text-primary: #eceef4;
+  --mc-text-secondary: #a6adbc;
+  --mc-text-muted: #858d9f;
+  --mc-text-prose: #d4d8e4; /* AI 回复正文 */
+  --mc-editor-text: #d4d8e4; /* 编辑器里的代码；其他主题用它自己的颜色 */
+  --mc-editor-line-number: #4b5263;
 
-  /* === 语义色 (Semantic) === */
-  --color-error: #f48771;
-  --color-error-bg: rgba(244, 135, 113, 0.1);
-  --color-warn: #cca700;
-  --color-warn-bg: rgba(204, 167, 0, 0.1);
-  --color-success: #89d185;
-  --color-success-bg: rgba(137, 209, 133, 0.1);
-  --color-info: #75beff;
+  /* 4. 1px 边框 */
+  --mc-border-faint: rgba(255, 255, 255, 0.045); /* 面包屑底边、缩进引导线 */
+  --mc-border-subtle: rgba(255, 255, 255, 0.06);
+  --mc-border-default: rgba(255, 255, 255, 0.09);
+  --mc-border-strong: rgba(255, 255, 255, 0.14);
+  --mc-border-focus: rgba(124, 134, 255, 0.48);
 
-  /* === 边框 (Border) === */
-  --border-subtle: #2b2b2b;
-  --border-default: #3e3e3e; /* 标准边框色 */
-  --border-active: #007fd4; /* 聚焦/激活边框 */
+  /* 5. 强调色与语义色 */
+  --mc-accent: #7c86ff;
+  --mc-accent-hover: #8e97ff;
+  --mc-accent-subtle: rgba(124, 134, 255, 0.14);
+  --mc-accent-text: #7c86ff; /* 强调色当文字、图标用；其他主题会按底色补足对比度 */
+  --mc-text-on-accent: #0b0c0e;
 
-  /* === 间距系统 (Spacing) - 4px 网格 === */
-  --space-0_5: 2px;
-  --space-1: 4px;
-  --space-2: 8px;
-  --space-3: 12px;
-  --space-4: 16px;
-  --space-5: 20px;
-  --space-6: 24px;
-  --space-8: 32px;
+  --mc-success: #3fb950;
+  --mc-success-bg: rgba(63, 185, 80, 0.11);
+  --mc-warning: #d29922;
+  --mc-warning-bg: rgba(210, 153, 34, 0.12);
+  --mc-danger: #f85149;
+  --mc-danger-bg: rgba(248, 81, 73, 0.11);
+  --mc-text-on-danger: #0b0c0e;
 
-  /* === 圆角 (Radius) === */
-  --radius-sm: 2px; /* 按钮、输入框、标签 */
-  --radius-md: 4px; /* 卡片、对话框 */
-  --radius-lg: 8px; /* 大弹窗 */
-  --radius-full: 999px;
+  /* 聊天里代码块的语法色，与编辑器的 Obsidian 配色（monacoObsidianTheme.ts）保持一致 */
+  --mc-syntax-keyword: #c586c0;
+  --mc-syntax-string: #ce9178;
+  --mc-syntax-number: #b5cea8;
+  --mc-syntax-comment: #6a9955;
+  --mc-syntax-function: #dcdcaa;
+  --mc-syntax-variable: #9cdcfe;
+  --mc-syntax-operator: #d4d4d4;
 
-  /* === 字体 (Typography) === */
-  --font-sans:
-    -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei", Roboto, Helvetica, Arial,
-    sans-serif;
-  --font-mono: "JetBrains Mono", "Fira Code", Consolas, "Courier New", monospace;
+  /* 6. 字体与字号 */
+  --mc-font-sans:
+    "Inter", -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", "Geist", "PingFang SC",
+    "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+  --mc-font-mono: "JetBrains Mono", "Geist Mono", "SF Mono", Menlo, Monaco, Consolas, monospace;
 
-  --text-xs: 11px;
-  --text-sm: 12px;
-  --text-base: 13px;
-  --text-md: 14px;
-  --text-lg: 16px;
+  --mc-fs-xs: 11px; /* 状态栏、面板小标题、键帽 */
+  --mc-fs-sm: 12px; /* 标签页、终端、工具栏、面包屑 */
+  --mc-fs-base: 12.75px; /* 文件树、AI 正文、AI 输入框 */
+  --mc-fs-code: 13px; /* 编辑器代码，行高 21px */
+  --mc-fs-md: 14px; /* 空状态小标题、弹窗标题 */
+  --mc-fs-lg: 20px; /* 欢迎页品牌标题 */
 
-  /* === 阴影 (Shadow) === */
-  --shadow-sm: 0 2px 4px rgba(0, 0, 0, 0.2);
-  --shadow-md: 0 4px 8px rgba(0, 0, 0, 0.3);
+  /* 7. 间距、圆角、阴影、动效 */
+  --mc-space-0-5: 2px;
+  --mc-space-1: 4px;
+  --mc-space-1-5: 6px;
+  --mc-space-2: 8px;
+  --mc-space-3: 12px;
+  --mc-space-4: 16px;
+  --mc-space-5: 20px;
+  --mc-space-6: 24px;
+  --mc-space-8: 32px;
 
-  /* === 动效 (Motion) === */
-  --duration-fast: 100ms;
-  --duration-normal: 200ms;
-  --ease-default: cubic-bezier(0.4, 0, 0.2, 1);
+  --mc-radius-sm: 4px; /* 键帽、行内代码 */
+  --mc-radius-md: 6px; /* 按钮、列表项、搜索框 */
+  --mc-radius-lg: 8px; /* 消息块、卡片、下拉菜单 */
+  --mc-radius-xl: 10px; /* AI 输入框、命令面板 */
+
+  --mc-shadow-overlay: 0 14px 38px rgba(0, 0, 0, 0.62), 0 0 0 1px rgba(255, 255, 255, 0.08);
+  --mc-focus-ring: 0 0 0 3px rgba(124, 134, 255, 0.09);
+
+  --mc-duration-fast: 120ms;
+  --mc-duration-normal: 180ms;
+  --mc-ease: cubic-bezier(0.16, 1, 0.3, 1);
+
+  /* 8. 布局尺寸 */
+  --mc-titlebar-height: 36px;
+  --mc-activitybar-width: 44px;
+  --mc-explorer-width: 228px; /* 可拖拽 180–360 */
+  --mc-aipanel-width: 368px; /* 可拖拽 320–520 */
+  --mc-editor-min-width: 380px;
+  --mc-tabbar-height: 34px;
+  --mc-breadcrumb-height: 28px;
+  --mc-statusbar-height: 24px;
+}
+
+@media (prefers-contrast: high) {
+  :root {
+    --mc-border-subtle: rgba(255, 255, 255, 0.12);
+    --mc-border-default: rgba(255, 255, 255, 0.2);
+  }
+}
+
+/* 系统开启“减少动态效果”时统一压掉所有组件的过渡与动画时长；通配符优先级为 0，必须用 !important 才能盖过各组件选择器 */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }

@@ -143,6 +143,7 @@ export function initIndexServiceListeners(): () => void {
       totalFiles: progress.totalFiles,
       indexedFiles: progress.indexedFiles,
       currentFile: progress.currentFile,
+      error: progress.errors?.[0]?.error,
     });
   });
 

@@ -5,6 +5,7 @@
 
 import React, { useRef, useEffect, useState, useCallback } from "react";
 import * as monaco from "monaco-editor";
+import { DEFAULT_THEME_ID, monacoThemeName } from "../services/monacoTheme";
 import "./DiffEditorPanel.css";
 
 interface DiffEditorPanelProps {
@@ -93,7 +94,10 @@ export const DiffEditorPanel: React.FC<DiffEditorPanelProps> = ({
       readOnly: false,
       originalEditable: false,
       enableSplitViewResizing: true,
-      theme: "mindcode-dark",
+      // Monaco 的主题是全局的：必须沿用当前主题，否则会把旁边的编辑器一起改掉
+      theme: monacoThemeName(
+        document.documentElement.getAttribute("data-theme") ?? DEFAULT_THEME_ID,
+      ),
       fontSize: 13,
       fontFamily: "'JetBrains Mono', 'Fira Code', Consolas, monospace",
       lineNumbers: "on",
@@ -181,19 +185,15 @@ export const DiffEditorPanel: React.FC<DiffEditorPanelProps> = ({
                 <path d="M2.5 2A1.5 1.5 0 001 3.5v9A1.5 1.5 0 002.5 14h11a1.5 1.5 0 001.5-1.5v-9A1.5 1.5 0 0013.5 2h-11zM2 3.5a.5.5 0 01.5-.5h11a.5.5 0 01.5.5v9a.5.5 0 01-.5.5h-11a.5.5 0 01-.5-.5v-9z" />
               </svg>
             )}
-            <span>{viewMode === "side" ? "Inline" : "Side"}</span>
+            <span>{viewMode === "side" ? "内联" : "分栏"}</span>
           </button>
 
           {/* 拒绝按钮 */}
-          <button
-            className="diff-action-btn diff-reject-btn"
-            onClick={onReject}
-            title="拒绝变更 (Esc)"
-          >
+          <button className="diff-action-btn diff-reject-btn" onClick={onReject} title="拒绝变更">
             <svg viewBox="0 0 16 16" width="14" height="14" fill="currentColor">
               <path d="M3.72 3.72a.75.75 0 011.06 0L8 6.94l3.22-3.22a.75.75 0 111.06 1.06L9.06 8l3.22 3.22a.75.75 0 11-1.06 1.06L8 9.06l-3.22 3.22a.75.75 0 01-1.06-1.06L6.94 8 3.72 4.78a.75.75 0 010-1.06z" />
             </svg>
-            <span>Reject</span>
+            <span>拒绝</span>
           </button>
 
           {/* 应用按钮 */}
@@ -201,7 +201,7 @@ export const DiffEditorPanel: React.FC<DiffEditorPanelProps> = ({
             className="diff-action-btn diff-apply-btn"
             onClick={handleApply}
             disabled={isApplying}
-            title="应用变更 (Ctrl+Enter)"
+            title="应用变更"
           >
             {isApplying ? (
               <span className="loading-spinner-small" />
@@ -210,7 +210,7 @@ export const DiffEditorPanel: React.FC<DiffEditorPanelProps> = ({
                 <path d="M13.78 4.22a.75.75 0 010 1.06l-7.25 7.25a.75.75 0 01-1.06 0L2.22 9.28a.75.75 0 111.06-1.06L6 10.94l6.72-6.72a.75.75 0 011.06 0z" />
               </svg>
             )}
-            <span>{isApplying ? "Applying..." : "Apply"}</span>
+            <span>{isApplying ? "应用中…" : "应用"}</span>
           </button>
 
           {/* 关闭按钮 */}
@@ -240,9 +240,6 @@ export const DiffEditorPanel: React.FC<DiffEditorPanelProps> = ({
             </svg>
             删除
           </span>
-        </div>
-        <div className="diff-shortcuts">
-          <kbd>Ctrl+Enter</kbd> 应用 · <kbd>Esc</kbd> 取消
         </div>
       </div>
     </div>

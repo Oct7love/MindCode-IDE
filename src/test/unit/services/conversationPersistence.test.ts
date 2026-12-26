@@ -60,6 +60,18 @@ describe("conversationPersistence", () => {
       expect(result[0].messages[0].timestamp.toISOString()).toBe("2025-06-15T10:00:00.000Z");
     });
 
+    it("上次没执行完的工具调用标成已停止：重启之后不会再继续，不能一直转圈或等确认", () => {
+      const call = (id: string, status: string) => ({ id, name: "git_status", args: {}, status });
+      const calls = [call("a", "success"), call("b", "running"), call("c", "pending")];
+      const message = { id: "m1", role: "assistant", content: "", timestamp: 0, toolCalls: calls };
+      localStorage.setItem(STORAGE_KEY, JSON.stringify([{ id: "c1", messages: [message] }]));
+      expect(loadConversations(makeFallback())[0].messages[0].toolCalls).toMatchObject([
+        { id: "a", status: "success" },
+        { id: "b", status: "failed", error: "已停止" },
+        { id: "c", status: "failed", error: "已停止" },
+      ]);
+    });
+
     it("JSON 损坏返回 fallback", () => {
       localStorage.setItem(STORAGE_KEY, "{invalid json!!!");
       const fallback = makeFallback();
@@ -76,6 +88,42 @@ describe("conversationPersistence", () => {
   });
 
   describe("saveConversations", () => {
+    it("很长的工具结果只存开头，写入的内容和短结果原样保留；内存里的对话不变", () => {
+      const long = "x".repeat(20000);
+      const convs = makeConversations(1);
+      convs[0].messages[0].toolCalls = [
+        {
+          id: "r",
+          name: "workspace_readFile",
+          args: { path: "a.ts" },
+          status: "success",
+          result: { content: long, totalLines: 9 },
+        },
+        {
+          id: "t",
+          name: "terminal_execute",
+          args: { command: "ls" },
+          status: "success",
+          result: { stdout: long },
+        },
+        {
+          id: "w",
+          name: "workspace_writeFile",
+          args: { path: "a.ts", content: long },
+          status: "success",
+          result: { ok: true },
+        },
+      ];
+      saveConversations(convs, true);
+      const stored = JSON.parse(localStorage.getItem(STORAGE_KEY)!)[0].messages[0].toolCalls;
+      expect(stored[0].result.content.length).toBeLessThan(5000);
+      expect(stored[0].result.totalLines).toBe(9);
+      expect(JSON.stringify(stored[1].result).length).toBeLessThan(5000);
+      expect(stored[2].args.content).toBe(long);
+      expect(stored[2].result).toEqual({ ok: true });
+      expect(convs[0].messages[0].toolCalls?.[0].result).toEqual({ content: long, totalLines: 9 });
+    });
+
     it("immediate=true 立即写入 localStorage", () => {
       const convs = makeConversations(3);
       saveConversations(convs, true);

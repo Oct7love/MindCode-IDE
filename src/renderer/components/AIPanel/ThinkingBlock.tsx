@@ -9,6 +9,9 @@
  * - 完成后平滑过渡到折叠状态（不会突然消失）
  */
 import React, { memo, useState, useEffect, useRef } from "react";
+import { McIcons } from "../McIcons";
+import { StatusMark } from "./StatusMark";
+import "./ToolBlock.css";
 import "./ThinkingBlock.css";
 
 interface ThinkingBlockProps {
@@ -84,55 +87,26 @@ export const ThinkingBlock: React.FC<ThinkingBlockProps> = memo(
       <div
         className={`thinking-block ${isThinking ? "thinking" : "done"} ${isExpanded ? "expanded" : "collapsed"} ${isTransitioning ? "transitioning" : ""}`}
       >
-        {/* 头部 */}
-        <div
+        <button
+          type="button"
           className="thinking-header"
-          onClick={toggleExpanded}
-          role="button"
-          tabIndex={0}
           aria-expanded={isExpanded}
-          onKeyDown={(e) => e.key === "Enter" && toggleExpanded()}
+          onClick={toggleExpanded}
         >
-          <div className="thinking-icon-wrapper">
-            {isThinking ? (
-              <span className="thinking-icon pulse">🧠</span>
-            ) : (
-              <span className={`thinking-chevron`}>{isExpanded ? "▼" : "▶"}</span>
-            )}
-          </div>
-
-          <div className="thinking-title">
-            {isThinking ? (
-              <span className="thinking-status">
-                Thinking
-                <span className="thinking-dots">
-                  <span>.</span>
-                  <span>.</span>
-                  <span>.</span>
-                </span>
-              </span>
-            ) : (
-              <span className="thinking-summary">
-                Analysis{" "}
-                {!isExpanded && summary && <span className="summary-text">— {summary}</span>}
-              </span>
-            )}
-          </div>
-
-          {!isThinking && (
-            <span className="thinking-hint">{isExpanded ? "collapse" : "expand"}</span>
+          {isThinking ? <StatusMark status="running" /> : <McIcons.Brain size={13} />}
+          <span className="thinking-title">{isThinking ? "思考中" : "思考过程"}</span>
+          {!isThinking && !isExpanded && summary && (
+            <span className="thinking-summary">{summary}</span>
           )}
-        </div>
+          {!isThinking && <McIcons.ChevronRight size={11} className="thinking-chevron" />}
+        </button>
 
-        {/* 内容区 - 纯文本渲染，保持简洁 */}
-        <div
-          ref={contentRef}
-          className={`thinking-content ${isExpanded ? "show" : "hide"}`}
-          aria-hidden={!isExpanded}
-        >
-          {displayContent || (isThinking ? "Analyzing..." : "")}
-          {isThinking && <span className="thinking-cursor" />}
-        </div>
+        {isExpanded && (
+          <div ref={contentRef} className="thinking-content">
+            {displayContent}
+            {isThinking && <span className="thinking-cursor" />}
+          </div>
+        )}
       </div>
     );
   },

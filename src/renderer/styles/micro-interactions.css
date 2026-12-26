@@ -40,27 +40,26 @@ select,
   transform: translateY(-2px);
 }
 
-/* 发光效果 */
+/* 发光效果（按规格取消蓝紫光晕，仅保留克制的焦点环） */
 .hover-glow {
-  transition: box-shadow var(--cursor-duration-normal, 150ms) var(--cursor-ease-out);
+  transition: box-shadow var(--mc-duration-normal) var(--mc-ease);
 }
 
 .hover-glow:hover {
-  box-shadow: 0 0 20px rgba(59, 130, 246, 0.2);
+  box-shadow: var(--mc-focus-ring);
 }
 
-/* AI 光晕 */
 .hover-glow-ai:hover {
-  box-shadow: var(--cursor-glow-ai, 0 0 30px rgba(139, 92, 246, 0.2));
+  box-shadow: var(--mc-focus-ring);
 }
 
 /* 边框高亮 */
 .hover-border {
-  transition: border-color var(--cursor-duration-fast, 100ms) var(--cursor-ease-out);
+  transition: border-color var(--mc-duration-fast) var(--mc-ease);
 }
 
 .hover-border:hover {
-  border-color: var(--cursor-border-strong, rgba(255, 255, 255, 0.1));
+  border-color: var(--mc-border-strong);
 }
 
 /* ============================================
@@ -157,9 +156,9 @@ select,
 .animate-skeleton {
   background: linear-gradient(
     90deg,
-    var(--cursor-bg-muted, rgba(255, 255, 255, 0.02)) 25%,
-    var(--cursor-bg-hover, rgba(255, 255, 255, 0.04)) 50%,
-    var(--cursor-bg-muted, rgba(255, 255, 255, 0.02)) 75%
+    var(--mc-bg-hover) 25%,
+    var(--mc-bg-pressed) 50%,
+    var(--mc-bg-hover) 75%
   );
   background-size: 200% 100%;
   animation: cursor-shimmer 1.5s ease-in-out infinite;
@@ -196,7 +195,7 @@ select,
     background-color: transparent;
   }
   50% {
-    background-color: var(--cursor-success-muted, rgba(34, 197, 94, 0.12));
+    background-color: var(--mc-success-bg);
   }
   100% {
     background-color: transparent;
@@ -287,17 +286,15 @@ select,
 /* 聚焦态光环 */
 .focus-ring:focus-visible {
   outline: none;
-  box-shadow: var(
-    --cursor-focus-ring,
-    0 0 0 2px var(--cursor-bg-base),
-    0 0 0 4px rgba(59, 130, 246, 0.5)
-  );
+  box-shadow:
+    0 0 0 1px var(--mc-border-focus),
+    var(--mc-focus-ring);
 }
 
 /* 拖拽状态 */
 .dragging {
   opacity: 0.8;
-  cursor: grabbing !important;
+  cursor: grabbing;
   box-shadow: var(--cursor-shadow-lg);
 }
 
@@ -319,18 +316,7 @@ select,
   content: "";
   position: absolute;
   inset: 0;
-  background: rgba(0, 0, 0, 0.3);
-  backdrop-filter: blur(2px);
-}
-
-/* ============================================
- * 🖼️ 图片/媒体效果
- * ============================================ */
-
-/* 图片加载效果 */
-.image-loading {
-  background: var(--cursor-bg-muted);
-  animation: cursor-shimmer 1.5s ease-in-out infinite;
+  background: var(--mc-bg-scrim);
 }
 
 /* 图片淡入 */
@@ -350,22 +336,11 @@ select,
 }
 
 /* ============================================
- * ⚡ 性能优化
+ * ⚡ 性能优化（prefers-reduced-motion 由 tokens.css 统一提供）
  * ============================================ */
 
 /* GPU 加速 */
 .gpu-accelerate {
   transform: translateZ(0);
   will-change: transform;
-}
-
-/* 减少动画（用户偏好） */
-@media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
-  }
 }

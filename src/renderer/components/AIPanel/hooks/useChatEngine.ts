@@ -5,7 +5,12 @@
  * 支持智能模型路由（自动选择 Haiku/Sonnet/Opus）
  */
 import { useCallback, useRef, useEffect } from "react";
+import { contextRefs } from "../contextRefs";
+import { splitThinking } from "../replyText";
+import { toolLabel } from "../aiIcons";
+import { CONFIRMED_TOOLS, REJECTED, STOPPED } from "../toolSteps";
 import { createNamedLogger } from "../../../utils/logger";
+import type { Message } from "../../../stores";
 import type {
   AIMode,
   Plan,
@@ -102,28 +107,51 @@ const isModelIdentityQuestion = (text: string): boolean => {
 };
 
 // 检测消息是否包含模型身份声明（用于过滤历史）
-const containsModelIdentity = (text: string): boolean => {
+export const containsModelIdentity = (text: string): boolean => {
   const patterns = [
     /^(?:你好[！!]?\s*)?我是\s*\**\s*(?:Claude|GPT|Gemini|DeepSeek|GLM|Qwen|通义|文心|星火|MindCode)/im,
     /^(?:Hi[,.]?\s*)?I(?:'m| am)\s*(?:Claude|GPT|Gemini|DeepSeek|GLM)/im,
     /我是.*(?:由|开发的).*(?:AI|助手|模型)/i,
     /I am an? AI (?:assistant|model)/i,
-    /📊\s*\*\*模型信息\*\*/, // 我们追加的模型信息块
+    // 我们追加的模型信息块；以前保存的对话里它前面带一个 Emoji（U+1F4CA）
+    /(?:\u{1F4CA}\s*)?\*\*模型信息\*\*/u,
   ];
   return patterns.some((p) => p.test(text));
 };
 
+/**
+ * 发给模型的历史，从用户的第一句话开始（新对话开头的问候是界面自己写的）。两类消息不发：
+ * - 正文为空的（只调用了工具就被停止、或没有内容的回复）：供应商会拒收空消息，整个对话就再也发不出去；
+ * - 涉及模型身份的：换过模型以后，旧回答里的“我是某某”会让新模型认错自己。
+ */
+const toChatHistory = (
+  messages: Message[],
+  askingIdentity: boolean,
+): { role: "user" | "assistant"; content: string }[] => {
+  const history = messages
+    .filter((m) => m.role !== "system" && m.content.trim() !== "")
+    .filter((m) =>
+      m.role === "assistant"
+        ? !containsModelIdentity(m.content)
+        : !(askingIdentity && isModelIdentityQuestion(m.content)),
+    )
+    .map((m) => ({ role: m.role as "user" | "assistant", content: m.content }));
+  const start = history.findIndex((m) => m.role === "user");
+  return start < 0 ? [] : history.slice(start);
+};
+
 // 生成模型身份信息后缀
-const getModelInfoSuffix = (modelId: string, modelName: string): string => {
+export const getModelInfoSuffix = (modelId: string, modelName: string): string => {
   const family = familyOf(modelId);
   const provider = family ? PROVIDER_LABELS[family] : "未知";
-  return `\n\n---\n📊 **模型信息**\n- 显示名称: ${modelName}\n- 实际模型: \`${modelId}\`\n- 服务商: ${provider}`;
+  return `\n\n---\n**模型信息**\n- 显示名称: ${modelName}\n- 实际模型: \`${modelId}\`\n- 服务商: ${provider}`;
 };
 
 interface ToolResult {
   success: boolean;
   data?: unknown;
   error?: string;
+  checkpointId?: string;
 }
 
 interface PendingConfirm {
@@ -133,6 +161,41 @@ interface PendingConfirm {
 
 interface ChatEngineOptions {
   onPendingConfirm: (confirm: PendingConfirm | null) => void;
+}
+
+/** 一次发送。回复只属于发起它的对话：写入都带对话 id，被切走或被新的发送取代后就作废 */
+interface Run {
+  conversationId: string;
+  /** 用户按了停止 */
+  stopped: boolean;
+  /** 已经正常收尾 */
+  done: boolean;
+  /** 当前这一轮已收到的原文，中断时用来保留半截回复 */
+  text: string;
+  /** 取消正在进行的请求 */
+  cancel: (() => void) | null;
+  /** 关掉正在等待的工具确认（按取消处理） */
+  dismissConfirm: (() => void) | null;
+  /** 会读写项目里的文件：路径都是相对开始时的那个项目 */
+  usesTools: boolean;
+}
+
+/** 工具循环的次数上限 */
+const MAX_TOOL_ROUNDS = 50;
+
+/** 这次发送正在写的那条回复 */
+function currentReply(run: Run): Message | undefined {
+  const reply = useAIStore
+    .getState()
+    .conversations.find((c) => c.id === run.conversationId)
+    ?.messages.at(-1);
+  return reply?.role === "assistant" ? reply : undefined;
+}
+
+/** 把新的思考接在已经存下的后面；都没有就不写这个字段 */
+function withThinking(run: Run, thinking: string): Pick<Message, "thinkingContent"> {
+  const all = [currentReply(run)?.thinkingContent, thinking].filter(Boolean).join("\n\n");
+  return all ? { thinkingContent: all } : {};
 }
 
 export function useChatEngine(options: ChatEngineOptions) {
@@ -145,11 +208,9 @@ export function useChatEngine(options: ChatEngineOptions) {
     setLoading,
     streamingText,
     setStreamingText,
-    appendStreamingText,
     contexts,
     thinkingText,
     setThinkingText,
-    appendThinkingText,
     isThinking,
     setIsThinking,
     updateLastMessage,
@@ -171,149 +232,141 @@ export function useChatEngine(options: ChatEngineOptions) {
   } = useAIStore();
   const { workspaceRoot, getActiveFile } = useFileStore();
 
-  const stopStreamRef = useRef<(() => void) | null>(null);
-  const abortRef = useRef(false);
+  const runRef = useRef<Run | null>(null);
   const lastConversationIdRef = useRef<string | null>(null);
+  /** 收到了、还没显示出来的原文；null 表示没有 */
+  const unshown = useRef<string | null>(null);
 
-  // 监听对话切换，自动停止当前流式请求
-  useEffect(() => {
-    if (
-      lastConversationIdRef.current !== null &&
-      lastConversationIdRef.current !== activeConversationId &&
-      stopStreamRef.current
-    ) {
-      log.info("对话切换，停止当前流式请求");
-      stopStreamRef.current();
-      stopStreamRef.current = null;
-      abortRef.current = true;
-    }
-    lastConversationIdRef.current = activeConversationId;
-  }, [activeConversationId]);
+  const startRun = useCallback((conversationId: string): Run => {
+    runRef.current?.cancel?.();
+    const run: Run = {
+      conversationId,
+      stopped: false,
+      done: false,
+      text: "",
+      cancel: null,
+      dismissConfirm: null,
+      usesTools: false,
+    };
+    runRef.current = run;
+    return run;
+  }, []);
 
-  // Thinking 标签解析状态（传统模式）
-  const thinkingStateRef = useRef({ isInThinking: false, buffer: "" });
+  /** 没有被切走，也没有被新的发送取代 */
+  const isCurrent = useCallback((run: Run): boolean => runRef.current === run, []);
 
-  // Thinking UI 流式解析状态（新模式）
-  const thinkingUIBufferRef = useRef("");
+  /** 所属对话正显示在面板里：只有这时才能动共用的流式状态 */
+  const isVisible = useCallback(
+    (run: Run): boolean =>
+      runRef.current === run && useAIStore.getState().activeConversationId === run.conversationId,
+    [],
+  );
 
-  // 处理流式 token，解析 <thinking> 标签
-  // 核心原则：尽可能快速输出内容，只缓冲可能是标签的部分
-  const handleStreamToken = useCallback(
-    (token: string) => {
-      const state = thinkingStateRef.current;
-      state.buffer += token;
-
-      // 调试日志
-      log.debug(
-        "ThinkingParser token:",
-        JSON.stringify(token.slice(0, 50)),
-        "isInThinking:",
-        state.isInThinking,
-        "bufferLen:",
-        state.buffer.length,
-      );
-
-      // 循环处理 buffer 直到无法继续
-      let processing = true;
-      while (processing) {
-        processing = false;
-
-        if (!state.isInThinking) {
-          // === 未在思考模式 ===
-          const startIdx = state.buffer.indexOf("<thinking>");
-          if (startIdx !== -1) {
-            // 找到完整的开始标签
-            log.debug("ThinkingParser >>> ENTER thinking mode");
-            const before = state.buffer.slice(0, startIdx);
-            if (before) appendStreamingText(before);
-            state.isInThinking = true;
-            setIsThinking(true);
-            state.buffer = state.buffer.slice(startIdx + 10);
-            processing = true;
-          } else {
-            // 检查是否有部分 <thinking> 标签
-            // 只需要保留最后可能是标签开头的部分
-            const partialMatch = state.buffer.match(
-              /<(?:t(?:h(?:i(?:n(?:k(?:i(?:n(?:g)?)?)?)?)?)?)?)?$/,
-            );
-            if (partialMatch) {
-              // 有部分标签，输出前面的安全内容
-              const safeEnd = state.buffer.length - partialMatch[0].length;
-              if (safeEnd > 0) {
-                appendStreamingText(state.buffer.slice(0, safeEnd));
-                state.buffer = state.buffer.slice(safeEnd);
-              }
-              // 等待更多数据
-            } else {
-              // 没有部分标签，全部输出
-              appendStreamingText(state.buffer);
-              state.buffer = "";
-            }
-          }
-        } else {
-          // === 在思考模式中 ===
-          const endIdx = state.buffer.indexOf("</thinking>");
-          if (endIdx !== -1) {
-            // 找到完整的结束标签
-            log.debug("ThinkingParser <<< EXIT thinking mode, content length:", endIdx);
-            const thinkContent = state.buffer.slice(0, endIdx);
-            if (thinkContent) {
-              log.debug("ThinkingParser appendThinkingText:", thinkContent.slice(0, 100));
-              appendThinkingText(thinkContent);
-            }
-            state.isInThinking = false;
-            setIsThinking(false);
-            state.buffer = state.buffer.slice(endIdx + 11);
-            processing = true;
-          } else {
-            // 检查是否有部分 </thinking> 标签
-            const partialMatch = state.buffer.match(
-              /<(?:\/(?:t(?:h(?:i(?:n(?:k(?:i(?:n(?:g)?)?)?)?)?)?)?)?)?$/,
-            );
-            if (partialMatch) {
-              // 有部分结束标签，输出前面的思考内容
-              const safeEnd = state.buffer.length - partialMatch[0].length;
-              if (safeEnd > 0) {
-                log.debug(
-                  "ThinkingParser streaming thinking (partial end):",
-                  state.buffer.slice(0, safeEnd).slice(0, 50),
-                );
-                appendThinkingText(state.buffer.slice(0, safeEnd));
-                state.buffer = state.buffer.slice(safeEnd);
-              }
-              // 等待更多数据
-            } else {
-              // 没有部分标签，全部输出为思考内容
-              log.debug("ThinkingParser streaming thinking:", state.buffer.slice(0, 50));
-              appendThinkingText(state.buffer);
-              state.buffer = "";
-            }
-          }
-        }
+  /** 还没发出的排队消息留在原对话里，不能发到别的对话 */
+  const parkQueue = useCallback(
+    (run: Run): void => {
+      for (let next = dequeueMessage(); next; next = dequeueMessage()) {
+        addMessage(
+          {
+            role: "user",
+            content: next.content,
+            mode: next.mode,
+            contexts: contextRefs(next.contexts),
+          },
+          run.conversationId,
+        );
       }
     },
-    [appendStreamingText, appendThinkingText, setIsThinking],
+    [addMessage, dequeueMessage],
+  );
+
+  /** 中断时收尾：已收到的正文和思考都留下，还没执行的调用标成已停止 */
+  const closeInterrupted = useCallback(
+    (run: Run): void => {
+      const reply = currentReply(run);
+      if (!reply) return;
+      const { text, thinking } = splitThinking(run.text, false);
+      const kept = text || reply.content;
+      updateLastMessage(
+        kept ? `${kept}\n\n[已停止]` : "[已停止]",
+        {
+          ...withThinking(run, thinking),
+          ...(reply.toolCalls && {
+            toolCalls: reply.toolCalls.map((tc) =>
+              tc.status === "pending" ? { ...tc, status: "failed" as const, error: STOPPED } : tc,
+            ),
+          }),
+        },
+        run.conversationId,
+      );
+    },
+    [updateLastMessage],
+  );
+
+  /** 放弃一次发送：停掉请求和确认框，把半截回复留在它自己的对话里 */
+  const abandonRun = useCallback(
+    (run: Run): void => {
+      runRef.current = null;
+      unshown.current = null;
+      if (!run.done && !run.stopped) {
+        closeInterrupted(run);
+        setLoading(false);
+      }
+      parkQueue(run);
+      run.cancel?.();
+      run.dismissConfirm?.();
+    },
+    [closeInterrupted, parkQueue, setLoading],
+  );
+
+  // 对话切换（含新建、删除）：放弃上一个对话里还没结束的回复
+  useEffect(() => {
+    const run = runRef.current;
+    if (
+      run &&
+      lastConversationIdRef.current !== null &&
+      lastConversationIdRef.current !== activeConversationId
+    ) {
+      log.info("对话切换，停止当前流式请求");
+      abandonRun(run);
+    }
+    lastConversationIdRef.current = activeConversationId;
+  }, [activeConversationId, abandonRun]);
+
+  /** 把已经收到的原文拆成正文和思考显示出来。来得再快，一帧也只显示一次 */
+  const showReply = useCallback(
+    (raw: string): void => {
+      const scheduled = unshown.current !== null;
+      unshown.current = raw;
+      if (scheduled) return;
+      setTimeout(() => {
+        if (unshown.current === null) return; // 这期间已经收尾了
+        const { text, thinking, open } = splitThinking(unshown.current, false);
+        unshown.current = null;
+        setStreamingText(text);
+        setThinkingText(thinking);
+        setIsThinking(open);
+      }, 16);
+    },
+    [setStreamingText, setThinkingText, setIsThinking],
   );
 
   // 重置思考状态
   const resetThinkingState = useCallback(() => {
-    thinkingStateRef.current = { isInThinking: false, buffer: "" };
+    unshown.current = null;
     setThinkingText("");
     setIsThinking(false);
   }, [setThinkingText, setIsThinking]);
 
-  // 从文本中移除 <thinking> 标签及其内容
-  const stripThinkingTags = useCallback((text: string): string => {
-    return text.replace(/<thinking>[\s\S]*?<\/thinking>/g, "").trim();
-  }, []);
-
   // === Thinking UI 模式相关 ===
 
-  // 处理 Thinking UI 流式 token
+  // Thinking UI 模式收到的原文
+  const thinkingUIBufferRef = useRef("");
+
+  // 处理 Thinking UI 流式输出（buffer 是到目前为止收到的全部）
   const handleThinkingUIToken = useCallback(
-    (token: string) => {
-      thinkingUIBufferRef.current += token;
-      const buffer = thinkingUIBufferRef.current;
+    (buffer: string) => {
+      thinkingUIBufferRef.current = buffer;
 
       // 尝试增量解析 JSON
       try {
@@ -430,8 +483,20 @@ export function useChatEngine(options: ChatEngineOptions) {
 
   // 工具确认 Promise
   const confirmTool = useCallback(
-    (call: ToolCallStatus): Promise<boolean> => {
-      return new Promise((resolve) => options.onPendingConfirm({ call, resolve }));
+    (run: Run, call: ToolCallStatus): Promise<boolean> => {
+      return new Promise((resolve) => {
+        run.dismissConfirm = () => {
+          options.onPendingConfirm(null);
+          resolve(false);
+        };
+        options.onPendingConfirm({
+          call,
+          resolve: (ok) => {
+            run.dismissConfirm = null;
+            resolve(ok);
+          },
+        });
+      });
     },
     [options],
   );
@@ -700,9 +765,9 @@ ${thinkingProtocol}`;
         return true; // 返回 true 表示已入队
       }
 
-      stopStreamRef.current?.();
-      stopStreamRef.current = null;
-      abortRef.current = false;
+      const conversationId = useAIStore.getState().activeConversationId;
+      if (!conversationId) return;
+      const run = startRun(conversationId);
 
       let finalContent = userContent;
       if (contexts.length > 0) {
@@ -712,22 +777,26 @@ ${thinkingProtocol}`;
             .join("\n\n") + `\n\n用户: ${userContent}`;
       }
 
+      // 历史要在加进这次的消息之前取：这次的消息最后单独附上，否则会发两遍
+      const messages = getCurrentConversation()?.messages ?? [];
+
       // 添加用户消息（包含图片）
       addMessage({
         role: "user",
         content: userContent || "(图片)",
         mode,
+        contexts: contextRefs(contexts),
         images: images && images.length > 0 ? images : undefined,
       });
       setLoading(true);
       setStreamingText("");
-      abortRef.current = false;
 
-      const conversation = getCurrentConversation();
-      const messages = conversation?.messages || [];
       let systemPrompt = getSystemPrompt();
       const modelInfo = MODELS.find((m) => m.id === model) || MODELS[0];
       const tools = getTools();
+      // 是否会使用工具（基于用户选择的主模型）
+      const willUseTools = tools.length > 0 && TOOL_CAPABLE_MODELS.includes(model);
+      run.usesTools = willUseTools;
 
       // @codebase 上下文注入 — 自动收集相关代码
       // 在 Agent 模式下始终注入；在 Chat 模式下当消息包含 @codebase 时注入
@@ -748,10 +817,9 @@ ${thinkingProtocol}`;
         } catch (e) {
           log.warn("@codebase 上下文收集失败:", e);
         }
+        // 收集期间用户可能已经停止，或切到了别的对话
+        if (run.stopped || !isCurrent(run)) return false;
       }
-
-      // 先检查是否会使用工具（基于用户选择的主模型）
-      const willUseTools = tools.length > 0 && TOOL_CAPABLE_MODELS.includes(model);
 
       // 不换模型：用户选了哪个模型就用哪个
       const effectiveModel = model;
@@ -769,33 +837,7 @@ ${thinkingProtocol}`;
       );
       log.debug("系统提示词前200字:", systemPrompt.slice(0, 200));
 
-      // 过滤对话历史中涉及模型身份的内容，防止身份混淆
-      // 当用户询问身份问题时，过滤掉所有身份相关的问答对
-      const chatHistory = messages
-        .filter((m) => m.role !== "system")
-        .filter((m) => {
-          // 如果当前问题是身份问题，过滤掉历史中所有身份相关内容
-          if (askingModelIdentity) {
-            // 过滤用户的身份问题
-            if (m.role === "user" && isModelIdentityQuestion(m.content)) {
-              log.debug("过滤身份问题:", m.content.slice(0, 30) + "...");
-              return false;
-            }
-            // 过滤 assistant 的身份声明
-            if (m.role === "assistant" && containsModelIdentity(m.content)) {
-              log.debug("过滤身份回答:", m.content.slice(0, 50) + "...");
-              return false;
-            }
-          } else {
-            // 非身份问题时，仍然过滤掉以身份声明开头的消息（防止污染）
-            if (m.role === "assistant" && containsModelIdentity(m.content)) {
-              log.debug("过滤身份消息:", m.content.slice(0, 50) + "...");
-              return false;
-            }
-          }
-          return true;
-        })
-        .map((m) => ({ role: m.role as "user" | "assistant", content: m.content }));
+      const chatHistory = toChatHistory(messages, askingModelIdentity);
 
       // 上下文窗口管理：自动压缩超长历史
       if (chatHistory.length > 0) {
@@ -865,39 +907,62 @@ ${thinkingProtocol}`;
       // 所有模式都可以使用工具（工具已按 MODE_TOOLS 过滤），只要模型支持
       // 注意：这里用 effectiveModel 检查，因为路由后的模型也需要支持工具
       const useTools = willUseTools && TOOL_CAPABLE_MODELS.includes(effectiveModel);
-      // 只有 Agent 和 Debug 模式下的危险操作需要确认
-      const requiresConfirm =
-        mode === "agent" || mode === "debug" ? ["workspace_writeFile", "terminal_execute"] : [];
       log.debug("模式:", mode, ", 可用工具数:", tools.length, ", 使用工具:", useTools);
 
+      /** 写进这次发送所属的对话；已经作废就什么都不写 */
+      const write = (target: Run, content: string, extra?: Partial<Message>): void => {
+        if (isCurrent(target)) updateLastMessage(content, extra, target.conversationId);
+      };
+      const receive = (target: Run, token: string, show: (raw: string) => void): void => {
+        if (target.stopped || !isCurrent(target)) return;
+        target.text += token;
+        if (isVisible(target)) show(target.text);
+      };
+      /** 这次发送是否还应该处理结束 / 报错回调 */
+      const accepts = (target: Run): boolean => isCurrent(target) && !target.stopped;
+      /** 收尾：清掉共用的流式状态，再处理排队的消息 */
+      const finish = (target: Run, reset: () => void): void => {
+        if (!isCurrent(target)) return;
+        target.done = true;
+        target.cancel = null;
+        if (isVisible(target)) {
+          reset();
+          setLoading(false);
+        }
+        processQueue(target);
+      };
+      const resetStream = (): void => {
+        setStreamingText("");
+        resetThinkingState();
+      };
+
       // 完成后处理队列的函数
-      const processQueue = () => {
-        const nextMsg = dequeueMessage();
-        if (nextMsg) {
+      const processQueue = (finished: Run): void => {
+        if (!isVisible(finished)) {
+          parkQueue(finished);
+          return;
+        }
+        if (useAIStore.getState().messageQueue.length > 0) {
           setTimeout(() => {
-            addMessage({ role: "user", content: nextMsg.content, mode: nextMsg.mode });
+            // 等待期间切走了对话（队列已留在原对话），或者用户又发了新的
+            if (!isVisible(finished)) return;
+            const nextMsg = dequeueMessage();
+            if (!nextMsg) return;
+            const queued = startRun(finished.conversationId);
+            const earlier = getCurrentConversation()?.messages ?? [];
+            addMessage({
+              role: "user",
+              content: nextMsg.content,
+              mode: nextMsg.mode,
+              contexts: contextRefs(nextMsg.contexts),
+            });
             setLoading(true);
             setStreamingText("");
-            abortRef.current = false;
 
             const newSystemPrompt = getSystemPrompt();
-            const currentConv = getCurrentConversation();
             // 队列消息也需要检测是否是身份问题
             const queueAskingIdentity = isModelIdentityQuestion(nextMsg.content);
-            // 过滤对话历史中涉及模型身份的内容
-            const newChatHistory =
-              currentConv?.messages
-                .filter((m) => m.role !== "system")
-                .filter((m) => {
-                  if (queueAskingIdentity) {
-                    if (m.role === "user" && isModelIdentityQuestion(m.content)) return false;
-                    if (m.role === "assistant" && containsModelIdentity(m.content)) return false;
-                  } else {
-                    if (m.role === "assistant" && containsModelIdentity(m.content)) return false;
-                  }
-                  return true;
-                })
-                .map((m) => ({ role: m.role as "user" | "assistant", content: m.content })) || [];
+            const newChatHistory = toChatHistory(earlier, queueAskingIdentity);
             let queueFinalContent = nextMsg.content;
             if (nextMsg.contexts.length > 0) {
               queueFinalContent =
@@ -911,50 +976,43 @@ ${thinkingProtocol}`;
               { role: "user", content: queueFinalContent },
             ];
 
-            addMessage({ role: "assistant", content: "", mode: nextMsg.mode });
+            addMessage({ role: "assistant", content: "", mode: nextMsg.mode, isError: false });
             resetThinkingState();
             // 队列消息也使用智能路由后的模型
             const cleanup = window.mindcode?.ai?.chatStream?.(effectiveModel, queueApiMessages, {
-              onToken: (token: string) => handleStreamToken(token),
+              onToken: (token: string) => receive(queued, token, showReply),
               onComplete: (fullText: string) => {
-                const savedThinking = useAIStore.getState().thinkingText; // 保存思考内容
-                updateLastMessage(
-                  stripThinkingTags(fullText),
-                  savedThinking ? { thinkingContent: savedThinking } : undefined,
-                );
-                setStreamingText("");
-                resetThinkingState();
-                setLoading(false);
-                processQueue();
+                if (!accepts(queued)) return;
+                const { text, thinking } = splitThinking(fullText);
+                write(queued, text, withThinking(queued, thinking));
+                finish(queued, resetStream);
               },
               onError: (error: string) => {
-                updateLastMessage(error);
-                setStreamingText("");
-                resetThinkingState();
-                setLoading(false);
-                processQueue();
+                if (!accepts(queued)) return;
+                write(queued, error, { isError: true });
+                finish(queued, resetStream);
               },
             });
-            stopStreamRef.current = cleanup || null;
+            queued.cancel = cleanup || null;
           }, 300);
         }
       };
 
       if (useTools) {
         if (!window.mindcode?.ai?.chatStreamWithTools) {
-          updateLastMessage("错误: 当前环境不支持工具调用 API");
-          setLoading(false);
-          processQueue();
+          write(run, "错误: 当前环境不支持工具调用 API", { isError: true });
+          finish(run, resetStream);
           return false;
         }
-        addMessage({ role: "assistant", content: "", mode });
+        addMessage({ role: "assistant", content: "", mode, isError: false }, run.conversationId);
         let iterations = 0;
-        const maxIterations = 50; // 增加工具循环上限
+        let answered = false;
 
-        while (iterations < maxIterations && !abortRef.current) {
+        while (iterations < MAX_TOOL_ROUNDS && accepts(run)) {
           iterations++;
-          log.debug(`工具循环 #${iterations}/${maxIterations}, 消息数: ${apiMessages.length}`);
+          log.debug(`工具循环 #${iterations}/${MAX_TOOL_ROUNDS}, 消息数: ${apiMessages.length}`);
           let responseText = "";
+          run.text = "";
           let toolCalls: ToolCallInfo[] = [];
           try {
             await new Promise<void>((resolve, reject) => {
@@ -971,112 +1029,135 @@ ${thinkingProtocol}`;
                 effectiveModel,
               );
               resetThinkingState();
-              window.mindcode.ai.chatStreamWithTools(effectiveModel, apiMessages, tools, {
-                onToken: (token) => {
-                  responseText += token;
-                  handleStreamToken(token);
+              const cleanup = window.mindcode.ai.chatStreamWithTools(
+                effectiveModel,
+                apiMessages,
+                tools,
+                {
+                  onToken: (token) => {
+                    responseText += token;
+                    receive(run, token, showReply);
+                  },
+                  onToolCall: (calls) => {
+                    log.debug("收到工具调用:", calls);
+                    toolCalls = calls;
+                  },
+                  onComplete: () => {
+                    log.debug("chatStreamWithTools 完成");
+                    resolve();
+                  },
+                  onError: (err) => {
+                    log.error("chatStreamWithTools 错误:", err);
+                    reject(new Error(err));
+                  },
                 },
-                onToolCall: (calls) => {
-                  log.debug("收到工具调用:", calls);
-                  toolCalls = calls;
-                },
-                onComplete: () => {
-                  log.debug("chatStreamWithTools 完成");
-                  resolve();
-                },
-                onError: (err) => {
-                  log.error("chatStreamWithTools 错误:", err);
-                  reject(new Error(err));
-                },
-              });
+              );
+              // 取消后不会再有回调，要自己结束等待，循环才能退出
+              run.cancel = () => {
+                cleanup?.();
+                resolve();
+              };
             });
           } catch (e: unknown) {
             log.error("工具调用错误:", e);
-            updateLastMessage(`错误: ${e instanceof Error ? e.message : "请求失败"}`);
+            write(run, `错误: ${e instanceof Error ? e.message : "请求失败"}`, {
+              isError: true,
+            });
+            answered = true;
             break;
           }
 
           log.debug(
             `工具调用完成, 响应长度: ${responseText.length}, 工具调用数: ${toolCalls.length}`,
           );
-          if (abortRef.current) break;
+          if (!accepts(run)) break;
           if (toolCalls.length === 0) {
             let finalSuffix = "";
             // 如果是询问模型身份的问题，追加实际模型信息
             if (askingModelIdentity) {
               finalSuffix += getModelInfoSuffix(model, modelInfo.name);
             }
-            // 清理 thinking 标签后保存，保留思考内容
-            const savedThinking = useAIStore.getState().thinkingText;
-            updateLastMessage(
-              stripThinkingTags(responseText) + finalSuffix,
-              savedThinking ? { thinkingContent: savedThinking } : undefined,
-            );
+            const { text, thinking } = splitThinking(responseText);
+            write(run, text + finalSuffix, withThinking(run, thinking));
             resetThinkingState();
+            answered = true;
             break;
           }
 
-          const calls: ToolCallStatus[] = toolCalls.map((tc) => ({
-            id: tc.id,
+          // 这一轮说的话跟着它的第一个调用走，正文留给最后的回答；之前各轮的调用都保留
+          const { text: note, thinking } = splitThinking(responseText, false);
+          const previous = currentReply(run)?.toolCalls ?? [];
+          // 界面按 id 更新状态、按 id 决定确认卡片出现在哪一步，所以整条回复里都不能重复。
+          // 供应商给的 id 不保证这一点（每一轮从头数起，甚至一轮里就有重复的）
+          const taken = new Set(previous.map((p) => p.id));
+          const uniqueId = (id: string): string => {
+            let unique = id;
+            for (let n = 2; taken.has(unique); n++) unique = `${id}#${n}`;
+            taken.add(unique);
+            return unique;
+          };
+          const calls: ToolCallStatus[] = toolCalls.map((tc, i) => ({
+            id: uniqueId(tc.id),
             name: tc.name,
             args: tc.arguments,
             status: "pending" as const,
+            ...(i === 0 && note ? { note } : {}),
           }));
-          // 清理 thinking 标签并保存思考内容
-          const savedThinking = useAIStore.getState().thinkingText;
-          const cleanedResponse = stripThinkingTags(responseText);
-          updateLastMessage(cleanedResponse, {
-            toolCalls: calls,
-            ...(savedThinking ? { thinkingContent: savedThinking } : {}),
-          });
+          write(run, "", { toolCalls: [...previous, ...calls], ...withThinking(run, thinking) });
+          run.text = "";
           setStreamingText("");
-          apiMessages.push({ role: "assistant", content: cleanedResponse, toolCalls });
+          resetThinkingState();
+          apiMessages.push({ role: "assistant", content: note, toolCalls });
 
-          for (const call of calls) {
-            if (abortRef.current) break;
-            if (requiresConfirm.includes(call.name)) {
-              const confirmed = await confirmTool(call);
+          for (const [i, call] of calls.entries()) {
+            if (!accepts(run)) break;
+            const toolCallId = toolCalls[i].id; // 回给模型的要用它自己给的 id
+            const refuse = (error: string): void => {
+              updateLastMessageToolCall(call.id, { status: "failed", error }, run.conversationId);
+              apiMessages.push({ role: "tool", toolCallId, content: JSON.stringify({ error }) });
+            };
+            // 模型可能点名一个没给它的工具（例如读到的文件里藏着指令）：没给的一律不执行
+            if (!tools.some((tool) => tool.name === call.name)) {
+              refuse(`当前模式不能使用“${toolLabel(call.name)}”`);
+              continue;
+            }
+            if (CONFIRMED_TOOLS.includes(call.name)) {
+              const confirmed = await confirmTool(run, call);
+              if (!accepts(run)) break; // 等待确认时切走了，状态已经标好
               if (!confirmed) {
-                updateLastMessageToolCall(call.id, { status: "failed", error: "用户取消" });
-                apiMessages.push({
-                  role: "tool",
-                  toolCallId: call.id,
-                  content: JSON.stringify({ error: "用户取消" }),
-                });
+                refuse(REJECTED);
                 continue;
               }
             }
-            updateLastMessageToolCall(call.id, { status: "running" });
+            updateLastMessageToolCall(call.id, { status: "running" }, run.conversationId);
             const result = await executeTool(call.name, call.args);
-            updateLastMessageToolCall(call.id, {
-              status: result.success ? "success" : "failed",
-              result: result.data,
-              error: result.error,
-            });
+            updateLastMessageToolCall(
+              call.id,
+              {
+                status: result.success ? "success" : "failed",
+                result: result.data,
+                error: result.error,
+                checkpointId: result.checkpointId,
+              },
+              run.conversationId,
+            );
             apiMessages.push({
               role: "tool",
-              toolCallId: call.id,
+              toolCallId,
               content: JSON.stringify(result.success ? result.data : { error: result.error }),
             });
           }
         }
-        // 如果达到最大迭代次数，提示用户
-        if (iterations >= maxIterations) {
-          const limitWarning = `\n\n> ⚠️ 工具调用已达上限（${maxIterations}次），任务可能未完成。请继续对话让我完成剩余工作。`;
-          appendStreamingText(limitWarning);
-          const thinkingContent = useAIStore.getState().thinkingText;
-          const currentContent = useAIStore.getState().streamingText || "";
-          updateLastMessage(
-            stripThinkingTags(currentContent),
-            thinkingContent ? { thinkingContent } : undefined,
+        if (!answered && accepts(run)) {
+          write(
+            run,
+            `> 工具调用已达上限（${MAX_TOOL_ROUNDS} 次），任务可能没有做完。继续发消息可以接着做。`,
           );
         }
-        setStreamingText("");
-        setLoading(false);
-        processQueue();
+        finish(run, () => setStreamingText(""));
       } else if (useThinkingUIMode) {
         // === Thinking UI 模式：使用结构化 JSON 输出 ===
-        addMessage({ role: "assistant", content: "", mode });
+        addMessage({ role: "assistant", content: "", mode, isError: false }, run.conversationId);
         resetThinkingUI();
         setThinkingUIStartTime(Date.now());
 
@@ -1088,8 +1169,9 @@ ${thinkingProtocol}`;
         ];
 
         const cleanup = window.mindcode?.ai?.chatStream?.(effectiveModel, thinkingUIMessages, {
-          onToken: (token: string) => handleThinkingUIToken(token),
+          onToken: (token: string) => receive(run, token, handleThinkingUIToken),
           onComplete: () => {
+            if (!accepts(run)) return;
             const parsed = finishThinkingUI();
             if (parsed) {
               // Thinking UI 模式下，final_answer 作为消息内容
@@ -1097,62 +1179,49 @@ ${thinkingProtocol}`;
               if (askingModelIdentity) {
                 suffix += getModelInfoSuffix(model, modelInfo.name);
               }
-              updateLastMessage(parsed.final_answer + suffix, { thinkingUI: parsed });
+              write(run, parsed.final_answer + suffix, { thinkingUI: parsed });
             } else {
               // 解析失败，使用原始文本
-              updateLastMessage(thinkingUIBufferRef.current);
+              write(run, thinkingUIBufferRef.current);
             }
-            resetThinkingUI();
-            setLoading(false);
-            stopStreamRef.current = null;
-            processQueue();
+            finish(run, resetThinkingUI);
           },
           onError: (error: string) => {
-            updateLastMessage(error);
-            resetThinkingUI();
-            setLoading(false);
-            stopStreamRef.current = null;
-            processQueue();
+            if (!accepts(run)) return;
+            write(run, error, { isError: true });
+            finish(run, resetThinkingUI);
           },
         });
-        stopStreamRef.current = cleanup || null;
+        run.cancel = cleanup || null;
       } else {
         // === 传统模式：使用 <thinking> 标签 ===
-        addMessage({ role: "assistant", content: "", mode });
+        addMessage({ role: "assistant", content: "", mode, isError: false }, run.conversationId);
         resetThinkingState();
         const cleanup = window.mindcode?.ai?.chatStream?.(effectiveModel, apiMessages, {
-          onToken: (token: string) => handleStreamToken(token),
+          onToken: (token: string) => receive(run, token, showReply),
           onComplete: (fullText: string) => {
-            // 清理 thinking 标签后的文本
-            const cleanedText = stripThinkingTags(fullText);
+            if (!accepts(run)) return;
+            const { text: cleanedText, thinking } = splitThinking(fullText);
             const plan = mode === "plan" ? parsePlan(cleanedText) : null;
             let suffix = "";
             // 如果是询问模型身份的问题，追加实际模型信息
             if (askingModelIdentity) {
               suffix += getModelInfoSuffix(model, modelInfo.name);
             }
-            const savedThinking = useAIStore.getState().thinkingText; // 保存思考内容
-            updateLastMessage(cleanedText + suffix, {
+            write(run, cleanedText + suffix, {
               ...(plan ? { plan } : {}),
-              ...(savedThinking ? { thinkingContent: savedThinking } : {}),
+              ...withThinking(run, thinking),
             });
-            if (plan) setPlan(plan);
-            setStreamingText("");
-            resetThinkingState();
-            setLoading(false);
-            stopStreamRef.current = null;
-            processQueue();
+            if (plan && isVisible(run)) setPlan(plan);
+            finish(run, resetStream);
           },
           onError: (error: string) => {
-            updateLastMessage(error);
-            setStreamingText("");
-            resetThinkingState();
-            setLoading(false);
-            stopStreamRef.current = null;
-            processQueue();
+            if (!accepts(run)) return;
+            write(run, error, { isError: true });
+            finish(run, resetStream);
           },
         });
-        stopStreamRef.current = cleanup || null;
+        run.cancel = cleanup || null;
       }
       return false;
     },
@@ -1166,7 +1235,6 @@ ${thinkingProtocol}`;
       addMessage,
       setLoading,
       setStreamingText,
-      appendStreamingText,
       updateLastMessage,
       updateLastMessageToolCall,
       executeTool,
@@ -1176,6 +1244,10 @@ ${thinkingProtocol}`;
       enqueueMessage,
       dequeueMessage,
       getCurrentConversation,
+      startRun,
+      isCurrent,
+      isVisible,
+      parkQueue,
       // Thinking UI 相关依赖
       useThinkingUIMode,
       handleThinkingUIToken,
@@ -1189,14 +1261,25 @@ ${thinkingProtocol}`;
 
   // 停止生成
   const handleStop = useCallback(() => {
-    stopStreamRef.current?.();
-    abortRef.current = true;
-    if (streamingText) {
-      updateLastMessage(streamingText + "\n\n[已停止]");
+    const run = runRef.current;
+    if (run && !run.done && !run.stopped) {
+      closeInterrupted(run);
+      run.stopped = true;
+      run.cancel?.();
+      run.dismissConfirm?.();
     }
     setStreamingText("");
+    resetThinkingState();
     setLoading(false);
-  }, [streamingText, updateLastMessage, setStreamingText, setLoading]);
+  }, [closeInterrupted, setStreamingText, resetThinkingState, setLoading]);
+
+  // 打开了另一个项目：正在用工具的任务到此为止，接着做就会读写到新项目里
+  const projectRef = useRef(workspaceRoot);
+  useEffect(() => {
+    if (projectRef.current === workspaceRoot) return;
+    projectRef.current = workspaceRoot;
+    if (runRef.current?.usesTools) handleStop();
+  }, [workspaceRoot, handleStop]);
 
   return {
     handleSend,

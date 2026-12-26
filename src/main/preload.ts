@@ -1,4 +1,4 @@
-import { contextBridge, ipcRenderer } from "electron";
+import { contextBridge, ipcRenderer, webFrame } from "electron";
 import type { IpcRendererEvent } from "electron";
 import type { ChatMessage, ToolSchema } from "../shared/types/ai";
 import type { EncodingId } from "../shared/types/encoding";
@@ -64,6 +64,8 @@ const electronApi = {
   closeWindow: (): void => typedSend("window:close"),
   isMaximized: () => typedInvoke("window:isMaximized"),
   showAppMenu: (x: number, y: number): void => typedSend("window:showMenu", x, y),
+  /** 页面的原生缩放比例（视图菜单的放大 / 缩小）。macOS 标题栏据此给红绿灯留位置 */
+  getZoomFactor: (): number => webFrame.getZoomFactor(),
 };
 contextBridge.exposeInMainWorld("electronAPI", electronApi);
 

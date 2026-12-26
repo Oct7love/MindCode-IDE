@@ -1,0 +1,180 @@
+/* 底部“性能”页：和“问题”页同一套密度，没有卡片，分组之间用细线隔开 */
+.metrics {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  background: var(--mc-bg-app);
+  color: var(--mc-text-secondary);
+  font-family: var(--mc-font-sans);
+  font-size: var(--mc-fs-sm);
+}
+
+.metrics-toolbar {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--mc-space-1);
+  height: 32px;
+  padding: 0 var(--mc-space-2);
+}
+
+.metrics-body {
+  flex: 1;
+  min-height: 0;
+  padding-bottom: var(--mc-space-3);
+  overflow: auto;
+}
+
+.metric-columns {
+  display: flex;
+  flex-wrap: wrap;
+  row-gap: var(--mc-space-3);
+}
+
+.metric-column {
+  flex: 1 1 200px;
+  min-width: 0;
+  max-width: 360px;
+  padding: var(--mc-space-1) var(--mc-space-4);
+}
+
+.metric-column + .metric-column {
+  border-left: 1px solid var(--mc-border-subtle);
+}
+
+.metric-column h3 {
+  margin: 0 0 var(--mc-space-1);
+  color: var(--mc-text-muted);
+  font-size: var(--mc-fs-xs);
+  font-weight: 600;
+  line-height: 20px;
+}
+
+.metric-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: var(--mc-space-2);
+  padding: 3px 0;
+  line-height: 18px;
+}
+
+.metric-name {
+  flex: 1;
+  min-width: 0;
+}
+
+.metric-value {
+  color: var(--mc-text-primary);
+  font-variant-numeric: tabular-nums;
+  font-weight: 500;
+}
+
+.metric-note {
+  flex-basis: 100%;
+  color: var(--mc-text-muted);
+  font-size: var(--mc-fs-xs);
+  font-variant-numeric: tabular-nums;
+}
+
+/* 超出正常范围：圆点加文字，不只靠颜色 */
+.metric-flag {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--mc-space-1);
+  color: var(--mc-warning);
+  font-size: var(--mc-fs-xs);
+}
+
+.metric-flag::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.metric-row[data-level="bad"] > .metric-flag {
+  color: var(--mc-danger);
+}
+
+/* 走势 */
+.metric-figure {
+  margin: 0;
+}
+
+.metric-figure svg {
+  display: block;
+  max-width: 100%;
+}
+
+.metric-figure polyline {
+  fill: none;
+  stroke: var(--mc-accent);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.metric-figure circle {
+  fill: var(--mc-accent);
+  stroke: var(--mc-bg-app);
+  stroke-width: 2;
+  paint-order: stroke;
+}
+
+.metric-figure figcaption {
+  margin-top: var(--mc-space-1);
+  color: var(--mc-text-muted);
+  font-size: var(--mc-fs-xs);
+  font-variant-numeric: tabular-nums;
+}
+
+/* 分布 */
+.metric-bars {
+  display: flex;
+  align-items: flex-end;
+  gap: 2px;
+}
+
+.metric-bar {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 36px;
+  color: var(--mc-text-muted);
+  font-size: var(--mc-fs-xs);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.metric-bar-count {
+  color: var(--mc-text-secondary);
+}
+
+.metric-bar-fill {
+  width: 100%;
+  max-width: 24px;
+  background: var(--mc-accent);
+  border-radius: var(--mc-radius-sm) var(--mc-radius-sm) 0 0;
+}
+
+.metric-bar-label {
+  width: 100%;
+  margin-top: 0;
+  padding-top: 2px;
+  border-top: 1px solid var(--mc-border-default);
+  text-align: center;
+}
+
+.metrics-state,
+.metrics-empty {
+  display: flex;
+  align-items: center;
+  gap: var(--mc-space-2);
+  margin: 0;
+  padding: var(--mc-space-3) var(--mc-space-4);
+  color: var(--mc-text-muted);
+  font-size: var(--mc-fs-sm);
+}

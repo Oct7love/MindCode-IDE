@@ -1,85 +1,76 @@
-/* LSP 状态指示器样式 */
-
+/* 状态栏里的语言服务状态：一个状态圆点，悬停时向上弹出能力列表 */
 .lsp-status {
   position: relative;
-  display: flex;
+  display: inline-flex;
   align-items: center;
-  gap: 4px;
-  padding: 0 8px;
-  height: 22px;
-  font-size: 12px;
-  color: var(--vscode-foreground);
-  background: var(--vscode-statusBar-background);
-  cursor: pointer;
-  user-select: none;
+  gap: var(--mc-space-1);
+  height: 18px;
+  padding: 0 var(--mc-space-1-5);
+  border-radius: var(--mc-radius-sm);
 }
 
 .lsp-status:hover {
-  background: var(--vscode-statusBarItem-hoverBackground);
+  background: var(--mc-bg-hover);
 }
 
-.lsp-status-icon {
-  font-size: 10px;
-  line-height: 1;
+.lsp-status-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  border: 1px solid var(--mc-text-muted);
 }
 
-.lsp-status-text {
-  font-size: 11px;
-  opacity: 0.9;
+.lsp-status-dot--running {
+  background: var(--mc-success);
+  border-color: var(--mc-success);
 }
 
-/* 悬停提示 */
+.lsp-status-dot--starting {
+  background: var(--mc-warning);
+  border-color: var(--mc-warning);
+}
+
+.lsp-status-dot--error {
+  background: var(--mc-danger);
+  border-color: var(--mc-danger);
+}
+
 .lsp-status-tooltip {
   position: absolute;
-  bottom: 100%;
-  left: 0;
-  margin-bottom: 8px;
-  padding: 8px 12px;
-  min-width: 180px;
-  background: var(--vscode-editorHoverWidget-background);
-  border: 1px solid var(--vscode-editorHoverWidget-border);
-  border-radius: 4px;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
-  font-size: 12px;
-  z-index: 1000;
-  animation: fadeIn 0.15s ease-out;
+  right: 0;
+  bottom: calc(100% + var(--mc-space-1));
+  z-index: 500;
+  min-width: 160px;
+  padding: var(--mc-space-2) var(--mc-space-3);
+  background: var(--mc-bg-overlay);
+  border-radius: var(--mc-radius-lg);
+  box-shadow: var(--mc-shadow-overlay);
+  color: var(--mc-text-secondary);
+  font-size: var(--mc-fs-sm);
 }
 
 .lsp-tooltip-title {
-  font-weight: 600;
-  margin-bottom: 8px;
-  padding-bottom: 6px;
-  border-bottom: 1px solid var(--vscode-editorWidget-border);
-  color: var(--vscode-foreground);
+  margin-bottom: var(--mc-space-1-5);
+  color: var(--mc-text-muted);
+  font-size: var(--mc-fs-xs);
 }
 
 .lsp-tooltip-capabilities {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: var(--mc-space-1);
 }
 
 .lsp-tooltip-capabilities > div {
-  font-size: 11px;
-  padding: 2px 0;
+  display: flex;
+  align-items: center;
+  gap: var(--mc-space-1-5);
 }
 
-.cap-active {
-  color: var(--vscode-testing-iconPassed);
+.cap-active > svg {
+  color: var(--mc-success);
 }
 
 .cap-inactive {
-  color: var(--vscode-descriptionForeground);
-  opacity: 0.6;
-}
-
-@keyframes fadeIn {
-  from {
-    opacity: 0;
-    transform: translateY(4px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
+  color: var(--mc-text-muted);
 }

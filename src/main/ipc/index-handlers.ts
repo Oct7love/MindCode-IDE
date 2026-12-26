@@ -3,18 +3,34 @@
  *
  * 处理代码索引的创建、搜索、符号查找等操作。
  */
+import path from "path";
 import { type IndexService, createIndexService } from "../../core/indexing";
 import type { IPCContext } from "./types";
 import { sendToRenderer, typedHandle } from "./_typed";
 
 let indexService: IndexService | null = null;
 
-async function getOrCreateIndexService(): Promise<IndexService> {
-  if (!indexService) {
-    indexService = createIndexService();
-    await indexService.initialize();
+let initializing: Promise<IndexService> | null = null;
+function getOrCreateIndexService(): Promise<IndexService> {
+  if (indexService) return Promise.resolve(indexService);
+  if (!initializing) {
+    const service = createIndexService();
+    initializing = service
+      .initialize()
+      .then(() => {
+        indexService = service;
+        return service;
+      })
+      .finally(() => {
+        initializing = null;
+      });
   }
-  return indexService;
+  return initializing;
+}
+
+export function resetWorkspaceIndex(): void {
+  indexService?.cancelIndexing();
+  indexService?.clearIndex();
 }
 
 export function registerIndexHandlers(ctx: IPCContext): void {
@@ -24,21 +40,25 @@ export function registerIndexHandlers(ctx: IPCContext): void {
     try {
       const service = await getOrCreateIndexService();
 
+      if (path.resolve(workspacePath) !== ctx.getWorkspacePath()) {
+        return { success: false, error: "只能索引当前工作区" };
+      }
       service.on("onProgress", (progress) => {
         sendToRenderer(mainWindow()?.webContents, "index:progress", progress);
       });
       service.on("onFileIndexed", (filePath, symbolCount) => {
         sendToRenderer(mainWindow()?.webContents, "index:fileIndexed", { filePath, symbolCount });
       });
-      service.on("onError", (_error: Error, _filePath?: string) => {
-        // Error logged internally by index service
-      });
       service.on("onComplete", (stats) => {
         sendToRenderer(mainWindow()?.webContents, "index:complete", stats);
       });
 
-      service.indexDirectory(workspacePath).catch(() => {
-        // Indexing errors handled by event listeners
+      void service.indexDirectory(workspacePath).catch((err: Error) => {
+        sendToRenderer(mainWindow()?.webContents, "index:progress", {
+          ...service.getProgress(),
+          status: "error",
+          errors: [{ file: workspacePath, error: err.message }],
+        });
       });
 
       return { success: true, message: "Indexing started" };
@@ -140,7 +160,7 @@ export function registerIndexHandlers(ctx: IPCContext): void {
 
   typedHandle("index:clear", async () => {
     if (indexService) {
-      indexService.clearIndex();
+      resetWorkspaceIndex();
       return { success: true };
     }
     return { success: false, error: "Index service not initialized" };

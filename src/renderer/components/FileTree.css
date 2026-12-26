@@ -1,0 +1,98 @@
+/* 文件树：24px 行、12.5px 字、每级缩进 14px 并带一条引导线。行高与 VirtualFileTree 的 ITEM_HEIGHT 一致。 */
+.tree-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--mc-space-1);
+  height: 24px;
+  margin: 0 var(--mc-space-1);
+  padding-right: var(--mc-space-2);
+  border-radius: var(--mc-radius-sm);
+  color: var(--mc-text-secondary);
+  font-size: 12.5px;
+  line-height: 24px;
+  white-space: nowrap;
+  cursor: pointer;
+  user-select: none;
+}
+
+.tree-row:hover,
+.tree-row.context-active {
+  background: var(--mc-bg-hover);
+  color: var(--mc-text-primary);
+}
+
+.tree-row.selected {
+  background: var(--mc-bg-active);
+  color: var(--mc-text-primary);
+}
+
+.tree-indent-guide {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  background: var(--mc-border-faint);
+  pointer-events: none;
+}
+
+.tree-toggle {
+  flex: 0 0 12px;
+  display: grid;
+  place-items: center;
+  height: 100%;
+  color: var(--mc-text-muted);
+}
+
+.tree-icon {
+  flex: 0 0 14px;
+  display: grid;
+  place-items: center;
+  color: var(--mc-text-muted);
+}
+
+.tree-label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Git 状态：文件名跟随状态色，右侧一个字母；含改动的文件夹右侧一个圆点 */
+.tree-git {
+  flex-shrink: 0;
+  width: 12px;
+  font-size: var(--mc-fs-xs);
+  font-weight: 600;
+  text-align: center;
+}
+
+.tree-git-dot {
+  flex-shrink: 0;
+  width: 5px;
+  height: 5px;
+  margin: 0 3.5px;
+  border-radius: 50%;
+  background: var(--mc-text-muted);
+}
+
+.tree-row--modified .tree-label,
+.tree-row--modified .tree-git {
+  color: var(--mc-warning);
+}
+
+.tree-row--added .tree-label,
+.tree-row--added .tree-git {
+  color: var(--mc-success);
+}
+
+.tree-row--deleted .tree-label,
+.tree-row--deleted .tree-git,
+.tree-row--conflict .tree-label,
+.tree-row--conflict .tree-git {
+  color: var(--mc-danger);
+}
+
+.tree-row--deleted .tree-label {
+  text-decoration: line-through;
+}

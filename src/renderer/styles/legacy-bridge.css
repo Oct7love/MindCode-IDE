@@ -1,0 +1,121 @@
+/**
+ * 旧变量名的唯一定义处。
+ *
+ * 新代码一律使用 tokens.css 里的 --mc-* 变量，不要引用这里的名字。
+ * 这个文件只减不增：某个区域重建完成后，把它不再使用的旧名从这里删掉。
+ * 默认主题（Obsidian）下这些名字全部解析到 --mc-*；其他主题由 applyTheme() 写入内联值覆盖其中一部分。
+ */
+:root {
+  /* === 一、指向 --mc-* 的名字（颜色、字体族、焦点环；渐变、发光、毛玻璃按规格取消） === */
+  --backdrop-blur: none;
+  --bg-app: var(--mc-bg-editor);
+  --color-accent-ai: var(--mc-accent);
+  --color-accent-ai-glow: var(--mc-accent-subtle);
+  --color-accent-blue: var(--mc-accent);
+  --color-accent-cyan: var(--mc-accent);
+  --color-accent-primary: var(--mc-accent);
+  --color-bg-active: var(--mc-bg-pressed);
+  --color-bg-base: var(--mc-bg-editor);
+  --color-bg-elevated: var(--mc-bg-elevated);
+  --color-bg-hover: var(--mc-bg-hover);
+  --color-bg-input: var(--mc-bg-input);
+  --color-bg-secondary: var(--mc-bg-sidebar);
+  --color-bg-surface: var(--mc-bg-sidebar);
+  --color-bg-tertiary: var(--mc-bg-elevated);
+  --color-border: var(--mc-border-default);
+  --color-border-default: var(--mc-border-default);
+  --color-border-focus: var(--mc-border-focus);
+  --color-border-strong: var(--mc-border-strong);
+  --color-border-subtle: var(--mc-border-subtle);
+  --color-error: var(--mc-danger);
+  --color-info: var(--mc-accent);
+  --color-success: var(--mc-success);
+  --color-text-inverse: var(--mc-text-on-accent);
+  --color-text-muted: var(--mc-text-muted);
+  --color-text-primary: var(--mc-text-primary);
+  --color-text-secondary: var(--mc-text-secondary);
+  --color-text-tertiary: var(--mc-text-muted);
+  --color-warning: var(--mc-warning);
+  --cursor-ai-gradient: linear-gradient(var(--mc-accent), var(--mc-accent));
+  --cursor-focus-ring: 0 0 0 1px var(--mc-border-focus), var(--mc-focus-ring);
+  --cursor-glow-ai: 0 0 #0000;
+  --easing-bounce: var(--mc-ease);
+  --easing-default: var(--mc-ease);
+  --easing-out: var(--mc-ease);
+  --font-family-code: var(--mc-font-mono);
+  --font-family-mono: var(--mc-font-mono);
+  --font-family-ui: var(--mc-font-sans);
+  --font-mono: var(--mc-font-mono);
+  --font-sans: var(--mc-font-sans);
+  --gradient-ai: linear-gradient(var(--mc-accent), var(--mc-accent));
+  --gradient-ai-subtle: linear-gradient(var(--mc-accent-subtle), var(--mc-accent-subtle));
+  --shadow-focus: 0 0 0 1px var(--mc-border-focus), var(--mc-focus-ring);
+  --shadow-focus-ring: 0 0 0 1px var(--mc-border-focus), var(--mc-focus-ring);
+  --shadow-glow-ai: 0 0 #0000;
+  --shadow-glow-ai-intense: 0 0 #0000;
+  --text-primary: var(--mc-text-primary);
+  --z-contextmenu: 1000;
+
+  /* === 二、非颜色：保留改造前实际生效的值（间距、圆角、字号、字重、行高、时长、缓动、层级、尺寸、阴影）。
+     注意：--text-*、--radius-*、--font-weight-*、--ease-* 同时可能被 Tailwind 工具类（如 text-sm、rounded-lg）在编译产物中引用，清理前需核对 dist CSS === */
+  --cursor-duration-fast: 0.1s;
+  --cursor-duration-normal: 0.15s;
+  --cursor-ease-in: cubic-bezier(0.4, 0, 1, 1);
+  --cursor-ease-out: cubic-bezier(0, 0, 0.2, 1);
+  --cursor-ease-spring: cubic-bezier(0.175, 0.885, 0.32, 1.275);
+  --cursor-shadow-lg: 0 8px 24px #0009, 0 4px 8px #0006;
+  --duration-fast: 0.1s;
+  --duration-normal: 0.2s;
+  --duration-slow: 0.25s;
+  --ease-in: cubic-bezier(0.64, 0, 0.78, 0);
+  --ease-in-out: cubic-bezier(0.45, 0, 0.55, 1);
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --font-size-base: 12px;
+  --font-size-lg: 14px;
+  --font-size-md: 13px;
+  --font-size-sm: 11px;
+  --font-size-xs: 10px;
+  --font-weight-bold: 700;
+  --font-weight-medium: 500;
+  --font-weight-normal: 400;
+  --font-weight-semibold: 600;
+  --letter-spacing-normal: 0;
+  --letter-spacing-tight: -0.015em;
+  --line-height-relaxed: 1.5;
+  --radius-2xl: 14px;
+  --radius-full: 999px;
+  --radius-md: 4px;
+  --radius-sm: 2px;
+  --radius-xl: 10px;
+  --radius-xs: 2px;
+  --shadow-2xl: 0 25px 50px -12px #000c;
+  --shadow-md: 0 4px 8px rgba(0, 0, 0, 0.3);
+  --size-button-height-lg: 38px;
+  --size-button-height-md: 30px;
+  --size-button-height-sm: 24px;
+  --size-input-height: 32px;
+  --size-statusbar: 22px;
+  --space-0-5: 2px;
+  --space-1: 4px;
+  --space-1-5: 6px;
+  --space-10: 40px;
+  --space-2: 8px;
+  --space-2-5: 10px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --text-base: 13px;
+  --text-sm: 12px;
+  --text-xs: 11px;
+  --z-dropdown: 100;
+  --z-modal: 400;
+  --z-toast: 700;
+  --z-tooltip: 600;
+
+  /* === 三、暂留的颜色字面量：语法高亮、Logo、滚动条。所在区域重建时再处理 === */
+  --color-scrollbar: rgba(255, 255, 255, 0.1);
+  --color-scrollbar-hover: rgba(255, 255, 255, 0.18);
+}

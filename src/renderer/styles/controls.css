@@ -1,0 +1,239 @@
+/**
+ * 通用控件：按钮、图标按钮、筛选按钮、键帽、开关。新界面里同类控件只用这一套，不各写各的。
+ */
+.mc-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--mc-space-1-5);
+  height: 26px;
+  padding: 0 var(--mc-space-3);
+  background: var(--mc-bg-elevated);
+  border: 1px solid var(--mc-border-default);
+  border-radius: var(--mc-radius-md);
+  color: var(--mc-text-primary);
+  font-family: var(--mc-font-sans);
+  font-size: var(--mc-fs-sm);
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background var(--mc-duration-fast) var(--mc-ease),
+    border-color var(--mc-duration-fast) var(--mc-ease),
+    color var(--mc-duration-fast) var(--mc-ease);
+}
+
+/* 在按钮自己的底色上叠一层悬停色；浅色主题里弹层与按钮同色，不能靠换成弹层底色来表示悬停 */
+.mc-button:hover {
+  background: linear-gradient(var(--mc-bg-hover), var(--mc-bg-hover)) var(--mc-bg-elevated);
+  border-color: var(--mc-border-strong);
+}
+
+.mc-button:focus-visible,
+.mc-icon-button:focus-visible {
+  outline: 1px solid var(--mc-border-focus);
+  outline-offset: 1px;
+  box-shadow: none;
+}
+
+.mc-button:disabled,
+.mc-icon-button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.mc-button--primary {
+  background: var(--mc-accent);
+  border-color: transparent;
+  color: var(--mc-text-on-accent);
+  font-weight: 500;
+}
+
+.mc-button--primary:hover {
+  background: var(--mc-accent-hover);
+  border-color: transparent;
+}
+
+/* 不可恢复的操作（删除） */
+.mc-button--danger {
+  background: var(--mc-danger);
+  border-color: transparent;
+  color: var(--mc-text-on-danger);
+  font-weight: 500;
+}
+
+.mc-button--danger:hover {
+  background: linear-gradient(var(--mc-bg-hover), var(--mc-bg-hover)) var(--mc-danger);
+  border-color: transparent;
+}
+
+/* 面板内的筛选（设置、问题、性能）：一排里选一个，选中用中性底加边框，不占用强调色 */
+.mc-filter {
+  flex-shrink: 0;
+  height: 24px;
+  padding: 0 var(--mc-space-2);
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: var(--mc-radius-sm);
+  color: var(--mc-text-muted);
+  font-family: var(--mc-font-sans);
+  font-size: var(--mc-fs-sm);
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background var(--mc-duration-fast) var(--mc-ease),
+    color var(--mc-duration-fast) var(--mc-ease);
+}
+
+.mc-filter:hover {
+  background: var(--mc-bg-hover);
+  color: var(--mc-text-secondary);
+}
+
+.mc-filter[aria-pressed="true"] {
+  background: var(--mc-bg-elevated);
+  border-color: var(--mc-border-strong);
+  color: var(--mc-text-primary);
+}
+
+.mc-filter:focus-visible {
+  outline: 1px solid var(--mc-border-focus);
+  outline-offset: 1px;
+  box-shadow: none;
+}
+
+.mc-icon-button {
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  border-radius: var(--mc-radius-sm);
+  color: var(--mc-text-muted);
+  cursor: pointer;
+  transition:
+    background var(--mc-duration-fast) var(--mc-ease),
+    color var(--mc-duration-fast) var(--mc-ease);
+}
+
+.mc-icon-button:hover {
+  background: var(--mc-bg-hover);
+  color: var(--mc-text-secondary);
+}
+
+/*
+ * 内容超出时滚动条一直看得见（代码块、差异、表格、要确认的命令）：横向还有没显示完的内容时，
+ * 滚动条是唯一的提示。标准属性会盖过 ::-webkit-scrollbar，要先还原。
+ */
+.mc-scroll {
+  scrollbar-width: auto;
+  scrollbar-color: auto;
+}
+
+.mc-scroll::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+.mc-scroll::-webkit-scrollbar-thumb {
+  background: var(--mc-border-strong);
+  border: 0;
+  border-radius: 3px;
+}
+
+.mc-kbd {
+  flex-shrink: 0;
+  display: inline-block;
+  height: 16px;
+  padding: 0 5px;
+  border: 1px solid var(--mc-border-subtle);
+  border-radius: var(--mc-radius-sm);
+  color: var(--mc-text-muted);
+  font-family: var(--mc-font-sans);
+  font-size: var(--mc-fs-xs);
+  line-height: 14px;
+  white-space: nowrap;
+}
+
+/* 开关：轨道 28×16，圆点 12×12。圆点用 left 定位、轨道不参与收缩，窄栏里圆点也不会跑出轨道 */
+.mc-switch {
+  position: relative;
+  flex-shrink: 0;
+  width: 28px;
+  height: 16px;
+  padding: 0;
+  background: var(--mc-border-strong);
+  border: 0;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: background var(--mc-duration-normal) var(--mc-ease);
+}
+
+.mc-switch::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 12px;
+  height: 12px;
+  background: var(--mc-text-primary);
+  border-radius: 50%;
+  transition: left var(--mc-duration-normal) var(--mc-ease);
+}
+
+.mc-switch[aria-checked="true"] {
+  background: var(--mc-accent);
+}
+
+.mc-switch[aria-checked="true"]::after {
+  left: 14px;
+  background: var(--mc-text-on-accent);
+}
+
+.mc-switch:focus-visible {
+  outline: 1px solid var(--mc-border-focus);
+  outline-offset: 2px;
+  box-shadow: none;
+}
+
+/*
+ * 文本输入、数字输入与下拉框的默认外观。:where() 让这几条规则的优先级为 0：
+ * 组件用自己的一个类就能改掉底色和边框（例如终端和命令面板的输入行没有边框），不需要 !important。
+ */
+:where(input[type="text"], input[type="search"], input[type="number"], select, textarea) {
+  background: var(--mc-bg-input);
+  border: 1px solid var(--mc-border-default);
+  border-radius: var(--mc-radius-md);
+  color: var(--mc-text-primary);
+  transition:
+    border-color var(--mc-duration-fast) var(--mc-ease),
+    box-shadow var(--mc-duration-fast) var(--mc-ease);
+}
+
+/* 伪类也要写在 :where() 里面，否则这条规则的优先级是 (0,1,0) 而不是 0。
+   焦点光环由 main.css 的全局 :focus-visible 提供，这里只把边框换成焦点色 */
+:where(
+  input[type="text"]:focus-visible,
+  input[type="search"]:focus-visible,
+  input[type="number"]:focus-visible,
+  select:focus-visible,
+  textarea:focus-visible
+) {
+  border-color: var(--mc-border-focus);
+}
+
+/* 下拉框比文本输入多一点：固定高度、左右留白、字号 */
+:where(select) {
+  height: 24px;
+  padding: 0 var(--mc-space-2);
+  font-family: var(--mc-font-sans);
+  font-size: var(--mc-fs-sm);
+}
+
+:where(input, textarea)::placeholder {
+  color: var(--mc-text-muted);
+}

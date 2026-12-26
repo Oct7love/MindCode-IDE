@@ -185,7 +185,6 @@ export const DEFAULT_KEYBINDINGS = {
   "view.line": "Ctrl+G",
   "ai.chat": "Ctrl+L",
   "ai.inline": "Ctrl+I",
-  "ai.composer": "Ctrl+Shift+I",
 };
 
 // 限制

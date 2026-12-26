@@ -15,15 +15,11 @@
   position: fixed;
   min-width: 220px;
   padding: var(--space-1, 4px);
-  background: var(--color-bg-elevated, #1a1a1e);
-  border: 1px solid var(--color-border-default, rgba(255, 255, 255, 0.08));
-  border-radius: var(--radius-lg, 8px);
-  box-shadow:
-    var(--shadow-xl, 0 12px 32px rgba(0, 0, 0, 0.5)),
-    0 0 0 1px rgba(0, 0, 0, 0.15);
+  background: var(--mc-bg-overlay);
+  border-radius: var(--mc-radius-lg);
+  box-shadow: var(--mc-shadow-overlay);
   z-index: var(--z-contextmenu, 1000);
   animation: contextMenuIn 0.12s var(--ease-out);
-  backdrop-filter: blur(16px);
 }
 
 @keyframes contextMenuIn {
@@ -50,7 +46,7 @@
   background: transparent;
   border: none;
   border-radius: var(--radius-md, 6px);
-  color: var(--color-text-primary, #e4e4e7);
+  color: var(--mc-text-primary);
   font-family: var(--font-family-ui);
   font-size: 13px;
   font-weight: var(--font-weight-normal, 400);
@@ -61,15 +57,15 @@
 
 .context-menu-item:hover:not(.disabled),
 .context-menu-item.active:not(.disabled) {
-  background: var(--color-bg-selected, rgba(59, 130, 246, 0.12));
+  background: var(--mc-bg-active);
 }
 
 .context-menu-item:active:not(.disabled) {
-  background: var(--color-bg-active, rgba(59, 130, 246, 0.18));
+  background: var(--mc-bg-pressed);
 }
 
 .context-menu-item.disabled {
-  color: var(--color-text-disabled, #52525b);
+  color: var(--mc-text-muted);
   cursor: not-allowed;
 }
 
@@ -83,13 +79,13 @@
   justify-content: center;
   width: 16px;
   height: 16px;
-  color: var(--color-text-secondary, #a1a1aa);
+  color: var(--mc-text-secondary);
   flex-shrink: 0;
 }
 
 .context-menu-item:hover:not(.disabled) .context-menu-item-icon,
 .context-menu-item.active:not(.disabled) .context-menu-item-icon {
-  color: var(--color-accent-secondary, #60a5fa);
+  color: var(--mc-accent-text);
 }
 
 .context-menu-item-label {
@@ -104,7 +100,7 @@
   padding-left: var(--space-4, 16px);
   font-size: 11px;
   font-family: var(--font-family-ui);
-  color: var(--color-text-muted, #71717a);
+  color: var(--mc-text-muted);
   opacity: 0.8;
 }
 
@@ -115,7 +111,7 @@
 .context-menu-divider {
   height: 1px;
   margin: var(--space-1, 4px) var(--space-2, 8px);
-  background: var(--color-border-subtle, rgba(255, 255, 255, 0.06));
+  background: var(--mc-border-subtle);
 }
 
 /* ============================================

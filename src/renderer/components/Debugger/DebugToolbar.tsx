@@ -1,13 +1,15 @@
 /**
- * 调试工具栏
- * 包含调试控制按钮
+ * 调试工具行：没有会话时是“开始调试”（面板里唯一的启动按钮），有会话时是继续 / 暂停、单步、重启、停止；最右边是刷新。
+ * 提示里不写快捷键：这些操作还没有绑定按键（F5 只是打开本面板，F11 是全屏）。
  */
 
 import React from "react";
 import type { DebugSessionInfo } from "@shared/types/ipc";
+import { McIcons, type McIconProps } from "../McIcons";
 
 interface DebugToolbarProps {
   session: DebugSessionInfo | null;
+  starting: boolean;
   onStart: () => void;
   onContinue: () => void;
   onPause: () => void;
@@ -16,10 +18,41 @@ interface DebugToolbarProps {
   onStepOut: () => void;
   onStop: () => void;
   onRestart: () => void;
+  onRefresh: () => void;
 }
+
+interface ToolButtonProps {
+  label: string;
+  icon: React.FC<McIconProps>;
+  onClick: () => void;
+  disabled?: boolean;
+  className?: string;
+  size?: number;
+}
+
+const ToolButton: React.FC<ToolButtonProps> = ({
+  label,
+  icon: Icon,
+  onClick,
+  disabled,
+  className,
+  size = 16,
+}) => (
+  <button
+    type="button"
+    className={className ? `mc-icon-button ${className}` : "mc-icon-button"}
+    onClick={onClick}
+    disabled={disabled}
+    title={label}
+    aria-label={label}
+  >
+    <Icon size={size} />
+  </button>
+);
 
 export const DebugToolbar: React.FC<DebugToolbarProps> = ({
   session,
+  starting,
   onStart,
   onContinue,
   onPause,
@@ -28,89 +61,59 @@ export const DebugToolbar: React.FC<DebugToolbarProps> = ({
   onStepOut,
   onStop,
   onRestart,
+  onRefresh,
 }) => {
-  const _isRunning = session?.state === "running";
+  const isRunning = session?.state === "running";
   const isPaused = session?.state === "paused";
-  const hasSession = !!session;
 
   return (
     <div className="debug-toolbar">
-      {!hasSession ? (
-        <button className="toolbar-btn start" onClick={onStart} title="Start Debugging (F5)">
-          <svg viewBox="0 0 16 16" width="16" height="16" fill="currentColor">
-            <path d="M4 3l8 5-8 5V3z" />
-          </svg>
-          <span>Start</span>
-        </button>
-      ) : (
+      {session ? (
         <>
           {isPaused ? (
-            <button className="toolbar-btn continue" onClick={onContinue} title="Continue (F5)">
-              <svg viewBox="0 0 16 16" width="16" height="16" fill="currentColor">
-                <path d="M4 3l8 5-8 5V3z" />
-              </svg>
-            </button>
+            <ToolButton label="继续" icon={McIcons.Play} onClick={onContinue} />
           ) : (
-            <button className="toolbar-btn pause" onClick={onPause} title="Pause (F6)">
-              <svg viewBox="0 0 16 16" width="16" height="16" fill="currentColor">
-                <rect x="4" y="3" width="3" height="10" />
-                <rect x="9" y="3" width="3" height="10" />
-              </svg>
-            </button>
+            <ToolButton label="暂停" icon={McIcons.Pause} onClick={onPause} disabled={!isRunning} />
           )}
-
-          <button
-            className="toolbar-btn step-over"
+          <ToolButton
+            label="单步跳过"
+            icon={McIcons.StepOver}
             onClick={onStepOver}
             disabled={!isPaused}
-            title="Step Over (F10)"
-          >
-            <svg viewBox="0 0 16 16" width="16" height="16" fill="currentColor">
-              <path d="M12 6L8 10l-4-4 1-1 3 3 3-3 1 1z" />
-            </svg>
-          </button>
-
-          <button
-            className="toolbar-btn step-into"
+          />
+          <ToolButton
+            label="单步进入"
+            icon={McIcons.StepInto}
             onClick={onStepInto}
             disabled={!isPaused}
-            title="Step Into (F11)"
-          >
-            <svg viewBox="0 0 16 16" width="16" height="16" fill="currentColor">
-              <path d="M8 3v7l-3-3-1 1 4 4 4-4-1-1-3 3V3z" />
-            </svg>
-          </button>
-
-          <button
-            className="toolbar-btn step-out"
+          />
+          <ToolButton
+            label="单步跳出"
+            icon={McIcons.StepOut}
             onClick={onStepOut}
             disabled={!isPaused}
-            title="Step Out (Shift+F11)"
-          >
-            <svg viewBox="0 0 16 16" width="16" height="16" fill="currentColor">
-              <path d="M8 13V6l-3 3-1-1 4-4 4 4-1 1-3-3v7z" />
-            </svg>
-          </button>
-
-          <div className="toolbar-separator" />
-
-          <button
-            className="toolbar-btn restart"
-            onClick={onRestart}
-            title="Restart (Ctrl+Shift+F5)"
-          >
-            <svg viewBox="0 0 16 16" width="16" height="16" fill="currentColor">
-              <path d="M12.75 8a4.75 4.75 0 0 1-8.61 2.63l-.62.75A6 6 0 1 0 8 2V0l3 3-3 3V4a4 4 0 1 1-4 4H3a5 5 0 1 0 9.75 0h-.25z" />
-            </svg>
-          </button>
-
-          <button className="toolbar-btn stop" onClick={onStop} title="Stop (Shift+F5)">
-            <svg viewBox="0 0 16 16" width="16" height="16" fill="currentColor">
-              <rect x="4" y="4" width="8" height="8" rx="1" />
-            </svg>
-          </button>
+          />
+          <span className="debug-toolbar-separator" />
+          <ToolButton label="重启" icon={McIcons.Restart} onClick={onRestart} />
+          <ToolButton label="停止" icon={McIcons.Stop} onClick={onStop} className="debug-stop" />
         </>
+      ) : (
+        <button
+          type="button"
+          className="mc-button mc-button--primary"
+          onClick={onStart}
+          disabled={starting}
+        >
+          {starting ? "正在启动…" : "开始调试"}
+        </button>
       )}
+      <ToolButton
+        label="刷新"
+        icon={McIcons.Refresh}
+        onClick={onRefresh}
+        className="debug-refresh"
+        size={14}
+      />
     </div>
   );
 };

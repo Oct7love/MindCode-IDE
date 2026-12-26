@@ -21,6 +21,7 @@ import { createSymbolExtractor } from "./extractor/symbolExtractor";
 import type { HybridSearch } from "./search/hybridSearch";
 import { createHybridSearch } from "./search/hybridSearch";
 import { getEmbeddingsService } from "./embeddings";
+import { readFileWithEncoding } from "../encoding";
 import { logger } from "../logger";
 
 const log = logger.child("IndexService");
@@ -120,14 +121,23 @@ export class IndexService {
       return;
     }
 
+    this.totalSymbolCount = 0;
     this.isIndexing = true;
     this.abortController = new AbortController();
     const startTime = Date.now();
 
     try {
       // 1. 扫描文件
-      this.updateProgress({ status: "scanning", startTime });
+      this.updateProgress({
+        status: "scanning",
+        startTime,
+        totalFiles: 0,
+        indexedFiles: 0,
+        errors: [],
+        currentFile: undefined,
+      });
       const files = await this.scanFiles(rootPath);
+      if (this.abortController.signal.aborted) return;
 
       this.updateProgress({
         totalFiles: files.length,
@@ -148,8 +158,9 @@ export class IndexService {
 
       // 2. 索引文件
       let indexedCount = 0;
-      let symbolCount = 0;
+      const errors: { file: string; error: string }[] = [];
       for (const filePath of filesToIndex) {
+        if (indexedCount % 32 === 0) await new Promise<void>((resolve) => setImmediate(resolve));
         if (this.abortController.signal.aborted) {
           log.warn("索引已取消");
           break;
@@ -174,7 +185,6 @@ export class IndexService {
 
         try {
           const count = await this.indexFile(filePath);
-          symbolCount += count;
           this.totalSymbolCount += count;
           indexedCount++;
 
@@ -187,9 +197,17 @@ export class IndexService {
         } catch (err) {
           log.error(`索引文件失败: ${filePath}`, err);
           this.events.onError?.(err as Error, filePath);
+          if (errors.length < 10) errors.push({ file: filePath, error: String(err) });
         }
       }
 
+      if (this.abortController.signal.aborted) return;
+      if (indexedCount !== files.length) {
+        if (!errors.length)
+          errors.push({ file: rootPath, error: "索引达到资源上限，部分文件未处理" });
+        this.updateProgress({ status: "error", errors });
+        return;
+      }
       // 3. 完成
       const elapsed = Date.now() - startTime;
       this.updateProgress({ status: "complete" });
@@ -203,6 +221,7 @@ export class IndexService {
         time: elapsed,
       });
     } finally {
+      if (this.abortController.signal.aborted) this.updateProgress({ status: "idle" });
       this.isIndexing = false;
       this.abortController = null;
     }
@@ -213,8 +232,7 @@ export class IndexService {
    */
   async indexFile(filePath: string): Promise<number> {
     // 读取文件内容
-    const content = await this.readFile(filePath);
-    if (!content) return 0;
+    const { content } = readFileWithEncoding(filePath);
 
     // 检查是否需要重新索引
     const existing = this.store.getFileIndex(filePath);
@@ -277,19 +295,21 @@ export class IndexService {
       let entries: string[];
 
       try {
-        entries = fs.readdirSync(dir);
-      } catch {
+        entries = await fs.promises.readdir(dir);
+      } catch (error) {
+        if (dir === rootPath) throw error;
         return;
       }
 
       for (const entry of entries) {
+        if (this.abortController?.signal.aborted || files.length > INDEX_LIMITS.MAX_FILES) return;
         const fullPath = path.join(dir, entry);
 
         // 检查是否排除
-        if (this.shouldExclude(fullPath)) continue;
+        if (this.shouldExclude(entry)) continue;
 
         try {
-          const stat = fs.statSync(fullPath);
+          const stat = fs.lstatSync(fullPath);
 
           if (stat.isDirectory()) {
             await scan(fullPath);
@@ -342,6 +362,8 @@ export class IndexService {
   private shouldExclude(filePath: string): boolean {
     const excludePatterns = [
       "node_modules",
+      ".claude",
+      ".superpowers",
       "dist",
       "build",
       ".git",
@@ -356,10 +378,7 @@ export class IndexService {
       "out",
     ];
 
-    const normalized = filePath.replace(/\\/g, "/");
-    return excludePatterns.some(
-      (p) => normalized.includes(`/${p}/`) || normalized.includes(`\\${p}\\`),
-    );
+    return filePath.split(/[\\/]/).some((part) => excludePatterns.includes(part));
   }
 
   /**
@@ -387,17 +406,6 @@ export class IndexService {
       ".hxx": "cpp",
     };
     return langMap[ext] || "unknown";
-  }
-
-  /**
-   * 读取文件
-   */
-  private async readFile(filePath: string): Promise<string | null> {
-    try {
-      return fs.readFileSync(filePath, "utf-8");
-    } catch {
-      return null;
-    }
   }
 
   /**

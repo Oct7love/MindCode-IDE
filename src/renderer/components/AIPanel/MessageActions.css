@@ -27,11 +27,10 @@
   position: absolute;
   top: -4px;
   right: 0;
-  background: var(--color-bg-elevated, #252526);
-  border: 1px solid var(--color-border-subtle, rgba(255, 255, 255, 0.04));
-  border-radius: var(--radius-sm, 4px);
+  background: var(--mc-bg-overlay);
+  border-radius: var(--mc-radius-md);
   padding: 2px;
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25);
+  box-shadow: var(--mc-shadow-overlay);
 }
 
 /* 紧凑模式 */
@@ -59,14 +58,14 @@
   background: transparent;
   border: none;
   border-radius: var(--radius-xs, 3px);
-  color: var(--color-text-muted, #52525b);
+  color: var(--mc-text-muted);
   cursor: pointer;
   transition: all var(--duration-fast, 125ms) var(--ease-out);
 }
 
 .action-btn:hover {
-  background: var(--color-bg-hover, rgba(255, 255, 255, 0.06));
-  color: var(--color-text-tertiary, #71717a);
+  background: var(--mc-bg-hover);
+  color: var(--mc-text-secondary);
 }
 
 .action-btn:active {
@@ -75,12 +74,12 @@
 
 .action-btn:focus-visible {
   outline: none;
-  box-shadow: 0 0 0 1px var(--color-accent-primary, #3b82f6);
+  box-shadow: 0 0 0 1px var(--mc-accent);
 }
 
 /* 重试按钮特殊样式 */
 .action-btn.action-retry:hover {
-  color: var(--color-warning, #f59e0b);
+  color: var(--mc-warning);
 }
 
 /* SVG 图标 - 更小 */

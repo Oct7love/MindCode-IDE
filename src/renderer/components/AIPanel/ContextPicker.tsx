@@ -1,4 +1,6 @@
 import React, { useState, useEffect, useRef, useCallback } from "react";
+import { McIcons } from "../McIcons";
+import { contextIcon } from "./aiIcons";
 import type {
   FileEntry,
   FileListEntry,
@@ -9,6 +11,7 @@ import type {
 } from "../../../shared/types/ipc";
 import { useAIStore, useFileStore } from "../../stores";
 import type { ContextItem } from "../../stores/useAIStore";
+import { isImeKey } from "../../utils/keyboard";
 import "./ContextPicker.css";
 
 type PickerMode =
@@ -46,11 +49,18 @@ interface PickerResult {
 interface ContextPickerProps {
   isOpen: boolean;
   onClose: () => void;
-  position?: { x: number; y: number };
+  /** 固定定位：给 y 就按上沿放；给 bottom（到视口下沿的距离）就按下沿放，列表矮的时候也贴着锚点 */
+  position?: { x: number; y?: number; bottom?: number };
   inputRef?: React.RefObject<HTMLTextAreaElement>;
   /** T23: 从输入框 @ 后传入的即时查询文本 */
   initialQuery?: string;
 }
+
+/** 一种上下文类型的线性图标 */
+const MenuIcon: React.FC<{ type: string }> = ({ type }) => {
+  const Icon = contextIcon(type);
+  return <Icon size={13} className="context-picker-icon" />;
+};
 
 export const ContextPicker: React.FC<ContextPickerProps> = ({
   isOpen,
@@ -70,14 +80,14 @@ export const ContextPicker: React.FC<ContextPickerProps> = ({
   const searchRef = useRef<HTMLInputElement>(null);
 
   const menuItems = [
-    { type: "file" as const, label: "@file - 选择文件", icon: "📄" },
-    { type: "selection" as const, label: "@selection - 当前选区", icon: "✂️" },
-    { type: "folder" as const, label: "@folder - 选择目录", icon: "📁" },
-    { type: "symbol" as const, label: "@symbol - 搜索符号", icon: "🔣" },
-    { type: "codebase" as const, label: "@codebase - 语义搜索", icon: "🔍" },
-    { type: "web" as const, label: "@web - 网络搜索", icon: "🌐" },
-    { type: "docs" as const, label: "@docs - 文档搜索", icon: "📚" },
-    { type: "git" as const, label: "@git - Git历史", icon: "🔀" },
+    { type: "file" as const, label: "文件" },
+    { type: "selection" as const, label: "当前选区" },
+    { type: "folder" as const, label: "目录" },
+    { type: "symbol" as const, label: "符号" },
+    { type: "codebase" as const, label: "语义搜索" },
+    { type: "web" as const, label: "网络搜索" },
+    { type: "docs" as const, label: "文档" },
+    { type: "git" as const, label: "Git 历史" },
   ];
 
   useEffect(() => {
@@ -379,24 +389,15 @@ export const ContextPicker: React.FC<ContextPickerProps> = ({
           content =
             res?.success && res.data
               ? res.data
-                  .map((f: FileEntry) => `${f.type === "folder" ? "📁" : "📄"} ${f.name}`)
+                  .map((f: FileEntry) => (f.type === "folder" ? `${f.name}/` : f.name))
                   .join("\n")
               : "";
         } catch {}
       }
-      const iconMap: Record<string, string> = {
-        file: "📄",
-        folder: "📁",
-        symbol: "🔣",
-        codebase: "🔍",
-        web: "🌐",
-        docs: "📚",
-        git: "🔀",
-      };
       addContext({
         id: `ctx-${Date.now()}`,
         type: item.type,
-        label: `${iconMap[item.type] || ""} ${item.label}`,
+        label: item.label,
         data: { ...item.data, content },
       });
       onClose();
@@ -404,6 +405,7 @@ export const ContextPicker: React.FC<ContextPickerProps> = ({
   };
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
+    if (isImeKey(e)) return;
     // 键盘导航
     const items = mode === "menu" ? menuItems : results;
     if (e.key === "ArrowDown") {
@@ -425,15 +427,23 @@ export const ContextPicker: React.FC<ContextPickerProps> = ({
   if (!isOpen) return null;
 
   const style: React.CSSProperties = position
-    ? { position: "fixed", left: position.x, top: position.y }
+    ? position.bottom !== undefined
+      ? { position: "fixed", left: position.x, bottom: position.bottom }
+      : { position: "fixed", left: position.x, top: position.y }
     : {};
 
   return (
     <div ref={pickerRef} className="context-picker" style={style}>
       <div className="context-picker-header">
         {mode !== "menu" && (
-          <button className="context-picker-back" onClick={() => setMode("menu")}>
-            ←
+          <button
+            type="button"
+            className="context-picker-back"
+            title="返回"
+            aria-label="返回"
+            onClick={() => setMode("menu")}
+          >
+            <McIcons.ChevronRight size={12} className="context-picker-back-icon" />
           </button>
         )}
         <input
@@ -445,7 +455,11 @@ export const ContextPicker: React.FC<ContextPickerProps> = ({
             setSelectedIndex(0);
           }}
           onKeyDown={handleKeyDown}
-          placeholder={mode === "menu" ? "选择上下文类型..." : `搜索${mode}...`}
+          placeholder={
+            mode === "menu"
+              ? "引用什么？"
+              : `搜索${menuItems.find((item) => item.type === mode)?.label ?? ""}`
+          }
         />
       </div>
       <div className="context-picker-list">
@@ -457,23 +471,18 @@ export const ContextPicker: React.FC<ContextPickerProps> = ({
               onClick={() => handleSelect(item)}
               onMouseEnter={() => setSelectedIndex(i)}
             >
-              <span className="context-picker-icon">{item.icon}</span>
-              <span>{item.label}</span>
+              <MenuIcon type={item.type} />
+              <span className="context-picker-label">{item.label}</span>
+              <span className="context-picker-keyword">@{item.type}</span>
             </div>
           ))
         ) : loading ? (
-          <div className="context-picker-loading">🔄 搜索中...</div>
+          <div className="context-picker-loading">
+            <span className="context-picker-spinner" />
+            搜索中…
+          </div>
         ) : results.length > 0 ? (
           results.map((item, i) => {
-            const iconMap: Record<string, string> = {
-              file: "📄",
-              folder: "📁",
-              symbol: "🔣",
-              codebase: "🔍",
-              web: "🌐",
-              docs: "📚",
-              git: "🔀",
-            };
             return (
               <div
                 key={item.id}
@@ -481,7 +490,7 @@ export const ContextPicker: React.FC<ContextPickerProps> = ({
                 onClick={() => handleSelect(item)}
                 onMouseEnter={() => setSelectedIndex(i)}
               >
-                <span className="context-picker-icon">{iconMap[item.type] || "📄"}</span>
+                <MenuIcon type={item.type} />
                 <span className="context-picker-label">{item.label}</span>
               </div>
             );

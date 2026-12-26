@@ -21,20 +21,3 @@ export function preloadCriticalComponents() {
     setTimeout(preload, 1000);
   }
 }
-
-/**
- * 预加载AI相关组件
- */
-export function preloadAIComponents() {
-  if (typeof window === "undefined") return;
-
-  const preload = () => {
-    import("../components/ComposerPanel").catch(() => {});
-  };
-
-  if ("requestIdleCallback" in window) {
-    window.requestIdleCallback(preload, { timeout: 3000 });
-  } else {
-    setTimeout(preload, 1500);
-  }
-}

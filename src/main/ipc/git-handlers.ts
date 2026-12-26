@@ -5,6 +5,7 @@
  * 使用 spawn 直接执行 git 命令，避免 shell 注入。
  */
 import { spawn } from "child_process";
+import { parseGitStatus } from "./git-status";
 import { type IPCContext, validateSender } from "./types";
 import { typedHandle, type InvokeHandler } from "./_typed";
 import type { InvokeChannel, InvokeResult } from "../../shared/types/ipc";
@@ -87,29 +88,15 @@ export function registerGitHandlers(ctx: IPCContext): void {
     "git:status",
     guarded<"git:status">(async (_event, workspacePath) => {
       try {
-        const { stdout } = await execGit(["status", "--porcelain", "-u"], workspacePath);
-        const files = stdout
-          .trim()
-          .split("\n")
-          .filter(Boolean)
-          .map((line) => {
-            const status = line.substring(0, 2);
-            const filePath = line.substring(3);
-            let state: "modified" | "added" | "deleted" | "renamed" | "untracked" | "conflicted" =
-              "modified";
-            if (status.includes("?")) state = "untracked";
-            else if (status.includes("A")) state = "added";
-            else if (status.includes("D")) state = "deleted";
-            else if (status.includes("R")) state = "renamed";
-            else if (status.includes("U")) state = "conflicted";
-            else if (status.includes("M")) state = "modified";
-            return {
-              path: filePath,
-              status: state,
-              staged: status[0] !== " " && status[0] !== "?",
-            };
-          });
-        return { success: true, data: files };
+        // 路径相对仓库根；工作区可能是仓库的子目录，用 --show-prefix 换算回相对工作区
+        const [{ stdout }, prefix] = await Promise.all([
+          execGit(["-c", "core.quotePath=false", "status", "--porcelain", "-u"], workspacePath),
+          execGit(["rev-parse", "--show-prefix"], workspacePath).then(
+            (result) => result.stdout.trim(),
+            () => "",
+          ),
+        ]);
+        return { success: true, data: parseGitStatus(stdout, prefix) };
       } catch (error: unknown) {
         return { success: false, error: (error as Error).message };
       }
@@ -191,7 +178,14 @@ export function registerGitHandlers(ctx: IPCContext): void {
     "git:diff",
     guarded<"git:diff">(async (_event, workspacePath, filePath, staged) => {
       try {
-        const args = staged ? ["diff", "--cached", filePath] : ["diff", filePath];
+        const args = [
+          "--literal-pathspecs",
+          "diff",
+          "--no-color",
+          ...(staged ? ["--cached"] : []),
+          "--",
+          filePath,
+        ];
         const { stdout } = await execGit(args, workspacePath);
         return { success: true, data: stdout };
       } catch (error: unknown) {
@@ -258,7 +252,7 @@ export function registerGitHandlers(ctx: IPCContext): void {
     "git:discard",
     guarded<"git:discard">(async (_event, workspacePath, filePath) => {
       try {
-        await execGit(["checkout", "--", filePath], workspacePath);
+        await execGit(["--literal-pathspecs", "checkout", "--", filePath], workspacePath);
         return { success: true };
       } catch (error: unknown) {
         return { success: false, error: (error as Error).message };

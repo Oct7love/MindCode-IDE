@@ -43,11 +43,7 @@ export interface StoreConfig {
 
 /** sql.js WASM 文件定位（Electron 环境必须用本地路径） */
 function sqlJsLocateFile(file: string): string {
-  try {
-    return path.join(require.resolve("sql.js"), "..", "dist", file);
-  } catch {
-    return file;
-  }
+  return path.join(path.dirname(require.resolve("sql.js")), file);
 }
 
 /** SQLite 索引存储 */

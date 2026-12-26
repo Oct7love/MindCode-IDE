@@ -33,6 +33,9 @@ import jsonWorker from "monaco-editor/esm/vs/language/json/json.worker?worker";
 import cssWorker from "monaco-editor/esm/vs/language/css/css.worker?worker";
 import htmlWorker from "monaco-editor/esm/vs/language/html/html.worker?worker";
 import tsWorker from "monaco-editor/esm/vs/language/typescript/ts.worker?worker";
+import { OBSIDIAN_MONACO_THEME } from "../services/monacoObsidianTheme";
+import { DEFAULT_THEME_ID, buildMonacoTheme, monacoThemeName } from "../services/monacoTheme";
+import { toProblems, useMarkerStore } from "../stores/useMarkerStore";
 
 self.MonacoEnvironment = {
   getWorker: function (_moduleId: string, label: string) {
@@ -56,89 +59,33 @@ self.MonacoEnvironment = {
   },
 };
 
-// 定义 MindCode 主题
-monaco.editor.defineTheme("mindcode-dark", {
-  base: "vs-dark",
-  inherit: true,
-  rules: [
-    { token: "comment", foreground: "6A9955", fontStyle: "italic" },
-    { token: "keyword", foreground: "C586C0" },
-    { token: "string", foreground: "CE9178" },
-    { token: "number", foreground: "B5CEA8" },
-    { token: "regexp", foreground: "D16969" },
-    { token: "type", foreground: "4EC9B0" },
-    { token: "class", foreground: "4EC9B0" },
-    { token: "function", foreground: "DCDCAA" },
-    { token: "variable", foreground: "9CDCFE" },
-    { token: "variable.predefined", foreground: "4FC1FF" },
-    { token: "constant", foreground: "4FC1FF" },
-    { token: "parameter", foreground: "9CDCFE" },
-    { token: "property", foreground: "9CDCFE" },
-    { token: "punctuation", foreground: "D4D4D4" },
-    { token: "operator", foreground: "D4D4D4" },
-    { token: "tag", foreground: "569CD6" },
-    { token: "attribute.name", foreground: "9CDCFE" },
-    { token: "attribute.value", foreground: "CE9178" },
-  ],
-  colors: {
-    // 背景 - 更深邃
-    "editor.background": "#07070a",
-    "editor.foreground": "#E5E5E5",
-    "editor.lineHighlightBackground": "#12121580",
-    "editor.lineHighlightBorder": "#00000000",
-    // 选择 - 紫蓝色调
-    "editor.selectionBackground": "#3b82f640",
-    "editor.selectionHighlightBackground": "#3b82f625",
-    "editor.inactiveSelectionBackground": "#3b82f620",
-    // 光标
-    "editorCursor.foreground": "#8b5cf6",
-    "editorCursor.background": "#07070a",
-    // 空白和缩进
-    "editorWhitespace.foreground": "#2a2a2d",
-    "editorIndentGuide.background": "#1f1f23",
-    "editorIndentGuide.activeBackground": "#3f3f46",
-    // 行号
-    "editorLineNumber.foreground": "#3f3f46",
-    "editorLineNumber.activeForeground": "#a1a1aa",
-    "editorGutter.background": "#07070a",
-    // 查找
-    "editor.findMatchBackground": "#8b5cf640",
-    "editor.findMatchHighlightBackground": "#6366f130",
-    // 括号匹配
-    "editorBracketMatch.background": "#8b5cf620",
-    "editorBracketMatch.border": "#8b5cf6",
-    // 滚动条
-    "editorOverviewRuler.border": "#0f0f12",
-    // Widget
-    "editorWidget.background": "#111114",
-    "editorWidget.border": "#1f1f23",
-    "editorSuggestWidget.background": "#111114",
-    "editorSuggestWidget.border": "#1f1f23",
-    "editorSuggestWidget.selectedBackground": "#3b82f630",
-    "editorSuggestWidget.highlightForeground": "#8b5cf6",
-    "editorHoverWidget.background": "#111114",
-    "editorHoverWidget.border": "#1f1f23",
-    // Peek View
-    "peekView.border": "#8b5cf6",
-    "peekViewEditor.background": "#0d0d10",
-    "peekViewResult.background": "#111114",
-    "peekViewTitle.background": "#111114",
-    // 滚动条
-    "scrollbar.shadow": "#00000000",
-    "scrollbarSlider.background": "#ffffff12",
-    "scrollbarSlider.hoverBackground": "#ffffff20",
-    "scrollbarSlider.activeBackground": "#ffffff30",
-    // Ghost Text / Inline Completion
-    "editorGhostText.foreground": "#6366f180",
-    "editorGhostText.background": "#00000000",
-    "editorGhostText.border": "#00000000",
-    // Minimap
-    "minimap.background": "#07070a",
-    "minimapSlider.background": "#ffffff10",
-    "minimapSlider.hoverBackground": "#ffffff18",
-    "minimapSlider.activeBackground": "#ffffff25",
-  },
+// 默认主题（Obsidian）的编辑器配色
+monaco.editor.defineTheme("mindcode-dark", OBSIDIAN_MONACO_THEME);
+
+const tsDefaults = monaco.languages.typescript.typescriptDefaults;
+// 只查语法。编辑器读不到 node_modules、tsconfig 和没打开的文件，类型检查会把正常的 import 全部标红。
+tsDefaults.setDiagnosticsOptions({
+  ...tsDefaults.getDiagnosticsOptions(),
+  noSemanticValidation: true,
 });
+// 允许 TSX 中的 JSX。
+tsDefaults.setCompilerOptions({
+  ...tsDefaults.getCompilerOptions(),
+  jsx: monaco.languages.typescript.JsxEmit.Preserve,
+});
+
+// TypeScript worker 按 URI 后缀选择 TS/TSX 解析器。首个标签和后续标签使用相同规则。
+function createFileModel(file: {
+  path: string;
+  content: string;
+  language?: string;
+}): monaco.editor.ITextModel {
+  return monaco.editor.createModel(
+    file.content,
+    file.language || getLanguageFromPath(file.path),
+    monaco.Uri.file(file.path),
+  );
+}
 
 // 获取语言 ID
 const getLanguageFromPath = (path: string): string => {
@@ -187,6 +134,9 @@ const getLanguageFromPath = (path: string): string => {
   return languageMap[ext] || "plaintext";
 };
 
+/** 编辑器窄于这个宽度就不显示小地图，把地方让给代码 */
+const MINIMAP_MIN_WIDTH = 560;
+
 interface EditorFile {
   path: string;
   content: string;
@@ -203,19 +153,16 @@ interface CodeEditorProps {
   lineNumbers?: "on" | "off" | "relative";
   wordWrap?: "on" | "off" | "wordWrapColumn" | "bounded";
   fontSize?: number;
+  tabSize?: number;
+  insertSpaces?: boolean;
   enableGhostText?: boolean; // 启用 Ghost Text 补全
   completionModel?: string; // 补全使用的模型
   workspacePath?: string | null; // 工作区路径(LSP需要)
+  /** 当前打开的全部文件路径。给了之后，不在其中的模型会被释放——关掉标签就清掉它的内容和诊断 */
+  openPaths?: string[];
+  /** 要求定位到某个位置（例如点击“问题”里的条目）；行列从 1 开始，每次请求的 nonce 不同 */
+  reveal?: { path: string; line: number; column: number; nonce: number } | null;
   onLSPStatusChange?: (status: { connected: boolean; language: string | null }) => void; // LSP状态回调
-  onAIEdit?: (
-    prompt: string,
-    code: string,
-    callbacks: {
-      onToken: (token: string) => void;
-      onComplete: (result: string) => void;
-      onError: (error: string) => void;
-    },
-  ) => void;
 }
 
 // AI 代码补全提供者
@@ -330,12 +277,15 @@ export const CodeEditor = forwardRef<CodeEditorHandle, CodeEditorProps>(function
     minimap = true,
     lineNumbers = "on",
     wordWrap = "off",
-    fontSize = 12, // 紧凑模式
+    fontSize = 14,
+    tabSize = 2,
+    insertSpaces = true,
     enableGhostText = true,
     completionModel: _completionModel,
     workspacePath,
+    openPaths,
+    reveal,
     onLSPStatusChange,
-    onAIEdit,
   },
   ref,
 ) {
@@ -351,12 +301,16 @@ export const CodeEditor = forwardRef<CodeEditorHandle, CodeEditorProps>(function
   const onSaveRef = useRef(onSave);
   onContentChangeRef.current = onContentChange;
   onSaveRef.current = onSave;
+  const minimapRef = useRef(minimap);
+  minimapRef.current = minimap;
+  const syncMinimapRef = useRef<() => void>(() => undefined);
   // 程序化变更抑制：切 tab 时用 setValue 写入新文件内容会触发 onDidChangeModelContent，
   // 若不抑制会把「新文件内容」当成用户输入回写到当前 active（数据破坏）并产生假 dirty。
   const isProgrammaticChangeRef = useRef(false);
   // 每文件独立 model：切 tab 用 setModel 而不是在同一 model 上 setValue，undo/选区才互不污染。
   const modelsRef = useRef<Map<string, monaco.editor.ITextModel>>(new Map());
-  const lastSyncedPathRef = useRef<string | null>(null);
+  /** 重新读取一遍诊断并写入 store（编辑器挂载后才有实际内容） */
+  const publishMarkersRef = useRef<() => void>(() => undefined);
 
   // 向父组件暴露真实编辑器文本（菜单/命令面板保存据此取当前内容，而非陈旧 state）。
   useImperativeHandle(
@@ -368,11 +322,20 @@ export const CodeEditor = forwardRef<CodeEditorHandle, CodeEditorProps>(function
     [],
   );
 
-  // 内联编辑状态
-  const [showInlineEdit, setShowInlineEdit] = useState(false);
-  const [inlineEditPosition, setInlineEditPosition] = useState({ top: 0, left: 0 });
-  const [selectedCode, setSelectedCode] = useState("");
-  const [selectionRange, setSelectionRange] = useState<monaco.Range | null>(null);
+  // 行内 AI 编辑：打开时记下是哪个文件的哪一段
+  const [inlineEdit, setInlineEdit] = useState<{
+    /** 每次打开都不同：在别处再按一次 ⌘K 是新的一次，不能沿用上一处的要求和结果 */
+    id: number;
+    model: monaco.editor.ITextModel;
+    /** 那一段现在在哪里：前面的内容增减时由 Monaco 跟着移动 */
+    place: monaco.editor.IEditorDecorationsCollection;
+    code: string;
+    firstLine: number;
+    position: { top: number; left: number };
+  } | null>(null);
+  useEffect(() => () => inlineEdit?.place.clear(), [inlineEdit]);
+  // 换了文件就关掉：结果是给原来那个文件的
+  useEffect(() => setInlineEdit(null), [file?.path]);
 
   // LSP 语言服务器集成 - 提供定义跳转/Hover/诊断
   const lspState = useLSP(editorRef.current, { workspacePath, enabled: !!workspacePath });
@@ -402,23 +365,26 @@ export const CodeEditor = forwardRef<CodeEditorHandle, CodeEditorProps>(function
     if (!containerRef.current) return;
 
     const editor = monaco.editor.create(containerRef.current, {
-      value: file?.content || "",
-      language: file?.language || getLanguageFromPath(file?.path || ""),
+      model: file ? createFileModel(file) : null,
       theme: "mindcode-dark",
       readOnly,
       minimap: {
-        enabled: minimap,
+        // 开不开由 syncMinimap 按宽度决定
+        enabled: false,
         scale: 1,
         showSlider: "mouseover",
         renderCharacters: false, // 使用色块而非字符，更清晰
         maxColumn: 80,
         side: "right",
       },
+      // 补全说明、悬停提示用 fixed 定位，不会被编辑器的边缘裁掉
+      fixedOverflowWidgets: true,
       lineNumbers,
       wordWrap,
       fontSize,
-      lineHeight: 18, // 紧凑行高
-      fontFamily: "'JetBrains Mono', 'Fira Code', 'SF Mono', Consolas, monospace",
+      lineHeight: Math.round(fontSize * 1.5),
+      fontFamily: "'JetBrains Mono', 'Geist Mono', 'SF Mono', Menlo, Monaco, Consolas, monospace",
+      scrollbar: { verticalScrollbarSize: 6, horizontalScrollbarSize: 6, useShadows: false },
       fontLigatures: true,
       renderWhitespace: "selection",
       scrollBeyondLastLine: false,
@@ -462,9 +428,20 @@ export const CodeEditor = forwardRef<CodeEditorHandle, CodeEditorProps>(function
     if (file?.path) {
       const initialModel = editor.getModel();
       if (initialModel) modelsRef.current.set(file.path, initialModel);
-      lastSyncedPathRef.current = file.path;
     }
     setIsReady(true);
+
+    // 小地图：设置里打开、而且编辑器够宽才显示。宽度跨过界线才设置一次
+    let minimapShown: boolean | null = null;
+    const syncMinimap = (width = editor.getLayoutInfo().width): void => {
+      const show = minimapRef.current && width >= MINIMAP_MIN_WIDTH;
+      if (show === minimapShown) return;
+      minimapShown = show;
+      editor.updateOptions({ minimap: { enabled: show } });
+    };
+    syncMinimapRef.current = syncMinimap;
+    syncMinimap();
+    const layoutDisposable = editor.onDidLayoutChange((info) => syncMinimap(info.width));
 
     // 监听光标位置变化
     const cursorDisposable = editor.onDidChangeCursorPosition((e) => {
@@ -474,47 +451,39 @@ export const CodeEditor = forwardRef<CodeEditorHandle, CodeEditorProps>(function
     const pos = editor.getPosition();
     if (pos) onCursorPositionChange?.(pos.lineNumber, pos.column);
 
-    // 监听主题变化 - 动态更新编辑器颜色
-    const handleThemeChange = (
-      event: CustomEvent<{ themeId: string; editorTheme: string; type: string }>,
-    ) => {
-      if (editorRef.current) {
-        // 获取当前主题的 CSS 变量值来更新编辑器
-        const root = document.documentElement;
-        const getColor = (name: string) => getComputedStyle(root).getPropertyValue(name).trim();
-
-        const editorBg = getColor("--vscode-editor-background") || getColor("--color-bg-base");
-        const editorFg = getColor("--vscode-editor-foreground") || getColor("--color-text-primary");
-        const isDark = event.detail.type !== "light";
-
-        // 动态定义新主题
-        const themeId = `mindcode-${event.detail.themeId}`;
-        monaco.editor.defineTheme(themeId, {
-          base: isDark ? "vs-dark" : "vs",
-          inherit: true,
-          rules: [],
-          colors: {
-            "editor.background": editorBg,
-            "editor.foreground": editorFg,
-            "editor.lineHighlightBackground": isDark ? "#ffffff08" : "#00000008",
-            "editor.selectionBackground":
-              getColor("--vscode-list-activeSelectionBackground") ||
-              (isDark ? "#264F78" : "#add6ff"),
-            "editorLineNumber.foreground":
-              getColor("--color-text-muted") || (isDark ? "#525252" : "#858585"),
-            "editorLineNumber.activeForeground":
-              getColor("--color-text-secondary") || (isDark ? "#A3A3A3" : "#333333"),
-            "editorCursor.foreground": getColor("--color-accent-primary") || "#8b5cf6",
-            "editorWidget.background":
-              getColor("--color-bg-elevated") || (isDark ? "#1A1A1A" : "#f3f3f3"),
-            "editorWidget.border": getColor("--color-border") || (isDark ? "#262626" : "#c8c8c8"),
-          },
-        });
-
-        monaco.editor.setTheme(themeId);
+    // 编辑器配色由这里负责：挂载时按当前主题设置一次，之后跟随 theme-changed 事件。
+    // 默认主题用固定的 Obsidian 配色，其他主题从当前生效的 --mc-* 变量生成。
+    const applyEditorTheme = (themeId: string): void => {
+      if (themeId !== DEFAULT_THEME_ID) {
+        const style = getComputedStyle(document.documentElement);
+        monaco.editor.defineTheme(
+          monacoThemeName(themeId),
+          buildMonacoTheme((name) => style.getPropertyValue(name).trim()),
+        );
       }
+      monaco.editor.setTheme(monacoThemeName(themeId));
+    };
+    applyEditorTheme(document.documentElement.getAttribute("data-theme") ?? DEFAULT_THEME_ID);
+    const handleThemeChange = (event: CustomEvent<{ themeId: string }>): void => {
+      applyEditorTheme(event.detail.themeId);
     };
     window.addEventListener("theme-changed", handleThemeChange as EventListener);
+
+    // 诊断：供状态栏显示错误 / 警告数、“问题”面板列出明细。
+    // 只统计仍然打开的文件。
+    const publishMarkers = (): void => {
+      const markers = monaco.editor.getModelMarkers({});
+      const pathByUri = new Map<string, string>();
+      if (markers.length > 0) {
+        for (const [path, model] of modelsRef.current) {
+          if (!model.isDisposed()) pathByUri.set(model.uri.toString(), path);
+        }
+      }
+      useMarkerStore.getState().setProblems(toProblems(markers, (uri) => pathByUri.get(uri)));
+    };
+    publishMarkersRef.current = publishMarkers;
+    publishMarkers();
+    const markerSubscription = monaco.editor.onDidChangeMarkers(publishMarkers);
 
     // 内容变化监听（调用 ref.current 保证永远走当前 active 的 onContentChange；
     // 程序化变更（切 tab 的 setValue）不回写，避免破坏内容与假 dirty）。
@@ -571,55 +540,43 @@ export const CodeEditor = forwardRef<CodeEditorHandle, CodeEditorProps>(function
     // ========== 编辑快捷键 ==========
     // Ctrl+K - 内联编辑
     editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyK, () => {
+      const model = editor.getModel();
       const selection = editor.getSelection();
-      if (!selection || selection.isEmpty()) {
-        // 没有选中内容，选中当前行
-        const position = editor.getPosition();
-        if (position) {
-          const lineNumber = position.lineNumber;
-          const lineContent = editor.getModel()?.getLineContent(lineNumber) || "";
-          setSelectedCode(lineContent);
-          setSelectionRange(new monaco.Range(lineNumber, 1, lineNumber, lineContent.length + 1));
-
-          // 计算位置
-          const coords = editor.getScrolledVisiblePosition(position);
-          if (coords) {
-            const editorRect = containerRef.current?.getBoundingClientRect();
-            if (editorRect) {
-              setInlineEditPosition({
-                top: coords.top + coords.height + 10,
-                left: Math.min(coords.left, editorRect.width - 440),
-              });
-            }
-          }
-          setShowInlineEdit(true);
-        }
-      } else {
-        // 有选中内容
-        const model = editor.getModel();
-        if (model) {
-          const selectedText = model.getValueInRange(selection);
-          setSelectedCode(selectedText);
-          setSelectionRange(selection);
-
-          // 计算位置
-          const coords = editor.getScrolledVisiblePosition(selection.getStartPosition());
-          if (coords) {
-            const editorRect = containerRef.current?.getBoundingClientRect();
-            if (editorRect) {
-              setInlineEditPosition({
-                top: coords.top + coords.height + 10,
-                left: Math.min(coords.left, editorRect.width - 440),
-              });
-            }
-          }
-          setShowInlineEdit(true);
-        }
-      }
+      const cursor = editor.getPosition();
+      if (!model || !selection || !cursor) return;
+      // 没有选中内容时改当前行
+      const line = cursor.lineNumber;
+      const range = selection.isEmpty()
+        ? new monaco.Range(line, 1, line, model.getLineMaxColumn(line))
+        : selection;
+      const below = editor.getScrolledVisiblePosition({
+        lineNumber: range.endLineNumber,
+        column: range.endColumn,
+      });
+      const beside = editor.getScrolledVisiblePosition({
+        lineNumber: range.startLineNumber,
+        column: range.startColumn,
+      });
+      // 紧挨着这一段打的字也算进来：那样就和原文对不上，不会写入
+      const stickiness = monaco.editor.TrackedRangeStickiness.AlwaysGrowsWhenTypingAtEdges;
+      const place = editor.createDecorationsCollection([{ range, options: { stickiness } }]);
+      setInlineEdit((previous) => ({
+        id: (previous?.id ?? 0) + 1,
+        model,
+        place,
+        code: model.getValueInRange(range),
+        firstLine: range.startLineNumber,
+        // 贴在选区下面；选区末尾不在屏幕上时交给组件往回挪
+        position: {
+          top: below ? below.top + below.height + 4 : editor.getLayoutInfo().height,
+          left: beside?.left ?? 0,
+        },
+      }));
     });
 
     return () => {
       cursorDisposable.dispose();
+      layoutDisposable.dispose();
       disposable.dispose();
       for (const model of modelsRef.current.values()) {
         try {
@@ -631,6 +588,8 @@ export const CodeEditor = forwardRef<CodeEditorHandle, CodeEditorProps>(function
       modelsRef.current.clear();
       editor.dispose();
       window.removeEventListener("theme-changed", handleThemeChange as EventListener);
+      markerSubscription.dispose();
+      useMarkerStore.getState().setProblems([]);
     };
   }, []);
 
@@ -641,12 +600,9 @@ export const CodeEditor = forwardRef<CodeEditorHandle, CodeEditorProps>(function
     currentFilePath = file.path;
     const editor = editorRef.current;
     const language = file.language || getLanguageFromPath(file.path);
-    const pathChanged = lastSyncedPathRef.current !== file.path;
-    lastSyncedPathRef.current = file.path;
-
     let model = modelsRef.current.get(file.path);
     if (!model || model.isDisposed()) {
-      model = monaco.editor.createModel(file.content, language);
+      model = createFileModel({ path: file.path, content: file.content, language });
       modelsRef.current.set(file.path, model);
     }
 
@@ -661,8 +617,8 @@ export const CodeEditor = forwardRef<CodeEditorHandle, CodeEditorProps>(function
 
     monaco.editor.setModelLanguage(model, language);
 
-    // 切 tab 复用已有 model（保留 undo）；仅同一 path 上父组件推入的新内容才回写。
-    if (!pathChanged && model.getValue() !== file.content) {
+    // 后台标签也可能因 Git 放弃更改而重载。内容未变时保留 undo。
+    if (model.getValue() !== file.content) {
       isProgrammaticChangeRef.current = true;
       try {
         model.setValue(file.content);
@@ -672,78 +628,105 @@ export const CodeEditor = forwardRef<CodeEditorHandle, CodeEditorProps>(function
     }
   }, [file?.path, file?.content, file?.language]);
 
+  // 标签关掉后释放它的模型：内容不再留在内存里（重开时读到的是磁盘上的内容），诊断也随之消失。
+  // 放在上面的切换逻辑之后执行，这时编辑器显示的已经是当前文件的模型。
+  const openKey = openPaths ? openPaths.join("\n") : null;
+  useEffect(() => {
+    if (openKey === null) return;
+    const open = new Set(openKey.split("\n"));
+    let released = false;
+    for (const [path, model] of modelsRef.current) {
+      if (open.has(path) || path === file?.path || editorRef.current?.getModel() === model)
+        continue;
+      try {
+        model.dispose();
+      } catch {
+        /* already disposed */
+      }
+      modelsRef.current.delete(path);
+      released = true;
+    }
+    if (released) publishMarkersRef.current();
+  }, [openKey, file?.path]);
+
+  // 定位请求：等当前文件就是目标文件时，滚动到那一行并把光标放过去
+  const handledRevealRef = useRef<number | null>(null);
+  useEffect(() => {
+    const editor = editorRef.current;
+    if (!editor || !reveal || reveal.path !== file?.path) return;
+    if (handledRevealRef.current === reveal.nonce) return;
+    handledRevealRef.current = reveal.nonce;
+    editor.revealLineInCenter(reveal.line);
+    editor.setPosition({ lineNumber: reveal.line, column: reveal.column });
+    editor.focus();
+  }, [reveal, file?.path]);
+
   // 更新编辑器选项
   useEffect(() => {
     if (!editorRef.current) return;
     editorRef.current.updateOptions({
       readOnly,
-      minimap: {
-        enabled: minimap,
-        scale: 1,
-        showSlider: "mouseover",
-        renderCharacters: false,
-        maxColumn: 80,
-      },
       lineNumbers,
       wordWrap,
       fontSize,
+      lineHeight: Math.round(fontSize * 1.5),
     });
-  }, [readOnly, minimap, lineNumbers, wordWrap, fontSize]);
+    editorRef.current.getModel()?.updateOptions({ tabSize, insertSpaces });
+    syncMinimapRef.current();
+  }, [
+    readOnly,
+    minimap,
+    lineNumbers,
+    wordWrap,
+    fontSize,
+    tabSize,
+    insertSpaces,
+    file?.path,
+    file?.language,
+  ]);
 
-  // 处理内联编辑应用
-  const handleApplyInlineEdit = useCallback(
-    (newCode: string) => {
-      if (!editorRef.current || !selectionRange) return;
+  const closeInlineEdit = useCallback((): void => {
+    setInlineEdit(null);
+    editorRef.current?.focus();
+  }, []);
 
-      const model = editorRef.current.getModel();
-      if (model) {
-        // 执行编辑操作
-        editorRef.current.executeEdits("inline-edit", [
-          {
-            range: selectionRange,
-            text: newCode,
-            forceMoveMarkers: true,
-          },
-        ]);
-
-        // 触发内容变化回调
-        onContentChange?.(editorRef.current.getValue());
+  /** 写回当初选中的那一段。这期间那段代码如果被改过就不写，位置已经对不上了 */
+  const applyInlineEdit = useCallback(
+    (newCode: string): void => {
+      const editor = editorRef.current;
+      if (!editor || !inlineEdit) return;
+      const { model, place, code } = inlineEdit;
+      const range = place.getRange(0);
+      if (editor.getModel() !== model || !range || model.getValueInRange(range) !== code) {
+        window.alert("选中的代码在这期间被改动过，没有写入。请重新选中再试。");
+        return;
       }
-
-      setShowInlineEdit(false);
-      setSelectedCode("");
-      setSelectionRange(null);
-
-      // 聚焦回编辑器
-      editorRef.current.focus();
+      // 单独算一步：撤销一次正好回到写入之前，不会连带撤掉之前打的字
+      editor.pushUndoStop();
+      editor.executeEdits("inline-edit", [{ range, text: newCode, forceMoveMarkers: true }]);
+      editor.pushUndoStop();
+      closeInlineEdit();
     },
-    [selectionRange, onContentChange],
+    [inlineEdit, closeInlineEdit],
   );
 
-  // 处理 AI 编辑请求
-  const handleAIChat = useCallback(
+  const askAI = useCallback(
     (
       prompt: string,
-      code: string,
       callbacks: {
         onToken: (token: string) => void;
         onComplete: (result: string) => void;
         onError: (error: string) => void;
       },
-    ) => {
-      if (onAIEdit) {
-        onAIEdit(prompt, code, callbacks);
-      } else if (window.mindcode?.ai?.chatStream) {
-        window.mindcode.ai.chatStream(
-          DEFAULT_CHAT_MODEL,
-          [{ role: "user", content: prompt }],
-          callbacks,
-        ); // 内联编辑使用默认聊天模型
-      } else {
-        setTimeout(() => callbacks.onComplete(code + "\n// AI 编辑示例"), 500); // 开发模式 fallback
+    ): (() => void) => {
+      const stream = window.mindcode?.ai?.chatStream;
+      if (!stream) {
+        callbacks.onError("当前环境没有可用的 AI 接口");
+        return () => undefined;
       }
+      return stream(DEFAULT_CHAT_MODEL, [{ role: "user", content: prompt }], callbacks);
     },
-    [onAIEdit],
+    [],
   );
 
   // 获取当前语言
@@ -755,23 +738,22 @@ export const CodeEditor = forwardRef<CodeEditorHandle, CodeEditorProps>(function
       {!isReady && (
         <div className="code-editor-loading">
           <div className="loading-spinner" />
-          <span>Loading editor...</span>
+          <span>正在加载编辑器…</span>
         </div>
       )}
 
-      {/* 内联编辑组件 */}
-      <InlineEditWidget
-        isOpen={showInlineEdit}
-        position={inlineEditPosition}
-        selectedCode={selectedCode}
-        language={currentLanguage}
-        onClose={() => {
-          setShowInlineEdit(false);
-          editorRef.current?.focus();
-        }}
-        onApply={handleApplyInlineEdit}
-        onAIChat={handleAIChat}
-      />
+      {inlineEdit && (
+        <InlineEditWidget
+          key={inlineEdit.id}
+          position={inlineEdit.position}
+          selectedCode={inlineEdit.code}
+          firstLine={inlineEdit.firstLine}
+          language={currentLanguage}
+          onClose={closeInlineEdit}
+          onApply={applyInlineEdit}
+          onAsk={askAI}
+        />
+      )}
     </div>
   );
 });

@@ -30,7 +30,7 @@
   background: transparent;
   border: none;
   border-radius: var(--radius-xs, 3px);
-  color: var(--color-text-muted, #52525b);
+  color: var(--mc-text-muted);
   cursor: pointer;
   transition:
     background-color var(--duration-fast, 125ms) var(--ease-out),
@@ -43,18 +43,18 @@
 }
 
 .copy-menu-trigger:hover {
-  background: var(--color-bg-hover, rgba(255, 255, 255, 0.06));
-  color: var(--color-text-tertiary, #71717a);
+  background: var(--mc-bg-hover);
+  color: var(--mc-text-secondary);
 }
 
 .copy-menu-trigger:focus-visible {
   outline: none;
-  box-shadow: 0 0 0 1px var(--color-accent-primary, #3b82f6);
+  box-shadow: 0 0 0 1px var(--mc-accent);
 }
 
 .copy-menu-trigger.active {
-  background: var(--color-bg-active, rgba(255, 255, 255, 0.08));
-  color: var(--color-text-secondary, #a1a1aa);
+  background: var(--mc-bg-pressed);
+  color: var(--mc-text-secondary);
 }
 
 .copy-menu-trigger:active {
@@ -71,10 +71,9 @@
   right: 0;
   min-width: 180px;
   padding: 3px;
-  background: var(--color-bg-elevated, #252526);
-  border: 1px solid var(--color-border-subtle, rgba(255, 255, 255, 0.04));
-  border-radius: var(--radius-md, 6px);
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.4);
+  background: var(--mc-bg-overlay);
+  border-radius: var(--mc-radius-lg);
+  box-shadow: var(--mc-shadow-overlay);
   z-index: var(--z-dropdown, 100);
   animation: copyMenuIn 0.12s var(--ease-out);
 }
@@ -103,7 +102,7 @@
   background: transparent;
   border: none;
   border-radius: var(--radius-sm, 4px);
-  color: var(--color-text-secondary, #a1a1aa);
+  color: var(--mc-text-secondary);
   font-family: var(--font-family-ui);
   font-size: 12px;
   font-weight: var(--font-weight-normal, 400);
@@ -116,16 +115,16 @@
 
 .copy-menu-item:hover:not(.disabled),
 .copy-menu-item.active:not(.disabled) {
-  background: var(--color-bg-hover, rgba(255, 255, 255, 0.06));
-  color: var(--color-text-primary, #fafafa);
+  background: var(--mc-bg-hover);
+  color: var(--mc-text-primary);
 }
 
 .copy-menu-item:active:not(.disabled) {
-  background: var(--color-bg-active, rgba(255, 255, 255, 0.08));
+  background: var(--mc-bg-pressed);
 }
 
 .copy-menu-item.disabled {
-  color: var(--color-text-disabled, #3f3f46);
+  color: var(--mc-text-muted);
   cursor: not-allowed;
 }
 
@@ -162,7 +161,7 @@
   margin-left: auto;
   padding-left: var(--space-2, 8px);
   font-size: 10px;
-  color: var(--color-text-muted, #52525b);
+  color: var(--mc-text-muted);
   font-family: var(--font-family-code);
 }
 
@@ -173,7 +172,7 @@
 .copy-menu-divider {
   height: 1px;
   margin: 3px 6px;
-  background: var(--color-border-subtle, rgba(255, 255, 255, 0.04));
+  background: var(--mc-border-subtle);
 }
 
 /* ============================================

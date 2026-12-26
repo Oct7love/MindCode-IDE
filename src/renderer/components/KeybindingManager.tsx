@@ -4,6 +4,7 @@
  */
 
 import React, { useState, useEffect, useCallback, useMemo } from "react";
+import { McIcons } from "./McIcons";
 
 export interface Keybinding {
   id: string;
@@ -196,13 +197,6 @@ const DEFAULT_KEYBINDINGS: Keybinding[] = [
     description: "内联编辑",
   },
   {
-    id: "ai.composer",
-    command: "ai.composer",
-    keys: "Ctrl+Shift+I",
-    category: "AI",
-    description: "Composer",
-  },
-  {
     id: "ai.explain",
     command: "ai.explain",
     keys: "Ctrl+Shift+E",
@@ -331,7 +325,7 @@ export const KeybindingManager: React.FC<KeybindingManagerProps> = ({ isOpen, on
             justifyContent: "space-between",
           }}
         >
-          <h2 style={{ margin: 0, fontSize: 16, fontWeight: 500 }}>⌨️ 快捷键</h2>
+          <h2 style={{ margin: 0, fontSize: 16, fontWeight: 500 }}>快捷键</h2>
           <button
             onClick={onClose}
             style={{
@@ -342,7 +336,7 @@ export const KeybindingManager: React.FC<KeybindingManagerProps> = ({ isOpen, on
               fontSize: 18,
             }}
           >
-            ✕
+            <McIcons.Close size={14} />
           </button>
         </div>
 
@@ -475,7 +469,7 @@ export const KeybindingManager: React.FC<KeybindingManagerProps> = ({ isOpen, on
                             color: "inherit",
                           }}
                         >
-                          ✏️
+                          <McIcons.Pencil size={14} />
                         </button>
                         <button
                           onClick={() => resetKeybinding(kb.id)}
@@ -490,7 +484,7 @@ export const KeybindingManager: React.FC<KeybindingManagerProps> = ({ isOpen, on
                             color: "var(--color-text-muted)",
                           }}
                         >
-                          ↺
+                          <McIcons.Undo size={14} />
                         </button>
                       </div>
                     )}

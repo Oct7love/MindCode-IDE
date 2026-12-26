@@ -1,0 +1,169 @@
+/* 标签栏：34px，底色与外壳一致；激活标签与下方编辑器同色并带 1.5px 强调色顶线。 */
+.tabs-wrapper {
+  flex-shrink: 0;
+  height: var(--mc-tabbar-height);
+  background: var(--mc-bg-app);
+  /* 分隔线画在背景层上：不透明的激活标签会自然盖住它，和下方编辑器连成一片 */
+  box-shadow: inset 0 -1px 0 var(--mc-border-subtle);
+  overflow: hidden;
+}
+
+.tabs-scroll {
+  display: flex;
+  height: 100%;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+}
+
+.tabs-scroll::-webkit-scrollbar {
+  display: none;
+}
+
+.tabs-scroll > .tab {
+  position: relative;
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: var(--mc-space-1-5);
+  min-width: 96px;
+  max-width: 220px;
+  height: 100%;
+  padding: 0 var(--mc-space-2) 0 var(--mc-space-3);
+  border-right: 1px solid var(--mc-border-subtle);
+  color: var(--mc-text-muted);
+  font-family: var(--mc-font-sans);
+  font-size: var(--mc-fs-sm);
+  white-space: nowrap;
+  cursor: pointer;
+  user-select: none;
+  transition:
+    background var(--mc-duration-fast) var(--mc-ease),
+    color var(--mc-duration-fast) var(--mc-ease);
+}
+
+.tabs-scroll > .tab:hover {
+  background: var(--mc-bg-hover);
+  color: var(--mc-text-secondary);
+}
+
+.tabs-scroll > .tab:focus-visible {
+  outline: 1px solid var(--mc-border-focus);
+  outline-offset: -1px;
+  box-shadow: none;
+}
+
+.tabs-scroll > .tab.active {
+  background: var(--mc-bg-editor);
+  color: var(--mc-text-primary);
+}
+
+/* 激活标签：顶部强调色细线；底部盖住标签栏的分隔线，与编辑器连成一片 */
+.tabs-scroll > .tab.active::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 1.5px;
+  background: var(--mc-accent);
+}
+
+.tabs-scroll > .tab.preview .tab-label {
+  font-style: italic;
+}
+
+.tabs-scroll .tab-icon {
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  color: var(--mc-text-muted);
+}
+
+.tabs-scroll .tab-label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* 标签尾部 16px 的位置：未保存时显示圆点，悬停或聚焦时换成关闭按钮 */
+/* 里面只有绝对定位的子元素，要写明宽度；用 flex-basis 的话算标签的内容宽度时它会被当成 0 */
+.tabs-scroll .tab-trailing {
+  position: relative;
+  flex: none;
+  width: 16px;
+  height: 16px;
+}
+
+.tabs-scroll .tab-dirty {
+  position: absolute;
+  inset: 5px;
+  border-radius: 50%;
+  background: var(--mc-text-secondary);
+}
+
+.tabs-scroll .tab-close {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  border-radius: var(--mc-radius-sm);
+  color: var(--mc-text-muted);
+  cursor: pointer;
+  opacity: 0;
+}
+
+.tabs-scroll .tab-close:hover {
+  background: var(--mc-bg-pressed);
+  color: var(--mc-text-primary);
+}
+
+.tabs-scroll > .tab:hover .tab-close,
+.tabs-scroll > .tab.active:not(.modified) .tab-close,
+.tabs-scroll .tab-close:focus-visible {
+  opacity: 1;
+}
+
+.tabs-scroll > .tab:hover .tab-dirty,
+.tabs-scroll .tab-trailing:focus-within .tab-dirty {
+  opacity: 0;
+}
+
+/* ---- 面包屑：28px，与编辑器同色 ---- */
+.breadcrumb {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--mc-space-1);
+  height: var(--mc-breadcrumb-height);
+  padding: 0 var(--mc-space-3);
+  background: var(--mc-bg-editor);
+  border-bottom: 1px solid var(--mc-border-faint);
+  color: var(--mc-text-muted);
+  font-family: var(--mc-font-sans);
+  font-size: 11.5px;
+  white-space: nowrap;
+  overflow: hidden;
+  user-select: none;
+}
+
+.breadcrumb-item {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.breadcrumb-item--current {
+  flex-shrink: 0;
+  color: var(--mc-text-secondary);
+}
+
+.breadcrumb-separator {
+  flex-shrink: 0;
+  opacity: 0.7;
+}

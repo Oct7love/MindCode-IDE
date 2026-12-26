@@ -190,6 +190,10 @@ export interface GitFileStatus {
   path: string;
   status: string;
   staged: boolean;
+  /** 同一文件同时存在暂存和未暂存的修改。 */
+  unstagedStatus?: string;
+  /** 重命名前的路径（只有重命名才有） */
+  originalPath?: string;
 }
 
 export interface GitBranch {
@@ -731,7 +735,7 @@ export interface IPCInvokeChannelMap {
   "fs:readDir": { params: [string]; result: IPCResult<FileEntry[]> };
   "fs:readFile": {
     params: [string, EncodingId?];
-    result: IPCResult<string> & { encoding?: string };
+    result: IPCResult<string> & { encoding?: EncodingId; lossless?: boolean };
   };
   "fs:readFileChunk": { params: [string, number, number]; result: IPCResult<FileChunkData> };
   "fs:getLineCount": { params: [string]; result: IPCResult<number> };

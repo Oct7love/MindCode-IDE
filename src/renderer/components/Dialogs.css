@@ -1,0 +1,64 @@
+/* 小对话框：新建、重命名、确认删除。按钮外观来自 controls.css */
+.dialog-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-modal);
+  display: grid;
+  place-items: center;
+  background: var(--mc-bg-scrim);
+}
+
+.dialog {
+  width: 380px;
+  max-width: calc(100vw - 32px);
+  padding: var(--mc-space-5);
+  background: var(--mc-bg-overlay);
+  border-radius: var(--mc-radius-xl);
+  box-shadow: var(--mc-shadow-overlay);
+  color: var(--mc-text-secondary);
+  font-family: var(--mc-font-sans);
+  font-size: var(--mc-fs-base);
+}
+
+.dialog-title {
+  margin: 0;
+  color: var(--mc-text-primary);
+  font-size: var(--mc-fs-md);
+  font-weight: 600;
+  line-height: 20px;
+}
+
+.dialog-message {
+  margin: var(--mc-space-2) 0 0;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+.dialog-message code {
+  padding: 1px 5px;
+  background: var(--mc-bg-pressed);
+  border-radius: var(--mc-radius-sm);
+  color: var(--mc-text-primary);
+  font-family: var(--mc-font-mono);
+  font-size: var(--mc-fs-sm);
+}
+
+.dialog-input {
+  width: 100%;
+  height: 32px;
+  margin-top: var(--mc-space-3);
+  padding: 0 var(--mc-space-2);
+  font-family: var(--mc-font-sans);
+  font-size: var(--mc-fs-base);
+}
+
+.dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--mc-space-2);
+  margin-top: var(--mc-space-5);
+}
+
+.dialog-actions > .mc-button {
+  height: 28px;
+}

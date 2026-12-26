@@ -55,51 +55,253 @@ const createDesignTokens = (base: {
     base.type === "light" ? "rgba(0, 0, 0, 0.25)" : "rgba(255, 255, 255, 0.18)",
 });
 
+/** 主题会覆盖的 --mc-* 颜色变量；语义色、间距、字号等不随主题变 */
+export const MC_THEME_KEYS: readonly string[] = [
+  "--mc-bg-app",
+  "--mc-bg-sidebar",
+  "--mc-bg-editor",
+  "--mc-bg-composer",
+  "--mc-bg-elevated",
+  "--mc-bg-overlay",
+  "--mc-bg-input",
+  "--mc-bg-hover",
+  "--mc-bg-pressed",
+  "--mc-bg-active",
+  "--mc-bg-selection",
+  "--mc-text-primary",
+  "--mc-text-secondary",
+  "--mc-text-muted",
+  "--mc-text-prose",
+  "--mc-editor-text",
+  "--mc-editor-line-number",
+  "--mc-border-faint",
+  "--mc-border-subtle",
+  "--mc-border-default",
+  "--mc-border-strong",
+  "--mc-border-focus",
+  "--mc-accent",
+  "--mc-accent-hover",
+  "--mc-accent-subtle",
+  "--mc-accent-text",
+  "--mc-text-on-accent",
+  "--mc-text-on-danger",
+  "--mc-syntax-keyword",
+  "--mc-syntax-string",
+  "--mc-syntax-number",
+  "--mc-syntax-comment",
+  "--mc-syntax-function",
+  "--mc-syntax-variable",
+  "--mc-syntax-operator",
+  "--mc-success",
+  "--mc-success-bg",
+  "--mc-warning",
+  "--mc-warning-bg",
+  "--mc-danger",
+  "--mc-danger-bg",
+  "--mc-shadow-overlay",
+];
+
+/** 深色底沿用 tokens.css 的语义色（有测试核对两处一致） */
+const SEMANTIC_ON_DARK = { success: "#3FB950", warning: "#D29922", danger: "#F85149" };
+/** 浅色底用深一档的语义色，保证文字对比度 */
+const SEMANTIC_ON_LIGHT = { success: "#116329", warning: "#7D4E00", danger: "#A40E26" };
+const SEMANTIC_BG_PERCENT = { success: 11, warning: 12, danger: 11 };
+
+/** 聊天代码块的语法色：深色底沿用 tokens.css 的值，浅色底换一组在浅色上读得清的 */
+const SYNTAX_ON_DARK = {
+  keyword: "#C586C0",
+  string: "#CE9178",
+  number: "#B5CEA8",
+  comment: "#6A9955",
+  function: "#DCDCAA",
+  variable: "#9CDCFE",
+  operator: "#D4D4D4",
+};
+const SYNTAX_ON_LIGHT = {
+  keyword: "#8A00B8",
+  string: "#9B1C1C",
+  number: "#075E45",
+  comment: "#215C21",
+  function: "#6B4E12",
+  variable: "#001080",
+  operator: "#24292F",
+};
+
+const HEX = /^#[0-9a-f]{6}$/i;
+
+const TEXT_ON_ACCENT_DARK = "#0B0C0E";
+const TEXT_ON_ACCENT_LIGHT = "#FFFFFF";
+
+function relativeLuminance(hex: string): number {
+  const channel = (i: number): number => {
+    const v = parseInt(hex.slice(i, i + 2), 16) / 255;
+    return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+  };
+  return 0.2126 * channel(1) + 0.7152 * channel(3) + 0.0722 * channel(5);
+}
+
+function contrastRatio(a: string, b: string): number {
+  const [hi, lo] = [relativeLuminance(a), relativeLuminance(b)].sort((x, y) => y - x);
+  return (hi + 0.05) / (lo + 0.05);
+}
+
+/** percent% 的 color 盖在 bg 上之后的颜色；两者都是 #rrggbb */
+function blend(color: string, percent: number, bg: string): string {
+  const channels = [1, 3, 5].map((i) => {
+    const [top, under] = [color, bg].map((hex) => parseInt(hex.slice(i, i + 2), 16));
+    return Math.round(under + ((top - under) * percent) / 100);
+  });
+  return `#${channels.map((v) => v.toString(16).padStart(2, "0")).join("")}`;
+}
+
+/** 每次混向黑或白的百分比 */
+const LEGIBLE_STEP = 4;
+/** 正文、次要文字、说明文字之间，对比度至少差这么多倍 */
+const LEVEL_STEP = 1.15;
+
+/**
+ * 保证文字在给定的每一层底色上都读得清：不够 min 时逐步混向黑（底色亮）或白（底色暗）。
+ * 很多主题的次要文字只有 2–4:1，照搬过来在状态栏、说明文字这些小字上很难看清。
+ */
+export function legible(color: string, backgrounds: string[], min = 4.5): string {
+  const solid = backgrounds.filter((bg) => HEX.test(bg));
+  if (!HEX.test(color) || solid.length === 0) return color;
+  const clear = (c: string): boolean => solid.every((bg) => contrastRatio(c, bg) >= min);
+  const target = solid.reduce((sum, bg) => sum + relativeLuminance(bg), 0) / solid.length;
+  const end = target > 0.18 ? "#000000" : "#ffffff";
+  let current = color;
+  for (let mix = LEGIBLE_STEP; !clear(current) && mix <= 100; mix += LEGIBLE_STEP) {
+    current = blend(end, mix, color);
+  }
+  return current;
+}
+
+/** 强调色上的文字：深色与白色里对比度更高的那个；强调色不是 #rrggbb 时用白色 */
+function textOnAccent(accent: string): string {
+  if (!HEX.test(accent)) return TEXT_ON_ACCENT_LIGHT;
+  const l = relativeLuminance(accent);
+  const withDark = (l + 0.05) / (relativeLuminance(TEXT_ON_ACCENT_DARK) + 0.05);
+  const withLight = 1.05 / (l + 0.05);
+  return withDark >= withLight ? TEXT_ON_ACCENT_DARK : TEXT_ON_ACCENT_LIGHT;
+}
+
+/** 由一套主题的 design tokens 推导出它的 --mc-* 颜色（键恰为 MC_THEME_KEYS） */
+export function createMcTokens(
+  designTokens: Record<string, string>,
+  type: ThemeType,
+): Record<string, string> {
+  const editor = designTokens["--color-bg-base"];
+  const chrome = designTokens["--color-bg-surface"];
+  const raised = designTokens["--color-bg-elevated"];
+  const accent = designTokens["--color-accent-primary"];
+  // 墨色按底色的明暗取，而不是按主题类型：高对比浅色主题的类型是 "hc"，底色却是白的
+  const lightSurface = HEX.test(editor) ? relativeLuminance(editor) > 0.5 : type === "light";
+  const ink = lightSurface ? "0, 0, 0" : "255, 255, 255";
+  // 高对比主题用主题自己的实色边框，不降成半透明
+  const solidBorder = type === "hc" ? designTokens["--color-border"] : null;
+  const semantic = lightSurface ? SEMANTIC_ON_LIGHT : SEMANTIC_ON_DARK;
+  const syntax = lightSurface ? SYNTAX_ON_LIGHT : SYNTAX_ON_DARK;
+  const wash = (name: keyof typeof semantic): string =>
+    `color-mix(in srgb, ${semantic[name]} ${SEMANTIC_BG_PERCENT[name]}%, transparent)`;
+  const tint = (percent: number): string =>
+    `color-mix(in srgb, ${accent} ${percent}%, transparent)`;
+  // 浅色主题的“抬起”是更亮而不是更灰：输入框、消息块、按钮和弹层用编辑器与外壳里更亮的那个底色，
+  // 主题自带的 elevated 比两者都暗，铺成一块看着像被禁用。高对比主题靠实色边框分层，不受影响
+  const brightest =
+    HEX.test(editor) && HEX.test(chrome) && relativeLuminance(chrome) > relativeLuminance(editor)
+      ? chrome
+      : editor;
+  const lifted = type === "light" ? brightest : raised;
+  const surfaces = [editor, chrome, lifted].filter((bg) => HEX.test(bg));
+  const washed = (color: string, percent: number, under = surfaces): string[] =>
+    [color, ...under].every((c) => HEX.test(c)) ? under.map((bg) => blend(color, percent, bg)) : [];
+  const ownWash = (name: keyof typeof semantic, under = surfaces): string[] =>
+    washed(semantic[name], SEMANTIC_BG_PERCENT[name], under);
+  // 正文和次要文字还会落在悬停、选中、差异行这些盖了一层浅底的地方，在那里也要读得清
+  const anywhere = [
+    ...surfaces,
+    ...washed(lightSurface ? "#000000" : "#ffffff", 6),
+    ...washed(accent, 13),
+    ...ownWash("success"),
+    ...ownWash("warning"),
+    ...ownWash("danger"),
+  ];
+  // 逐级补：很多主题的次要文字和说明文字补足之后一样醒目，要让上一级始终高出一档
+  const above = (lower: string, name: string): string =>
+    legible(
+      legible(designTokens[name], anywhere),
+      [editor],
+      LEVEL_STEP * contrastRatio(lower, editor),
+    );
+  const muted = legible(designTokens["--color-text-tertiary"], surfaces);
+  const secondary = above(muted, "--color-text-secondary");
+  const primary = above(secondary, "--color-text-primary");
+  // 状态色除了各层底色，还会落在自己的浅底上，以及文件树的选中行上
+  const status = (name: keyof typeof semantic): string =>
+    legible(semantic[name], [
+      ...surfaces,
+      ...ownWash(name, [editor, chrome]),
+      ...washed(accent, 13, [chrome]),
+    ]);
+  const code = (color: string): string => legible(color, [editor, chrome]);
+  return {
+    "--mc-bg-app": chrome,
+    "--mc-bg-sidebar": chrome,
+    "--mc-bg-editor": editor,
+    "--mc-bg-composer": lifted,
+    "--mc-bg-elevated": lifted,
+    "--mc-bg-overlay": lifted,
+    "--mc-bg-input": lifted,
+    "--mc-bg-hover": `rgba(${ink}, 0.045)`,
+    "--mc-bg-pressed": `rgba(${ink}, 0.06)`,
+    "--mc-bg-active": tint(13),
+    "--mc-bg-selection": tint(22),
+    "--mc-text-primary": primary,
+    "--mc-text-secondary": secondary,
+    "--mc-text-muted": muted,
+    "--mc-text-prose": primary,
+    // 代码的颜色是主题的脸面：在编辑器底色上看得清就原样用，不跟着界面文字调亮
+    "--mc-editor-text": legible(designTokens["--color-text-primary"], [editor]),
+    "--mc-editor-line-number": designTokens["--color-text-tertiary"],
+    "--mc-border-faint": solidBorder ?? `rgba(${ink}, 0.045)`,
+    "--mc-border-subtle": solidBorder ?? `rgba(${ink}, 0.06)`,
+    "--mc-border-default": solidBorder ?? `rgba(${ink}, 0.09)`,
+    "--mc-border-strong": solidBorder ?? `rgba(${ink}, 0.14)`,
+    "--mc-border-focus": tint(48),
+    "--mc-accent": accent,
+    "--mc-accent-hover": `color-mix(in srgb, ${accent} 85%, ${lightSurface ? "black" : "white"})`,
+    "--mc-accent-subtle": tint(14),
+    "--mc-accent-text": legible(accent, surfaces),
+    "--mc-text-on-accent": textOnAccent(accent),
+    "--mc-text-on-danger": textOnAccent(status("danger")),
+    "--mc-syntax-keyword": code(syntax.keyword),
+    "--mc-syntax-string": code(syntax.string),
+    "--mc-syntax-number": code(syntax.number),
+    "--mc-syntax-comment": code(syntax.comment),
+    "--mc-syntax-function": code(syntax.function),
+    "--mc-syntax-variable": code(syntax.variable),
+    "--mc-syntax-operator": code(syntax.operator),
+    "--mc-success": status("success"),
+    "--mc-success-bg": lightSurface ? wash("success") : "rgba(63, 185, 80, 0.11)",
+    "--mc-warning": status("warning"),
+    "--mc-warning-bg": lightSurface ? wash("warning") : "rgba(210, 153, 34, 0.12)",
+    "--mc-danger": status("danger"),
+    "--mc-danger-bg": lightSurface ? wash("danger") : "rgba(248, 81, 73, 0.11)",
+    "--mc-shadow-overlay": `0 12px 32px rgba(0, 0, 0, ${lightSurface ? "0.14" : "0.62"}), 0 0 0 1px ${solidBorder ?? `rgba(${ink}, 0.08)`}`,
+  };
+}
+
 // 主题定义
 export const themes: Theme[] = [
   // ==================== Dark Themes ====================
 
-  // MindCode Premium (默认)
+  // MindCode Obsidian（默认）。它的颜色只存在于 styles/tokens.css，这里不带任何变量。
   {
     id: "mindcode-dark",
-    name: "MindCode Dark",
+    name: "MindCode Obsidian",
     type: "dark",
-    uiTokens: {
-      "--bg-0": "#07070a",
-      "--bg-1": "#0d0d10",
-      "--bg-2": "#111114",
-      "--text-primary": "#f5f5f7",
-      "--text-secondary": "#a1a1a6",
-      "--border-default": "rgba(255, 255, 255, 0.06)",
-      ...getVSCodeTokens({
-        editorBg: "#07070a",
-        editorFg: "#f5f5f7",
-        sidebarBg: "#0d0d10",
-        sidebarFg: "#a1a1a6",
-        activityBarBg: "#0a0a0d",
-        activityBarFg: "#a1a1a6",
-        tabActiveBg: "#07070a",
-        tabInactiveBg: "#0d0d10",
-        statusBarBg: "#111114",
-        statusBarFg: "#6e6e73",
-        inputBg: "#0d0d10",
-        inputFg: "#f5f5f7",
-        focusBorder: "#8b5cf6",
-        selectionBg: "rgba(139, 92, 246, 0.25)",
-        hoverBg: "rgba(255, 255, 255, 0.03)",
-      }),
-    },
-    designTokens: createDesignTokens({
-      bg0: "#07070a",
-      bg1: "#0d0d10",
-      bg2: "#111114",
-      textPrimary: "#f5f5f7",
-      textSecondary: "#a1a1a6",
-      textTertiary: "#6e6e73",
-      border: "rgba(255, 255, 255, 0.06)",
-      accent: "#8b5cf6",
-      type: "dark",
-    }),
+    uiTokens: {},
+    designTokens: {},
     editorThemeRef: "vs-dark",
   },
 
@@ -2883,7 +3085,10 @@ export function getTheme(themeId: string): Theme | undefined {
   return themes.find((t) => t.id === themeId);
 }
 
-// 应用主题 - 统一更新所有 CSS 变量
+/** 上一次 applyTheme 写到 <html> 上的内联变量名，下一次切换前先清掉 */
+const appliedKeys = new Set<string>();
+
+// 应用主题：默认主题不写内联变量（由 tokens.css 生效），其他主题写入自己的变量和推导出的 --mc-*
 export function applyTheme(themeId: string): void {
   const theme = getTheme(themeId);
   if (!theme) {
@@ -2896,36 +3101,26 @@ export function applyTheme(themeId: string): void {
   // 添加过渡类（200ms 过渡）
   root.classList.add("theme-transitioning");
 
-  // 应用 UI CSS variables (--vscode-*, --bg-*)
-  Object.entries(theme.uiTokens).forEach(([key, value]) => root.style.setProperty(key, value));
+  for (const key of appliedKeys) root.style.removeProperty(key);
+  appliedKeys.clear();
 
-  // 应用 Design Tokens (--color-*) - 关键：这让所有组件同步更新
-  Object.entries(theme.designTokens).forEach(([key, value]) => root.style.setProperty(key, value));
+  if (theme.id !== defaultThemeId) {
+    const tokens = {
+      ...theme.uiTokens,
+      ...theme.designTokens,
+      ...createMcTokens(theme.designTokens, theme.type),
+    };
+    for (const [key, value] of Object.entries(tokens)) {
+      root.style.setProperty(key, value);
+      appliedKeys.add(key);
+    }
+  }
 
   // 设置主题类型属性（用于 CSS 选择器）
   root.setAttribute("data-theme", theme.id);
   root.setAttribute("data-theme-type", theme.type);
 
-  // 应用 Monaco 编辑器主题
-  const applyMonacoTheme = () => {
-    try {
-      const monacoWin = window as unknown as {
-        monaco?: { editor: { setTheme: (name: string) => void } };
-      };
-      if (monacoWin.monaco?.editor) {
-        monacoWin.monaco.editor.setTheme(theme.editorThemeRef);
-        return;
-      }
-      import("monaco-editor")
-        .then((monaco) => monaco.editor.setTheme(theme.editorThemeRef))
-        .catch(() => {});
-    } catch (e) {
-      /* ignore */
-    }
-  };
-  applyMonacoTheme();
-
-  // 触发事件通知组件（Monaco CodeEditor 监听此事件）
+  // 通知组件。编辑器配色由 CodeEditor 在收到事件后设置，这里不直接碰 Monaco
   window.dispatchEvent(
     new CustomEvent("theme-changed", {
       detail: { themeId, editorTheme: theme.editorThemeRef, type: theme.type },

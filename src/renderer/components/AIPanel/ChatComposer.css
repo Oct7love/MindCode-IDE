@@ -1,181 +1,232 @@
-/* ChatComposer.css - Cursor 风格输入区样式 */
+/* AI 输入框：外层只留白，唯一的一层表面是 .ai-composer-surface */
+.ai-composer {
+  flex-shrink: 0;
+  padding: var(--mc-space-2) var(--mc-space-3) var(--mc-space-3);
+}
 
-.chat-composer {
+.ai-composer-surface {
   display: flex;
   flex-direction: column;
-  background: var(--composer-bg, var(--color-bg-elevated, #252526));
-  border: 1px solid var(--composer-border, var(--color-border-default, rgba(255, 255, 255, 0.06)));
-  border-radius: var(--composer-radius, 14px);
-  margin: var(--space-3, 12px) var(--space-4, 16px) var(--space-4, 16px);
-  overflow: hidden;
+  background: var(--mc-bg-composer);
+  border: 1px solid var(--mc-border-default);
+  border-radius: var(--mc-radius-xl);
   transition:
-    border-color var(--duration-normal, 175ms) var(--ease-out),
-    box-shadow var(--duration-normal, 175ms) var(--ease-out);
+    border-color var(--mc-duration-fast) var(--mc-ease),
+    box-shadow var(--mc-duration-fast) var(--mc-ease);
 }
 
-/* 聚焦状态 - 发光效果 */
-.chat-composer:focus-within {
-  border-color: var(--composer-border-focus, var(--color-accent-primary, #3b82f6));
-  box-shadow: var(--composer-glow, 0 0 0 3px rgba(59, 130, 246, 0.12));
+.ai-composer-surface:focus-within,
+.ai-composer-surface.dragging {
+  border-color: var(--mc-border-focus);
+  box-shadow: var(--mc-focus-ring);
 }
 
-/* 加载状态 */
-.chat-composer.loading {
-  border-color: var(--color-accent-ai, #8b5cf6);
-}
-
-/* 上下文芯片区域 */
-.composer-contexts {
+/* 顶部：@、上下文药丸、图片缩略图 */
+.ai-composer-top {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-2, 8px);
-  padding: var(--space-3, 12px) var(--space-4, 16px) 0;
+  align-items: center;
+  gap: var(--mc-space-1);
+  padding: var(--mc-space-2) var(--mc-space-2) 0;
 }
 
-/* 输入区域 */
-.composer-input-area {
-  padding: var(--space-3, 12px) var(--space-4, 16px);
-}
-
-.composer-input-area textarea {
-  width: 100%;
-  min-height: 44px;
-  max-height: 160px;
+.ai-composer-at {
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
   background: transparent;
-  border: none;
+  border: 0;
+  border-radius: var(--mc-radius-sm);
+  color: var(--mc-text-muted);
+  cursor: pointer;
+  transition:
+    background var(--mc-duration-fast) var(--mc-ease),
+    color var(--mc-duration-fast) var(--mc-ease);
+}
+
+.ai-composer-at:hover {
+  background: var(--mc-bg-hover);
+  color: var(--mc-text-primary);
+}
+
+.ai-composer-img {
+  position: relative;
+  flex-shrink: 0;
+  width: 44px;
+  height: 44px;
+  border-radius: var(--mc-radius-md);
+  overflow: hidden;
+}
+
+.ai-composer-img-rm {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  display: grid;
+  place-items: center;
+  width: 14px;
+  height: 14px;
+  padding: 0;
+  background: var(--mc-bg-scrim);
+  border: 0;
+  border-radius: 50%;
+  color: var(--mc-text-primary);
+  cursor: pointer;
+}
+
+/* 中间：文字。textarea 自己没有底色、边框和焦点环，焦点反馈在表面上 */
+.ai-composer-input {
+  padding: var(--mc-space-1-5) var(--mc-space-3) var(--mc-space-1);
+}
+
+.ai-composer-input textarea,
+.ai-composer-input textarea:focus-visible {
+  display: block;
+  width: 100%;
+  min-height: 20px;
+  max-height: 160px;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
   outline: none;
+  box-shadow: none;
+  color: var(--mc-text-primary);
+  font-family: var(--mc-font-sans);
+  font-size: var(--mc-fs-base);
+  line-height: 1.55;
   resize: none;
-  font-family: var(--font-family-ui);
-  font-size: var(--font-size-md, 14px);
-  line-height: var(--line-height-normal, 1.5);
-  color: var(--color-text-primary, #fafafa);
 }
 
-.composer-input-area textarea::placeholder {
-  color: var(--color-text-muted, #52525b);
-}
-
-/* 底栏 */
-.composer-footer {
+/* 底部：模式、模型 | 附件、发送 */
+.ai-composer-footer {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: var(--space-2, 8px) var(--space-3, 12px);
-  border-top: 1px solid var(--color-border-subtle, rgba(255, 255, 255, 0.03));
-  background: rgba(0, 0, 0, 0.1);
+  gap: var(--mc-space-1-5);
+  padding: var(--mc-space-1) var(--mc-space-1-5) var(--mc-space-1-5);
 }
 
-.composer-footer-left {
+.ai-composer-tools {
   display: flex;
   align-items: center;
-  gap: var(--space-2, 8px);
+  gap: var(--mc-space-0-5);
+  min-width: 0;
 }
 
-.composer-footer-right {
+.ai-composer-actions {
+  flex-shrink: 0;
   display: flex;
   align-items: center;
+  gap: var(--mc-space-1);
 }
 
-/* 上下文添加按钮 */
-.composer-ctx-btn {
-  width: 28px;
-  height: 28px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
+.ai-composer-attach,
+.ai-composer-send,
+.ai-composer-stop {
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  width: 25px;
+  height: 25px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--mc-radius-md);
+  cursor: pointer;
+  transition:
+    background var(--mc-duration-fast) var(--mc-ease),
+    color var(--mc-duration-fast) var(--mc-ease);
+}
+
+.ai-composer-attach {
   background: transparent;
-  border: none;
-  border-radius: var(--radius-md, 6px);
-  color: var(--color-text-tertiary, #71717a);
-  cursor: pointer;
-  transition: all var(--duration-fast, 125ms) var(--ease-out);
+  color: var(--mc-text-muted);
 }
 
-.composer-ctx-btn:hover {
-  background: var(--color-bg-hover, rgba(255, 255, 255, 0.03));
-  color: var(--color-text-primary, #fafafa);
+.ai-composer-attach:hover:not(:disabled) {
+  background: var(--mc-bg-hover);
+  color: var(--mc-text-primary);
 }
 
-.composer-ctx-btn:active {
-  transform: scale(0.92);
+.ai-composer-attach:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
 }
 
-.composer-ctx-btn svg {
-  width: 14px;
-  height: 14px;
+.ai-composer-send {
+  background: var(--mc-accent);
+  color: var(--mc-text-on-accent);
 }
 
-/* 图片预览区域 */
-.composer-images {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
-  padding: 12px 16px 6px;
+.ai-composer-send:hover:not(:disabled) {
+  background: var(--mc-accent-hover);
 }
 
-.composer-image-preview {
-  position: relative;
-  width: 64px;
-  height: 64px;
-  border-radius: 10px;
-  overflow: visible;
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
-  transition:
-    transform 150ms ease,
-    box-shadow 150ms ease;
+.ai-composer-send:disabled {
+  background: var(--mc-bg-pressed);
+  color: var(--mc-text-muted);
+  cursor: default;
 }
 
-.composer-image-preview:hover {
-  transform: scale(1.05);
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
+.ai-composer-stop {
+  background: var(--mc-bg-pressed);
+  color: var(--mc-text-primary);
 }
 
-.composer-image-preview img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  border-radius: 9px;
+.ai-composer-stop:hover {
+  background: var(--mc-bg-hover);
 }
 
-.composer-image-remove {
-  position: absolute;
-  top: -6px;
-  right: -6px;
-  width: 20px;
-  height: 20px;
+.ai-composer-at:focus-visible,
+.ai-composer-attach:focus-visible,
+.ai-composer-send:focus-visible,
+.ai-composer-stop:focus-visible,
+.ai-composer-img-rm:focus-visible {
+  outline: 1px solid var(--mc-border-focus);
+  outline-offset: 1px;
+  box-shadow: none;
+}
+
+/* 排队提示：在表面上方的一行小字 */
+.unified-queue-indicator {
   display: flex;
   align-items: center;
-  justify-content: center;
-  background: #ef4444;
-  border: 2px solid var(--color-bg-elevated, #252526);
-  border-radius: 50%;
-  color: #fff;
-  font-size: 10px;
-  font-weight: bold;
+  gap: var(--mc-space-1-5);
+  margin-bottom: var(--mc-space-1-5);
+  padding: 0 var(--mc-space-1);
+  color: var(--mc-text-muted);
+  font-size: var(--mc-fs-xs);
+}
+
+.unified-queue-text {
+  flex: 1;
+}
+
+.unified-queue-clear {
+  display: grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  border-radius: var(--mc-radius-sm);
+  color: var(--mc-text-muted);
   cursor: pointer;
-  opacity: 0;
-  transform: scale(0.8);
-  transition:
-    opacity 150ms ease,
-    transform 150ms ease;
-  z-index: 10;
 }
 
-.composer-image-preview:hover .composer-image-remove {
-  opacity: 1;
-  transform: scale(1);
+.unified-queue-clear:hover {
+  background: var(--mc-bg-hover);
+  color: var(--mc-text-primary);
 }
 
-.composer-image-remove:hover {
-  background: #dc2626;
-  transform: scale(1.1);
-}
-
-/* 拖拽状态 */
-.chat-composer.drag-over {
-  border-color: var(--color-accent-success, #22c55e);
-  background: rgba(34, 197, 94, 0.05);
-  box-shadow: inset 0 0 20px rgba(34, 197, 94, 0.1);
+/* 生成中附了图片：说明这条消息要等回复结束才能发 */
+.ai-composer-notice {
+  padding: 0 var(--mc-space-1);
+  color: var(--mc-warning);
+  font-size: var(--mc-fs-xs);
+  line-height: 1.5;
 }

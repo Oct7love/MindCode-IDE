@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback, memo } from "react";
+import { McIcons } from "../McIcons";
 import "./CopyFeedback.css";
 
 interface CopyFeedbackProps {
@@ -35,7 +36,7 @@ export const CopyFeedback: React.FC<CopyFeedbackProps> = memo(
 
     return (
       <div className={`copy-feedback copy-feedback-${position} ${leaving ? "leaving" : ""}`}>
-        <span className="copy-feedback-icon">✓</span>
+        <McIcons.Check size={13} className="copy-feedback-icon" />
         <span className="copy-feedback-message">{message}</span>
       </div>
     );

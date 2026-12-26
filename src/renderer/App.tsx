@@ -1,20 +1,17 @@
 import React, { useState, useRef, useEffect, useCallback, useMemo } from "react";
-import "./styles/mindcode-tokens.css";
 import "./styles/main.css";
 import "./styles/animations.css";
-import "./styles/chat-tokens.css";
-import "./styles/ai-panel.css";
 import "./styles/components.css";
 import "./styles/markdown.css";
 import "./styles/editor.css";
 import CodeEditor from "./components/CodeEditor";
-import { CommandPalette } from "./components/CommandPalette";
-import { FileContextMenu, InputDialog, ConfirmDialog } from "./components/FileContextMenu";
+import { CommandPalette, type CommandPaletteMode } from "./components/CommandPalette";
+import { FileContextMenu } from "./components/FileContextMenu";
+import { ConfirmDialog, InputDialog } from "./components/Dialogs";
 import { GitPanel } from "./components/GitPanel";
 import { AIPanel } from "./components/AIPanel";
+import { requestAIInputFocus, startFreshConversation } from "./components/AIPanel/newConversation";
 import { DiffEditorPanel } from "./components/DiffEditorPanel";
-import { ComposerPanel } from "./components/ComposerPanel";
-import { DebugPanel } from "./components/Debugger";
 import { applyTheme, loadTheme, saveTheme } from "./utils/themes";
 import { useZoom } from "./hooks/useZoom";
 import { StatusBar } from "./components/StatusBar";
@@ -30,34 +27,47 @@ import {
 import { startPeriodicCleanup } from "./services/bugFixes";
 import { blockUnloadIfUnsaved } from "./services/unsavedChanges";
 import { SearchPanel } from "./components/SearchPanel";
+import { FileConflictBanner } from "./components/FileConflictBanner";
 import { SettingsView } from "./components/SettingsView";
 
 // Layout Components
 import type { SidebarTab } from "./components/ActivityBar";
 import { ActivityBar } from "./components/ActivityBar";
 import { EditorTabs } from "./components/EditorTabs";
+import { EditorBreadcrumb } from "./components/EditorBreadcrumb";
 import { BottomPanel } from "./components/BottomPanel";
 import { LanguageSelector } from "./components/LanguageSelector";
 
 // Extracted Components
-import { AppIcons } from "./components/icons";
-import { VirtualFileTree } from "./components/VirtualFileTree";
+import { McIcons } from "./components/McIcons";
+import { Explorer } from "./components/Explorer";
 import { WelcomePage } from "./components/WelcomePage";
 import { ExtensionsPanel } from "./components/ExtensionsPanel";
 
 // Hooks
 import { useWorkspace } from "./hooks/useWorkspace";
 import { useEditorFiles } from "./hooks/useEditorFiles";
+import { useEditorSettings } from "./stores/useEditorSettings";
 import { useEditorAutoSave } from "./hooks/useEditorAutoSave";
 import { useExternalFileGuard } from "./hooks/useExternalFileGuard";
 import { useFileStore } from "./stores";
 import { usePanelLayout } from "./hooks/usePanelLayout";
+import { requestGitRefresh, useGitStatus } from "./hooks/useGitStatus";
 import { useFileOperations } from "./hooks/useFileOperations";
+
+const SIDEBAR_TITLES: Record<SidebarTab, string> = {
+  files: "资源管理器",
+  search: "搜索",
+  git: "源代码管理",
+  ext: "扩展",
+  settings: "设置",
+};
 
 // ==================== App ====================
 const App: React.FC = () => {
   // --- Hooks ---
   const workspace = useWorkspace();
+  const settings = useEditorSettings();
   const editor = useEditorFiles(workspace.workspaceRoot);
   // 自动保存暂时关闭：开启后首次编辑即白屏（setTimeout 调用方式错误）；单独修好它，又会在用户未保存时改坏文件。
   useEditorAutoSave(false, 1000);
@@ -68,6 +78,7 @@ const App: React.FC = () => {
     return () => window.removeEventListener("beforeunload", blockUnloadIfUnsaved);
   }, []);
   const layout = usePanelLayout();
+  const git = useGitStatus(workspace.workspaceRoot);
   const fileOps = useFileOperations(
     workspace.refreshFileTree,
     editor.openFile,
@@ -79,9 +90,7 @@ const App: React.FC = () => {
   const [tab, setTab] = useState<SidebarTab>("files");
   const [cursorPosition, setCursorPosition] = useState({ line: 1, column: 1 });
   const [showCommandPalette, setShowCommandPalette] = useState(false);
-  const [_commandPaletteMode, setCommandPaletteMode] = useState<"files" | "commands" | "search">(
-    "files",
-  );
+  const [commandPaletteMode, setCommandPaletteMode] = useState<CommandPaletteMode>("files");
   const [showLanguageSelector, setShowLanguageSelector] = useState(false);
   const [languageSelectorTarget, setLanguageSelectorTarget] = useState<string | null>(null);
 
@@ -180,12 +189,15 @@ const App: React.FC = () => {
           break;
         case "menu:showExplorer":
           setTab("files");
+          layout.openSidebar();
           break;
         case "menu:showSearch":
           setTab("search");
+          layout.openSidebar();
           break;
         case "menu:showGit":
           setTab("git");
+          layout.openSidebar();
           break;
         case "menu:toggleTerminal":
           layout.setShowBottomPanel((prev) => !prev);
@@ -195,8 +207,8 @@ const App: React.FC = () => {
           layout.setShowAI((prev) => !prev);
           break;
         case "menu:findInFiles":
-          setCommandPaletteMode("search");
-          setShowCommandPalette(true);
+          setTab("search");
+          layout.openSidebar();
           break;
       }
     });
@@ -234,11 +246,6 @@ const App: React.FC = () => {
         ly.setSidebarCollapsed(false);
         return;
       }
-      if (ctrl && e.shiftKey && e.key === "I") {
-        e.preventDefault();
-        ly.setShowComposer(true);
-        return;
-      }
       if (ctrl && e.key === "l") {
         e.preventDefault();
         ly.setShowAI((prev: boolean) => !prev);
@@ -253,11 +260,6 @@ const App: React.FC = () => {
         e.preventDefault();
         ly.setShowBottomPanel((prev: boolean) => !prev);
         ly.setBottomPanelTab("terminal");
-        return;
-      }
-      if (e.key === "F5" && !ctrl && !e.shiftKey) {
-        e.preventDefault();
-        setTabRef.current("debug");
         return;
       }
       if (ctrl && e.key === "w") {
@@ -275,7 +277,7 @@ const App: React.FC = () => {
         e.preventDefault();
         const currentFile = activeFileRef.current;
         if (!currentFile) return;
-        const content = editorRefCurrent.current?.current?.getValue() || currentFile.content;
+        const content = editorRefCurrent.current?.current?.getValue() ?? currentFile.content;
         if (currentFile.isUntitled) {
           await editorRef.current.saveUntitledFile(
             currentFile,
@@ -317,13 +319,22 @@ const App: React.FC = () => {
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, []); // 所有引用通过 ref 访问，无需额外依赖
 
+  // 切到某个侧栏页签并确保侧栏显示出来（窄窗口下侧栏可能被自动让出）
+  const { openSidebar } = layout;
+  const showTab = useCallback(
+    (next: SidebarTab): void => {
+      setTab(next);
+      openSidebar();
+    },
+    [openSidebar],
+  );
+
   // --- Command list ---
   const commands = useMemo(
     () => [
       {
         id: "file.open",
         label: "打开文件夹",
-        keybinding: "Ctrl+O",
         handler: () => {
           workspace.handleOpenFolder();
         },
@@ -331,7 +342,7 @@ const App: React.FC = () => {
       {
         id: "file.save",
         label: "保存文件",
-        keybinding: "Ctrl+S",
+        keybinding: "Mod+S",
         handler: () => {
           if (editor.activeFile && editor.editorRef.current)
             editor.saveFile(editor.editorRef.current.getValue());
@@ -340,7 +351,7 @@ const App: React.FC = () => {
       {
         id: "file.close",
         label: "关闭文件",
-        keybinding: "Ctrl+W",
+        keybinding: "Mod+W",
         handler: () => {
           if (editor.activeFileId) requestCloseFile(editor.activeFileId);
         },
@@ -348,13 +359,13 @@ const App: React.FC = () => {
       {
         id: "ai.toggle",
         label: "打开/关闭 AI 面板",
-        keybinding: "Ctrl+L",
+        keybinding: "Mod+L",
         handler: () => layout.setShowAI((prev) => !prev),
       },
       {
         id: "search.files",
         label: "搜索文件",
-        keybinding: "Ctrl+P",
+        keybinding: "Mod+P",
         handler: () => {
           setCommandPaletteMode("files");
           setShowCommandPalette(true);
@@ -363,20 +374,17 @@ const App: React.FC = () => {
       {
         id: "search.content",
         label: "在文件中搜索",
-        keybinding: "Ctrl+Shift+F",
-        handler: () => {
-          setCommandPaletteMode("search");
-          setShowCommandPalette(true);
-        },
+        keybinding: "Mod+Shift+F",
+        handler: () => showTab("search"),
       },
-      { id: "view.explorer", label: "显示资源管理器", handler: () => setTab("files") },
-      { id: "view.search", label: "显示搜索", handler: () => setTab("search") },
-      { id: "view.git", label: "显示源代码管理", handler: () => setTab("git") },
-      { id: "view.extensions", label: "显示扩展", handler: () => setTab("ext") },
+      { id: "view.explorer", label: "显示资源管理器", handler: () => showTab("files") },
+      { id: "view.search", label: "显示搜索", handler: () => showTab("search") },
+      { id: "view.git", label: "显示源代码管理", handler: () => showTab("git") },
+      { id: "view.extensions", label: "显示扩展", handler: () => showTab("ext") },
       {
         id: "terminal.toggle",
         label: "打开/关闭底部面板",
-        keybinding: "Ctrl+`",
+        keybinding: "Mod+J",
         handler: () => layout.setShowBottomPanel((prev) => !prev),
       },
       {
@@ -387,7 +395,6 @@ const App: React.FC = () => {
           layout.setBottomPanelTab("terminal");
         },
       },
-      { id: "debug.start", label: "启动调试", keybinding: "F5", handler: () => setTab("debug") },
     ],
     [
       workspace.handleOpenFolder,
@@ -473,99 +480,102 @@ const App: React.FC = () => {
 
   // --- Render ---
   const { activeFile, openFiles } = editor;
+
+  // 打开文件并定位到某一行（点击“问题”里的条目）
+  const [reveal, setReveal] = useState<{
+    path: string;
+    line: number;
+    column: number;
+    nonce: number;
+  } | null>(null);
+  const openFileAt = useCallback(
+    async (path: string, name: string, position?: { line: number; column: number }) => {
+      await openFileRef.current(path, name);
+      if (position) setReveal({ path, ...position, nonce: Date.now() });
+    },
+    [],
+  );
+
+  // 欢迎页页脚的版本号取自应用本身
+  const [appVersion, setAppVersion] = useState<string>();
+  useEffect(() => {
+    void Promise.resolve(window.mindcode?.getVersion?.())
+      .then((version) => {
+        if (typeof version === "string" && version) setAppVersion(version);
+      })
+      .catch(() => undefined);
+  }, []);
   const selected = activeFile?.path || "";
 
   return (
     <div className="workbench">
       <TitleBar
-        title="MindCode"
-        subtitle={
+        workspaceName={
           workspace.workspaceRoot ? workspace.workspaceRoot.split(/[/\\]/).pop() : undefined
         }
-        onSearchClick={() => setShowCommandPalette(true)}
+        sidebarVisible={layout.explorerVisible}
+        bottomPanelVisible={layout.showBottomPanel}
+        aiVisible={layout.aiVisible}
+        onToggleSidebar={layout.toggleSidebar}
+        onToggleBottomPanel={() => layout.setShowBottomPanel((prev) => !prev)}
+        onToggleAI={layout.toggleAI}
+        onSearchClick={() => {
+          setCommandPaletteMode(workspace.workspaceRoot ? "files" : "commands");
+          setShowCommandPalette(true);
+        }}
       />
 
       <div className="main-layout">
         {/* Activity Bar */}
-        <ActivityBar tab={tab} onTabChange={setTab} />
+        <ActivityBar gitChangeCount={git.changed} tab={tab} onTabChange={showTab} />
 
         {/* Sidebar */}
-        {!layout.sidebarCollapsed && (
+        {layout.explorerMounted && (
           <div
             className="sidebar"
+            hidden={!layout.explorerVisible}
             onDragEnter={fileOps.handleDragEnter}
             onDragLeave={fileOps.handleDragLeave}
             onDragOver={fileOps.handleDragOver}
             onDrop={handleDrop}
-            style={{ position: "relative", width: layout.sidebarWidth }}
+            style={{ width: layout.sidebarWidth }}
           >
-            <div className="sidebar-title">
-              {tab === "files" && "Explorer"}
-              {tab === "search" && "Search"}
-              {tab === "git" && "Source Control"}
-              {tab === "debug" && "Run and Debug"}
-              {tab === "ext" && "Extensions"}
-              {tab === "settings" && "Settings"}
-            </div>
+            <div className="sidebar-title">{SIDEBAR_TITLES[tab]}</div>
             <div className="sidebar-body">
-              {tab === "files" && (
-                <>
-                  <div
-                    className="tree-header"
-                    style={{ cursor: "pointer" }}
-                    onClick={workspace.handleOpenFolder}
-                    onContextMenu={(e) => {
-                      e.preventDefault();
-                      if (workspace.workspaceRoot) {
-                        fileOps.handleContextMenu(
-                          e,
-                          workspace.workspaceRoot,
-                          workspace.workspaceName,
-                          true,
-                        );
-                      }
-                    }}
-                    title="点击打开文件夹"
-                  >
-                    <span className="tree-header-icon">
-                      <AppIcons.ChevronDown16 />
-                    </span>
-                    <span className="tree-header-label">{workspace.workspaceName}</span>
-                    <button
-                      className="tree-header-action"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        workspace.handleOpenFolder();
-                      }}
-                      title="打开文件夹"
-                    >
-                      <AppIcons.Folder16 />
-                    </button>
-                  </div>
-                  <VirtualFileTree
-                    tree={workspace.fileTree}
-                    selected={selected}
-                    contextMenuPath={
-                      fileOps.contextMenu.isOpen ? fileOps.contextMenu.targetPath : null
-                    }
-                    onSelect={editor.openFile}
-                    onContextMenu={fileOps.handleContextMenu}
-                    onLoadChildren={workspace.loadDirectory}
-                  />
-                </>
-              )}
+              {/* 资源管理器一直挂着，只是在别的页签下隐藏：切走再切回，展开的文件夹和滚动位置都还在 */}
+              <div className="explorer-pane" hidden={tab !== "files"}>
+                <Explorer
+                  workspaceRoot={workspace.workspaceRoot}
+                  workspaceName={workspace.workspaceName}
+                  tree={workspace.fileTree}
+                  selectedPath={selected}
+                  contextMenuPath={
+                    fileOps.contextMenu.isOpen ? fileOps.contextMenu.targetPath : null
+                  }
+                  gitFiles={git.files}
+                  onOpenFolder={workspace.handleOpenFolder}
+                  onSelect={editor.openFile}
+                  onContextMenu={fileOps.handleContextMenu}
+                  onLoadChildren={workspace.loadDirectory}
+                  onNewFile={fileOps.handleNewFile}
+                  onNewFolder={fileOps.handleNewFolder}
+                  onRefresh={() => {
+                    void workspace.refreshFileTree();
+                    requestGitRefresh();
+                  }}
+                />
+              </div>
               {tab === "git" && <GitPanel workspacePath={workspace.workspaceRoot} />}
               {tab === "search" && (
-                <SearchPanel workspacePath={workspace.workspaceRoot} onOpenFile={editor.openFile} />
+                <SearchPanel workspacePath={workspace.workspaceRoot} onOpenFile={openFileAt} />
               )}
-              {tab === "debug" && <DebugPanel />}
               {tab === "ext" && <ExtensionsPanel />}
               {tab === "settings" && <SettingsView workspacePath={workspace.workspaceRoot} />}
             </div>
             {fileOps.isDragging && (
               <div className="drop-zone-overlay">
                 <div className="drop-zone-icon">
-                  <AppIcons.Folder16 />
+                  <McIcons.Folder size={20} />
                 </div>
                 <div className="drop-zone-text">拖拽文件夹到此处打开</div>
               </div>
@@ -574,7 +584,7 @@ const App: React.FC = () => {
         )}
 
         {/* Sidebar Resizer */}
-        {!layout.sidebarCollapsed && (
+        {layout.explorerVisible && (
           <div
             className={`sidebar-resizer${layout.isResizingSidebar ? " resizing" : ""}`}
             onMouseDown={layout.handleSidebarResizeStart}
@@ -589,6 +599,9 @@ const App: React.FC = () => {
             onSwitchFile={editor.switchFile}
             onCloseFile={requestCloseFile}
           />
+          {activeFile && (
+            <EditorBreadcrumb filePath={activeFile.path} workspaceRoot={workspace.workspaceRoot} />
+          )}
 
           <div
             className="editor-content"
@@ -601,55 +614,33 @@ const App: React.FC = () => {
             {activeFile ? (
               <EditorErrorBoundary>
                 {activeFile.conflictDiskContent !== undefined && (
-                  <div
-                    data-testid="file-conflict-banner"
-                    style={{
-                      display: "flex",
-                      gap: 8,
-                      alignItems: "center",
-                      padding: "6px 10px",
-                      background: "var(--color-bg-hover)",
-                      borderBottom: "1px solid var(--color-border)",
-                      fontSize: 12,
-                    }}
-                  >
-                    <span>磁盘文件已被外部修改，本地有未保存更改。</span>
-                    <button
-                      type="button"
-                      data-testid="file-conflict-reload"
-                      onClick={() =>
-                        useFileStore
-                          .getState()
-                          .reloadFromDisk(activeFile.id, activeFile.conflictDiskContent!)
-                      }
-                    >
-                      Reload
-                    </button>
-                    <button
-                      type="button"
-                      data-testid="file-conflict-keep"
-                      onClick={() => useFileStore.getState().clearConflict(activeFile.id)}
-                    >
-                      Keep local
-                    </button>
-                    <button
-                      type="button"
-                      data-testid="file-conflict-compare"
-                      onClick={() =>
-                        layout.openDiffPanel?.({
-                          path: activeFile.path,
-                          originalContent: activeFile.conflictDiskContent!,
-                          modifiedContent: activeFile.content,
-                        })
-                      }
-                    >
-                      Compare
-                    </button>
-                  </div>
+                  <FileConflictBanner
+                    onReload={() =>
+                      useFileStore
+                        .getState()
+                        .reloadFromDisk(activeFile.id, activeFile.conflictDiskContent!)
+                    }
+                    onKeep={() => useFileStore.getState().clearConflict(activeFile.id)}
+                    onCompare={() =>
+                      layout.openDiffPanel?.({
+                        path: activeFile.path,
+                        originalContent: activeFile.conflictDiskContent!,
+                        modifiedContent: activeFile.content,
+                      })
+                    }
+                  />
                 )}
                 <CodeEditor
                   ref={editor.editorRef}
+                  fontSize={settings["editor.fontSize"]}
+                  tabSize={settings["editor.tabSize"]}
+                  insertSpaces={settings["editor.insertSpaces"]}
+                  minimap={settings["editor.minimap"]}
+                  wordWrap={settings["editor.wordWrap"] ? "on" : "off"}
+                  lineNumbers={settings["editor.lineNumbers"] ? "on" : "off"}
                   file={{ path: activeFile.path, content: activeFile.content }}
+                  openPaths={openFiles.map((file) => file.path)}
+                  reveal={reveal}
                   onContentChange={editor.updateFileContent}
                   onSave={editor.saveFile}
                   onCursorPositionChange={(line, column) => setCursorPosition({ line, column })}
@@ -658,8 +649,19 @@ const App: React.FC = () => {
               </EditorErrorBoundary>
             ) : (
               <WelcomePage
-                onOpenAI={() => layout.setShowAI(true)}
-                onQuickOpen={() => setShowCommandPalette(true)}
+                hasWorkspace={Boolean(workspace.workspaceRoot)}
+                workspaceName={workspace.workspaceRoot ? workspace.workspaceName : undefined}
+                version={appVersion}
+                onNewChat={() => {
+                  layout.setShowAI(true);
+                  startFreshConversation();
+                  // 面板可能刚被打开，等输入框挂载后再聚焦
+                  window.setTimeout(requestAIInputFocus, 60);
+                }}
+                onQuickOpen={() => {
+                  setCommandPaletteMode("files");
+                  setShowCommandPalette(true);
+                }}
                 onOpenTerminal={() => {
                   layout.setShowBottomPanel(true);
                   layout.setBottomPanelTab("terminal");
@@ -682,7 +684,7 @@ const App: React.FC = () => {
               onTabChange={layout.setBottomPanelTab}
               onClose={() => layout.setShowBottomPanel(false)}
               onResizeStart={layout.handleBottomPanelResizeStart}
-              onOpenFile={editor.openFile}
+              onOpenFile={openFileAt}
             />
           )}
 
@@ -696,16 +698,11 @@ const App: React.FC = () => {
                 language={layout.diffData.language}
                 isVisible={layout.showDiffPanel}
                 onApply={async (content) => {
-                  const result = await window.mindcode?.fs?.writeFile?.(
-                    layout.diffData!.path,
-                    content,
-                  );
-                  if (result?.success) {
-                    const file = openFiles.find((f) => f.path === layout.diffData!.path);
-                    if (file) {
-                      useFileStore.getState().updateFileContent(file.id, content);
-                      useFileStore.getState().markFileSaved(file.id);
-                    }
+                  const path = layout.diffData!.path;
+                  const store = useFileStore.getState();
+                  const file = store.openFiles.find((f) => f.path === path);
+                  if (file && (await store.saveFileById(file.id, path, content))) {
+                    store.clearConflict(file.id);
                     layout.closeDiffPanel();
                   }
                 }}
@@ -717,21 +714,11 @@ const App: React.FC = () => {
         </div>
 
         {/* AI Panel */}
-        {layout.showAI && (
-          <div style={{ position: "relative", height: "100%", display: "flex" }}>
+        {layout.aiMounted && (
+          <div className="ai-panel-wrap" hidden={!layout.aiVisible}>
             <div
-              className="ai-panel-resizer"
+              className={`ai-panel-resizer${layout.isResizingAI ? " resizing" : ""}`}
               onMouseDown={layout.handleAIResizeStart}
-              style={{
-                position: "absolute",
-                left: -2,
-                top: 0,
-                bottom: 0,
-                width: 6,
-                cursor: "ew-resize",
-                background: "transparent",
-                zIndex: 1000,
-              }}
             />
             <AIPanelErrorBoundary>
               <AIPanel
@@ -746,22 +733,19 @@ const App: React.FC = () => {
 
       {/* Status Bar */}
       <StatusBar
-        workspaceRoot={workspace.workspaceRoot}
+        git={git}
         activeFile={activeFile}
         zoomPercent={zoomPercent}
         cursorPosition={cursorPosition}
         onLanguageChange={(id, lang) => editor.setFileLanguage(id, lang)}
       />
 
-      {!layout.showAI && (
-        <button className="chat-fab" onClick={() => layout.setShowAI(true)}>
-          <AppIcons.Chat16 />
-        </button>
-      )}
-
       {/* Command Palette */}
       <CommandPalette
         isOpen={showCommandPalette}
+        mode={commandPaletteMode}
+        workspaceRoot={workspace.workspaceRoot}
+        onOpenFile={editor.openFile}
         onClose={() => setShowCommandPalette(false)}
         commands={commands}
       />
@@ -798,6 +782,7 @@ const App: React.FC = () => {
         isOpen={fileOps.confirmDialog.isOpen}
         title={fileOps.confirmDialog.title}
         message={fileOps.confirmDialog.message}
+        subject={fileOps.confirmDialog.subject}
         confirmText="删除"
         danger={true}
         onConfirm={fileOps.confirmDialog.onConfirm}
@@ -819,13 +804,6 @@ const App: React.FC = () => {
           setShowLanguageSelector(false);
           setLanguageSelectorTarget(null);
         }}
-      />
-
-      {/* Composer Panel */}
-      <ComposerPanel
-        isOpen={layout.showComposer}
-        onClose={() => layout.setShowComposer(false)}
-        workspacePath={workspace.workspaceRoot || undefined}
       />
     </div>
   );

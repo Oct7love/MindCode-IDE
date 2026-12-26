@@ -1,103 +1,78 @@
 /**
- * ModeSelector - AI 模式选择器
+ * 对话模式选择（Agent / Plan / Debug / Ask）：输入框工具栏里的一个无边框触发器加向上弹出的菜单。
  */
-import React, { memo, useState, useRef, useEffect } from "react";
+import React, { memo, useEffect, useRef, useState } from "react";
 import type { AIMode } from "../../stores";
+import { McIcons } from "../McIcons";
+import { MODE_OPTIONS } from "./aiIcons";
 import "./ModeSelector.css";
-
-const MODE_OPTIONS: { mode: AIMode; icon: string; label: string; shortcut?: string }[] = [
-  { mode: "agent", icon: "∞", label: "Agent", shortcut: "Ctrl+I" },
-  { mode: "plan", icon: "☰", label: "Plan" },
-  { mode: "debug", icon: "⚙", label: "Debug" },
-  { mode: "chat", icon: "◇", label: "Ask" },
-];
 
 interface ModeSelectorProps {
   mode: AIMode;
-  onModeChange: (mode: AIMode) => void;
+  onChange: (mode: AIMode) => void;
   disabled?: boolean;
 }
 
-export const ModeSelector: React.FC<ModeSelectorProps> = memo(
-  ({ mode, onModeChange, disabled }) => {
-    const [isOpen, setIsOpen] = useState(false);
-    const menuRef = useRef<HTMLDivElement>(null);
+export const ModeSelector: React.FC<ModeSelectorProps> = memo(({ mode, onChange, disabled }) => {
+  const [open, setOpen] = useState(false);
+  const rootRef = useRef<HTMLDivElement>(null);
+  const current = MODE_OPTIONS.find((option) => option.mode === mode) ?? MODE_OPTIONS[0];
 
-    const currentOption = MODE_OPTIONS.find((m) => m.mode === mode) || MODE_OPTIONS[0];
-
-    // 点击外部关闭
-    useEffect(() => {
-      if (!isOpen) return;
-      const handleClick = (e: MouseEvent) => {
-        if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
-          setIsOpen(false);
-        }
-      };
-      const handleEsc = (e: KeyboardEvent) => {
-        if (e.key === "Escape") setIsOpen(false);
-      };
-      document.addEventListener("mousedown", handleClick);
-      document.addEventListener("keydown", handleEsc);
-      return () => {
-        document.removeEventListener("mousedown", handleClick);
-        document.removeEventListener("keydown", handleEsc);
-      };
-    }, [isOpen]);
-
-    const handleSelect = (m: AIMode) => {
-      onModeChange(m);
-      setIsOpen(false);
+  useEffect(() => {
+    if (!open) return;
+    const onMouseDown = (e: MouseEvent): void => {
+      if (rootRef.current && !rootRef.current.contains(e.target as Node)) setOpen(false);
     };
+    const onKeyDown = (e: KeyboardEvent): void => {
+      if (e.key === "Escape") setOpen(false);
+    };
+    document.addEventListener("mousedown", onMouseDown);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", onMouseDown);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [open]);
 
-    return (
-      <div className="mode-selector" ref={menuRef}>
-        <button
-          className={`mode-trigger ${isOpen ? "active" : ""} ${disabled ? "disabled" : ""}`}
-          onClick={(e) => {
-            e.stopPropagation();
-            if (!disabled) setIsOpen(!isOpen);
-          }}
-          type="button"
-          aria-expanded={isOpen}
-          aria-haspopup="listbox"
-        >
-          <span className="mode-icon">{currentOption.icon}</span>
-          <span className="mode-label">{currentOption.label}</span>
-          <svg
-            className={`mode-chevron ${isOpen ? "open" : ""}`}
-            viewBox="0 0 16 16"
-            width="12"
-            height="12"
-            fill="currentColor"
-          >
-            <path d="M4 6l4 4 4-4H4z" />
-          </svg>
-        </button>
-
-        {isOpen && (
-          <div className="mode-menu" role="listbox">
-            {MODE_OPTIONS.map((opt) => (
-              <div
-                key={opt.mode}
-                className={`mode-option ${mode === opt.mode ? "active" : ""}`}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  handleSelect(opt.mode);
-                }}
-                role="option"
-                aria-selected={mode === opt.mode}
-              >
-                <span className="mode-option-icon">{opt.icon}</span>
-                <span className="mode-option-label">{opt.label}</span>
-                {mode === opt.mode && <span className="mode-option-check">✓</span>}
-                {opt.shortcut && <span className="mode-option-shortcut">{opt.shortcut}</span>}
-              </div>
-            ))}
-          </div>
-        )}
-      </div>
-    );
-  },
-);
+  return (
+    <div className="ai-mode-dropdown" ref={rootRef}>
+      <button
+        type="button"
+        className={`ai-mode-trigger${open ? " active" : ""}`}
+        title="对话模式"
+        aria-haspopup="menu"
+        aria-expanded={open}
+        disabled={disabled}
+        onClick={() => setOpen(!open)}
+      >
+        <current.Icon size={14} />
+        <span className="ai-mode-trigger-label">{current.label}</span>
+        <McIcons.ChevronDown size={11} className="ai-mode-trigger-chevron" />
+      </button>
+      {open && (
+        <div className="ai-mode-menu" role="menu" aria-label="对话模式">
+          {MODE_OPTIONS.map(({ mode: value, label, Icon }) => (
+            <button
+              key={value}
+              type="button"
+              role="menuitemradio"
+              aria-checked={value === mode}
+              aria-label={label}
+              className={`ai-mode-option${value === mode ? " active" : ""}`}
+              onClick={() => {
+                onChange(value);
+                setOpen(false);
+              }}
+            >
+              <Icon size={14} />
+              <span className="ai-mode-option-label">{label}</span>
+              {value === mode && <McIcons.Check size={13} className="ai-mode-option-check" />}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+});
 
 ModeSelector.displayName = "ModeSelector";

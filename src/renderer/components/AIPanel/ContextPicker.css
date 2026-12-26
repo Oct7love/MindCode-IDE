@@ -1,96 +1,135 @@
+/* 上下文选择器（@）：浮在输入框上方的一层，顶部是搜索行，下面是列表 */
 .context-picker {
+  z-index: var(--z-contextmenu);
+  display: flex;
+  flex-direction: column;
   width: 280px;
   max-height: 320px;
-  background: var(--bg-2);
-  border: 1px solid var(--border-default);
-  border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-lg);
+  background: var(--mc-bg-overlay);
+  border-radius: var(--mc-radius-lg);
+  box-shadow: var(--mc-shadow-overlay);
   overflow: hidden;
-  z-index: 1000;
 }
 
 .context-picker-header {
+  flex-shrink: 0;
   display: flex;
   align-items: center;
-  gap: var(--space-2);
-  padding: var(--space-2);
-  border-bottom: 1px solid var(--border-subtle);
+  gap: var(--mc-space-1);
+  height: 34px;
+  padding: 0 var(--mc-space-2);
+  border-bottom: 1px solid var(--mc-border-subtle);
 }
 
 .context-picker-back {
-  width: 24px;
-  height: 24px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
   background: transparent;
-  border: none;
-  color: var(--text-secondary);
+  border: 0;
+  border-radius: var(--mc-radius-sm);
+  color: var(--mc-text-muted);
   cursor: pointer;
-  border-radius: var(--radius-sm);
 }
 
 .context-picker-back:hover {
-  background: var(--bg-3);
-  color: var(--text-primary);
+  background: var(--mc-bg-hover);
+  color: var(--mc-text-primary);
 }
 
-.context-picker-search {
+.context-picker-back-icon {
+  transform: rotate(180deg);
+}
+
+/* 搜索行和面板是同一层表面：输入框自己没有边框和底色 */
+.context-picker-search,
+.context-picker-search:focus-visible {
   flex: 1;
-  height: 28px;
-  padding: 0 var(--space-2);
-  font-size: var(--font-size-sm);
-  color: var(--text-primary);
-  background: var(--bg-1);
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-sm);
+  min-width: 0;
+  height: 100%;
+  padding: 0 var(--mc-space-1);
+  background: transparent;
+  border: 0;
+  border-radius: 0;
   outline: none;
-}
-
-.context-picker-search:focus {
-  border-color: var(--accent-primary);
-}
-.context-picker-search::placeholder {
-  color: var(--text-muted);
+  box-shadow: none;
+  color: var(--mc-text-primary);
+  font-family: var(--mc-font-sans);
+  font-size: var(--mc-fs-sm);
 }
 
 .context-picker-list {
-  max-height: 260px;
+  flex: 1;
+  min-height: 0;
+  padding: var(--mc-space-1);
   overflow-y: auto;
-  padding: var(--space-1);
 }
 
 .context-picker-item {
   display: flex;
   align-items: center;
-  gap: var(--space-2);
-  padding: var(--space-2) var(--space-3);
-  font-size: var(--font-size-sm);
-  color: var(--text-secondary);
+  gap: var(--mc-space-2);
+  min-height: 26px;
+  padding: 0 var(--mc-space-2);
+  border-radius: var(--mc-radius-sm);
+  color: var(--mc-text-secondary);
+  font-size: var(--mc-fs-sm);
   cursor: pointer;
-  border-radius: var(--radius-sm);
-  transition: all var(--duration-fast) var(--ease-default);
 }
 
-.context-picker-item:hover,
 .context-picker-item.selected {
-  background: var(--bg-3);
-  color: var(--text-primary);
+  background: var(--mc-bg-hover);
+  color: var(--mc-text-primary);
 }
+
 .context-picker-icon {
-  width: 18px;
-  text-align: center;
   flex-shrink: 0;
+  color: var(--mc-text-muted);
 }
+
 .context-picker-label {
   flex: 1;
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.context-picker-empty {
-  padding: var(--space-4);
-  text-align: center;
-  font-size: var(--font-size-sm);
-  color: var(--text-muted);
+
+.context-picker-keyword {
+  flex-shrink: 0;
+  color: var(--mc-text-muted);
+  font-family: var(--mc-font-mono);
+  font-size: var(--mc-fs-xs);
+}
+
+.context-picker-item.selected .context-picker-keyword {
+  color: var(--mc-text-secondary);
+}
+
+.context-picker-empty,
+.context-picker-loading {
+  display: flex;
+  align-items: center;
+  gap: var(--mc-space-2);
+  padding: var(--mc-space-2);
+  color: var(--mc-text-muted);
+  font-size: var(--mc-fs-sm);
+}
+
+.context-picker-spinner {
+  width: 10px;
+  height: 10px;
+  border: 1.5px solid var(--mc-border-default);
+  border-top-color: var(--mc-accent);
+  border-radius: 50%;
+  animation: context-picker-spin 0.8s linear infinite;
+}
+
+@keyframes context-picker-spin {
+  to {
+    transform: rotate(360deg);
+  }
 }

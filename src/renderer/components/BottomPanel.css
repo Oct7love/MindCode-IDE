@@ -1,0 +1,118 @@
+/* 底部面板：一层 30px 页签栏（终端 / 问题 / 性能），右侧是清空与关闭 */
+.bottom-panel {
+  flex-shrink: 0;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  background: var(--mc-bg-app);
+  border-top: 1px solid var(--mc-border-subtle);
+  color: var(--mc-text-secondary);
+  font-family: var(--mc-font-sans);
+  font-size: var(--mc-fs-sm);
+}
+
+/* 顶边 5px 的拖拽热区，悬停时出现 1px 强调色细线 */
+.bottom-panel-resizer {
+  position: absolute;
+  top: -3px;
+  left: 0;
+  right: 0;
+  z-index: 20;
+  height: 5px;
+  cursor: row-resize;
+}
+
+.bottom-panel-resizer::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 0;
+  right: 0;
+  height: 1px;
+  background: transparent;
+  pointer-events: none;
+  transition: background var(--mc-duration-fast) var(--mc-ease);
+}
+
+.bottom-panel-resizer:hover::after {
+  background: var(--mc-accent);
+}
+
+.bottom-panel-tabs {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 30px;
+  padding: 0 var(--mc-space-2) 0 var(--mc-space-1);
+  border-bottom: 1px solid var(--mc-border-subtle);
+}
+
+.bottom-panel-tablist {
+  display: flex;
+  height: 100%;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.bottom-tab {
+  position: relative;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--mc-space-1-5);
+  height: 100%;
+  padding: 0 var(--mc-space-2);
+  background: transparent;
+  border: 0;
+  color: var(--mc-text-muted);
+  font: inherit;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: color var(--mc-duration-fast) var(--mc-ease);
+}
+
+.bottom-tab:hover {
+  color: var(--mc-text-secondary);
+}
+
+.bottom-tab:focus-visible {
+  outline: 1px solid var(--mc-border-focus);
+  outline-offset: -1px;
+  box-shadow: none;
+}
+
+.bottom-tab.active {
+  color: var(--mc-text-primary);
+}
+
+.bottom-tab.active::after {
+  content: "";
+  position: absolute;
+  left: var(--mc-space-2);
+  right: var(--mc-space-2);
+  bottom: 0;
+  height: 1.5px;
+  background: var(--mc-accent);
+}
+
+.bottom-panel-actions {
+  flex-shrink: 0;
+  display: flex;
+  gap: 1px;
+}
+
+.bottom-panel-content {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.bottom-panel-pane {
+  height: 100%;
+}
+
+.bottom-panel-pane[hidden] {
+  display: none;
+}

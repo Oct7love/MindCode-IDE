@@ -4,6 +4,7 @@
  */
 
 import React, { useState, useEffect, useCallback, createContext, useContext } from "react";
+import { McIcons } from "./McIcons";
 
 export interface Theme {
   id: string;
@@ -268,7 +269,7 @@ export const ThemeManager: React.FC<ThemeManagerProps> = ({ isOpen, onClose }) =
             justifyContent: "space-between",
           }}
         >
-          <h2 style={{ margin: 0, fontSize: 16, fontWeight: 500 }}>🎨 主题</h2>
+          <h2 style={{ margin: 0, fontSize: 16, fontWeight: 500 }}>主题</h2>
           <button
             onClick={onClose}
             style={{
@@ -279,7 +280,7 @@ export const ThemeManager: React.FC<ThemeManagerProps> = ({ isOpen, onClose }) =
               fontSize: 18,
             }}
           >
-            ✕
+            <McIcons.Close size={14} />
           </button>
         </div>
 
@@ -339,10 +340,10 @@ export const ThemeManager: React.FC<ThemeManagerProps> = ({ isOpen, onClose }) =
                   gap: 4,
                 }}
               >
-                {t.type === "dark" ? "🌙" : "☀️"} {t.type === "dark" ? "深色" : "浅色"}
+                {t.type === "dark" ? "深色" : "浅色"}
                 {theme.id === t.id && (
                   <span style={{ marginLeft: "auto", color: "var(--color-accent-primary)" }}>
-                    ✓ 当前
+                    当前
                   </span>
                 )}
               </div>

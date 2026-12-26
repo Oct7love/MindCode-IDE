@@ -1,0 +1,124 @@
+/* 扩展面板（侧栏）。按钮外观来自 controls.css */
+.extensions-panel {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.ext-search-box {
+  flex-shrink: 0;
+  padding: var(--mc-space-2) var(--mc-space-3);
+}
+
+.ext-search-input {
+  width: 100%;
+  height: 26px;
+  padding: 0 var(--mc-space-2);
+  font-size: var(--mc-fs-sm);
+}
+
+.ext-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.ext-section {
+  padding-bottom: var(--mc-space-2);
+}
+
+.ext-section-title {
+  padding: var(--mc-space-1) var(--mc-space-3);
+  color: var(--mc-text-muted);
+  font-size: var(--mc-fs-xs);
+  font-weight: 600;
+  line-height: 18px;
+}
+
+.ext-item {
+  display: flex;
+  align-items: center;
+  gap: var(--mc-space-2);
+  min-height: 40px;
+  padding: var(--mc-space-1) var(--mc-space-3);
+}
+
+.ext-item:hover {
+  background: var(--mc-bg-hover);
+}
+
+.ext-item-icon {
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  color: var(--mc-text-muted);
+}
+
+.ext-icon-img {
+  width: 20px;
+  height: 20px;
+  border-radius: var(--mc-radius-sm);
+  object-fit: cover;
+}
+
+.ext-item-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.ext-item-name {
+  overflow: hidden;
+  color: var(--mc-text-primary);
+  font-size: var(--mc-fs-base);
+  line-height: 18px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ext-item-meta {
+  overflow: hidden;
+  color: var(--mc-text-muted);
+  font-size: var(--mc-fs-xs);
+  line-height: 16px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ext-item-error {
+  color: var(--mc-danger);
+}
+
+.ext-item-install {
+  flex-shrink: 0;
+  height: 22px;
+  padding: 0 var(--mc-space-2);
+}
+
+.ext-item-installed {
+  flex-shrink: 0;
+  color: var(--mc-text-muted);
+  font-size: var(--mc-fs-xs);
+}
+
+.ext-state {
+  display: flex;
+  align-items: center;
+  gap: var(--mc-space-2);
+  padding: var(--mc-space-2) var(--mc-space-3);
+  color: var(--mc-text-muted);
+  font-size: var(--mc-fs-sm);
+}
+
+.ext-panel-footer {
+  flex-shrink: 0;
+  padding: var(--mc-space-2) var(--mc-space-3) var(--mc-space-3);
+  border-top: 1px solid var(--mc-border-subtle);
+}
+
+.ext-open-marketplace {
+  width: 100%;
+}

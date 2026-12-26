@@ -41,6 +41,10 @@ export interface ToolCallStatus {
   status: "pending" | "running" | "success" | "failed";
   result?: unknown;
   error?: string;
+  /** 模型在调用它之前说的话（一轮里有几个调用时，记在第一个上） */
+  note?: string;
+  /** 写文件之前的备份，显示差异时拿它当原内容 */
+  checkpointId?: string;
 }
 
 // Thinking UI 相关类型
@@ -87,6 +91,8 @@ export interface Message {
   thinkingUI?: ThinkingUIData; // Thinking UI 结构化数据
   thinkingContent?: string; // 思考过程内容（完成后保留用于折叠显示）
   fileChanges?: FileChange[]; // 多文件编辑变更
+  /** 这条助手消息是不是一条报错。由引擎写入；以前保存的消息没有这个字段，界面对它们退回按“错误:”前缀判断 */
+  isError?: boolean;
 }
 
 export interface Conversation {
@@ -169,9 +175,7 @@ interface AIActions {
   clearContexts: () => void;
   setLoading: (loading: boolean) => void;
   setStreamingText: (text: string) => void;
-  appendStreamingText: (text: string) => void;
   setThinkingText: (text: string) => void;
-  appendThinkingText: (text: string) => void;
   setIsThinking: (thinking: boolean) => void;
   setPinned: (pinned: boolean) => void;
   createConversation: () => string;
@@ -179,9 +183,14 @@ interface AIActions {
   deleteConversation: (id: string) => void;
   renameConversation: (id: string, title: string) => void;
   clearConversation: (id: string) => void;
-  addMessage: (message: Omit<Message, "id" | "timestamp">) => void;
-  updateLastMessage: (content: string, extra?: Partial<Message>) => void;
-  updateLastMessageToolCall: (toolCallId: string, update: Partial<ToolCallStatus>) => void;
+  // 下面三个都可以指定写进哪个对话；不传就是当前激活的对话
+  addMessage: (message: Omit<Message, "id" | "timestamp">, conversationId?: string) => void;
+  updateLastMessage: (content: string, extra?: Partial<Message>, conversationId?: string) => void;
+  updateLastMessageToolCall: (
+    toolCallId: string,
+    update: Partial<ToolCallStatus>,
+    conversationId?: string,
+  ) => void;
   deleteLastMessage: () => void;
   getCurrentConversation: () => Conversation | undefined;
   setPlan: (plan: Plan | null) => void;
@@ -211,38 +220,6 @@ interface AIActions {
 }
 
 const DEFAULT_MODEL = DEFAULT_CHAT_MODEL;
-
-// 流式文本缓冲区：批量刷入 zustand state（16ms ≈ 60fps），避免逐 token 触发 React 重渲染
-let _streamBuf = "";
-let _thinkBuf = "";
-let _flushTimer: ReturnType<typeof setTimeout> | null = null;
-
-function cancelFlush(): void {
-  if (_flushTimer) {
-    clearTimeout(_flushTimer);
-    _flushTimer = null;
-  }
-}
-
-function scheduleFlush(): void {
-  if (_flushTimer) return;
-  _flushTimer = setTimeout(() => {
-    _flushTimer = null;
-    const state = useAIStore.getState();
-    const updates: Partial<AIState> = {};
-    if (_streamBuf) {
-      updates.streamingText = state.streamingText + _streamBuf;
-      _streamBuf = "";
-    }
-    if (_thinkBuf) {
-      updates.thinkingText = state.thinkingText + _thinkBuf;
-      _thinkBuf = "";
-    }
-    if (Object.keys(updates).length > 0) {
-      useAIStore.setState(updates);
-    }
-  }, 16);
-}
 
 const defaultConversation: Conversation = {
   id: "1",
@@ -304,24 +281,8 @@ export const useAIStore = create<AIState & AIActions>((set, get) => {
     clearContexts: () => set({ contexts: [] }),
 
     setLoading: (isLoading) => set({ isLoading }),
-    setStreamingText: (streamingText) => {
-      _streamBuf = "";
-      cancelFlush();
-      set({ streamingText });
-    },
-    appendStreamingText: (text) => {
-      _streamBuf += text;
-      scheduleFlush();
-    },
-    setThinkingText: (thinkingText) => {
-      _thinkBuf = "";
-      cancelFlush();
-      set({ thinkingText });
-    },
-    appendThinkingText: (text) => {
-      _thinkBuf += text;
-      scheduleFlush();
-    },
+    setStreamingText: (streamingText) => set({ streamingText }),
+    setThinkingText: (thinkingText) => set({ thinkingText }),
     setIsThinking: (isThinking) => set({ isThinking }),
     setPinned: (isPinned) => set({ isPinned }),
 
@@ -415,7 +376,7 @@ export const useAIStore = create<AIState & AIActions>((set, get) => {
         return { conversations: newConversations };
       }),
 
-    addMessage: (message) =>
+    addMessage: (message, conversationId) =>
       set((state) => {
         const msg: Message = {
           ...message,
@@ -423,7 +384,7 @@ export const useAIStore = create<AIState & AIActions>((set, get) => {
           timestamp: new Date(),
           mode: message.mode || state.mode,
         };
-        const activeId = state.activeConversationId;
+        const activeId = conversationId ?? state.activeConversationId;
         const idx = state.conversations.findIndex((c) => c.id === activeId);
         if (idx === -1) return {};
         const conv = state.conversations[idx];
@@ -438,9 +399,9 @@ export const useAIStore = create<AIState & AIActions>((set, get) => {
         return { conversations: newConversations };
       }),
 
-    updateLastMessage: (content, extra) =>
+    updateLastMessage: (content, extra, conversationId) =>
       set((state) => {
-        const activeId = state.activeConversationId;
+        const activeId = conversationId ?? state.activeConversationId;
         const idx = state.conversations.findIndex((c) => c.id === activeId);
         if (idx === -1) return {};
         const conv = state.conversations[idx];
@@ -453,17 +414,22 @@ export const useAIStore = create<AIState & AIActions>((set, get) => {
         return { conversations: newConversations };
       }),
 
-    updateLastMessageToolCall: (toolCallId, update) =>
+    updateLastMessageToolCall: (toolCallId, update, conversationId) =>
       set((state) => {
-        const activeId = state.activeConversationId;
+        const activeId = conversationId ?? state.activeConversationId;
         const idx = state.conversations.findIndex((c) => c.id === activeId);
         if (idx === -1) return {};
         const conv = state.conversations[idx];
         const msgs = [...conv.messages];
-        if (msgs.length > 0 && msgs[msgs.length - 1].toolCalls) {
-          msgs[msgs.length - 1] = {
-            ...msgs[msgs.length - 1],
-            toolCalls: msgs[msgs.length - 1].toolCalls!.map((tc) =>
+        // 按调用 id 找消息：工具执行期间后面可能已经追加了排队的消息。
+        // 从后往前找：供应商可能每次请求都从头编号，前面的回复里会有同样的 id
+        const at = msgs
+          .map((m) => m.toolCalls?.some((tc) => tc.id === toolCallId) ?? false)
+          .lastIndexOf(true);
+        if (at !== -1) {
+          msgs[at] = {
+            ...msgs[at],
+            toolCalls: msgs[at].toolCalls!.map((tc) =>
               tc.id === toolCallId ? { ...tc, ...update } : tc,
             ),
           };

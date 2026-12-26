@@ -1,187 +1,106 @@
-/* ModelPicker - 模型选择器 (VS Code 色系) */
-
+/* 模型选择：触发器在输入框表面里，没有自己的边框和底色；下拉层向上弹出，宽 268px */
 .ai-model-picker {
-  display: inline-flex;
-  flex-shrink: 0;
   position: relative;
-}
-
-/* 触发按钮 */
-.ai-model-trigger {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 3px 8px;
-  background: transparent;
-  border: 1px solid #3c3c3c;
-  border-radius: 5px;
-  color: #a0a0a0;
-  font-size: 11px;
-  font-weight: 500;
-  cursor: pointer;
-  transition: all 0.12s ease;
-  white-space: nowrap;
   min-width: 0;
-  max-width: 140px;
-  overflow: hidden;
 }
 
-.ai-model-trigger:hover:not(.disabled) {
-  background: #333333;
-  border-color: #4a4a4a;
-  color: #e0e0e0;
+.ai-model-trigger {
+  display: flex;
+  align-items: center;
+  gap: var(--mc-space-1);
+  max-width: 100%;
+  height: 24px;
+  padding: 0 var(--mc-space-1-5);
+  background: transparent;
+  border: 0;
+  border-radius: var(--mc-radius-md);
+  color: var(--mc-text-secondary);
+  font-family: var(--mc-font-sans);
+  font-size: var(--mc-fs-sm);
+  cursor: pointer;
+  transition:
+    background var(--mc-duration-fast) var(--mc-ease),
+    color var(--mc-duration-fast) var(--mc-ease);
 }
 
-.ai-model-trigger:focus {
-  outline: none;
-  border-color: #0078d4;
-  box-shadow: 0 0 0 1px #0078d4;
-}
-
+.ai-model-trigger:hover:not(.disabled),
 .ai-model-trigger.active {
-  background: #333333;
-  border-color: #0078d4;
+  background: var(--mc-bg-hover);
+  color: var(--mc-text-primary);
+}
+
+.ai-model-trigger:focus-visible {
+  outline: 1px solid var(--mc-border-focus);
+  outline-offset: -1px;
+  box-shadow: none;
 }
 
 .ai-model-trigger.disabled {
   opacity: 0.5;
-  cursor: not-allowed;
+  cursor: default;
 }
 
-.ai-model-icon {
-  font-size: 14px;
+.ai-model-trigger > svg {
   flex-shrink: 0;
 }
 
 .ai-model-name {
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
-  max-width: 160px;
+  white-space: nowrap;
 }
 
 .ai-model-chevron {
-  flex-shrink: 0;
-  transition: transform 0.2s ease;
-  opacity: 0.5;
+  color: var(--mc-text-muted);
+  transition: transform var(--mc-duration-fast) var(--mc-ease);
 }
 
 .ai-model-chevron.open {
   transform: rotate(180deg);
 }
 
-/* 下拉菜单 */
 .ai-model-dropdown {
-  position: fixed;
-  z-index: 99999;
-  min-width: 280px;
-  max-width: 320px;
-  overflow-y: scroll !important;
-  overflow-x: hidden;
-  overscroll-behavior: contain;
-  -webkit-overflow-scrolling: touch;
-  background: #252526;
-  border: 1px solid #3c3c3c;
-  border-radius: 8px;
-  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.45);
-  padding: 4px;
-  animation: dropdownFadeIn 0.12s ease-out;
+  z-index: var(--z-dropdown);
+  width: 268px;
+  padding: var(--mc-space-1);
+  background: var(--mc-bg-overlay);
+  border-radius: var(--mc-radius-lg);
+  box-shadow: var(--mc-shadow-overlay);
+  overflow-y: auto;
 }
 
-.ai-model-dropdown::-webkit-scrollbar {
-  width: 8px;
-}
-
-.ai-model-dropdown::-webkit-scrollbar-track {
-  background: transparent;
-}
-
-.ai-model-dropdown::-webkit-scrollbar-thumb {
-  background: rgba(121, 121, 121, 0.4);
-  border-radius: 4px;
-  border: 2px solid transparent;
-  background-clip: padding-box;
-}
-
-.ai-model-dropdown::-webkit-scrollbar-thumb:hover {
-  background: rgba(121, 121, 121, 0.7);
-  border: 2px solid transparent;
-  background-clip: padding-box;
-}
-
-.ai-model-dropdown.up {
-  animation: dropdownFadeInUp 0.12s ease-out;
-}
-
-.ai-model-dropdown.down {
-  animation: dropdownFadeInDown 0.12s ease-out;
-}
-
-@keyframes dropdownFadeInUp {
-  from {
-    opacity: 0;
-    transform: translateY(6px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-@keyframes dropdownFadeInDown {
-  from {
-    opacity: 0;
-    transform: translateY(-6px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-@keyframes dropdownFadeIn {
-  from {
-    opacity: 0;
-  }
-  to {
-    opacity: 1;
-  }
-}
-
-/* 选项 */
 .ai-model-option {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: var(--mc-space-2);
   width: 100%;
-  padding: 8px 10px;
+  padding: var(--mc-space-1-5) var(--mc-space-2);
   background: transparent;
-  border: none;
-  border-radius: 4px;
-  color: #d4d4d4;
-  font-family: inherit;
+  border: 0;
+  border-radius: var(--mc-radius-sm);
+  color: var(--mc-text-secondary);
+  font-family: var(--mc-font-sans);
   text-align: left;
   cursor: pointer;
-  transition: background 0.08s ease;
 }
 
-.ai-model-option:hover {
-  background: #2a2d2e;
+.ai-model-option:hover,
+.ai-model-option:focus-visible {
+  background: var(--mc-bg-hover);
+  outline: none;
+  box-shadow: none;
 }
 
-.ai-model-option.active {
-  background: #04395e;
-  color: white;
-}
-
+.ai-model-option.active,
 .ai-model-option.active:hover {
-  background: #094771;
+  background: var(--mc-bg-active);
 }
 
-.ai-model-option-icon {
-  font-size: 17px;
-  flex-shrink: 0;
-  width: 24px;
-  text-align: center;
+.ai-model-separator {
+  height: 1px;
+  margin: var(--mc-space-1) var(--mc-space-2);
+  background: var(--mc-border-subtle);
 }
 
 .ai-model-option-info {
@@ -193,59 +112,27 @@
 }
 
 .ai-model-option-name {
-  font-size: 13px;
-  font-weight: 500;
-  white-space: nowrap;
   overflow: hidden;
+  color: var(--mc-text-primary);
+  font-size: var(--mc-fs-sm);
   text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .ai-model-option-desc {
-  font-size: 11px;
-  color: #808080;
+  overflow: hidden;
+  color: var(--mc-text-muted);
+  font-size: var(--mc-fs-xs);
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
+/* 选中行的底色更亮，说明文字跟着提一档才读得清 */
 .ai-model-option.active .ai-model-option-desc {
-  color: rgba(255, 255, 255, 0.65);
+  color: var(--mc-text-secondary);
 }
 
-/* 分割线 */
-.ai-model-divider {
-  display: flex;
-  align-items: center;
-  padding: 8px 10px 4px;
-  margin-top: 2px;
-  border-top: 1px solid #3c3c3c;
-}
-
-.ai-model-divider span {
-  font-size: 11px;
-  font-weight: 600;
-  color: #ffd700;
-  letter-spacing: 0.5px;
-}
-
-/* 特价渠道 */
-.ai-model-option.special {
-  background: rgba(255, 215, 0, 0.04);
-}
-
-.ai-model-option.special:hover {
-  background: rgba(255, 215, 0, 0.08);
-}
-
-.ai-model-option.special .ai-model-option-name {
-  color: #ffd700;
-}
-
-.ai-model-option.special.active {
-  background: linear-gradient(90deg, #b8860b 0%, #daa520 100%);
-}
-
-.ai-model-option.special.active .ai-model-option-name {
-  color: #1e1e1e;
-}
-
-.ai-model-option.special.active .ai-model-option-desc {
-  color: rgba(0, 0, 0, 0.6);
+.ai-model-option-check {
+  flex-shrink: 0;
+  color: var(--mc-accent-text);
 }

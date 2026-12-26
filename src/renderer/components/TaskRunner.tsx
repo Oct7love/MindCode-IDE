@@ -3,6 +3,7 @@
  */
 
 import React, { useState, useEffect } from "react";
+import { McIcons } from "./McIcons";
 
 export interface Task {
   id: string;
@@ -113,7 +114,12 @@ export const TaskRunner: React.FC<TaskRunnerProps> = ({
     {} as Record<string, Task[]>,
   );
 
-  const statusIcon = { pending: "⏸️", running: "⏳", success: "✅", failed: "❌" };
+  const statusIcon = {
+    pending: McIcons.Pause,
+    running: McIcons.Refresh,
+    success: McIcons.Check,
+    failed: McIcons.ErrorCircle,
+  };
   const selectedRun = selectedTask ? runs.get(selectedTask) : null;
 
   return (
@@ -136,7 +142,11 @@ export const TaskRunner: React.FC<TaskRunnerProps> = ({
                     className={`flex items-center justify-between px-2 py-1.5 cursor-pointer hover:bg-[var(--color-bg-hover)] ${selectedTask === task.id ? "bg-[var(--color-bg-active)]" : ""}`}
                   >
                     <div className="flex items-center gap-2">
-                      <span className="text-xs">{run ? statusIcon[run.status] : "▶️"}</span>
+                      <span className="text-xs">
+                        {React.createElement(run ? statusIcon[run.status] : McIcons.Play, {
+                          size: 12,
+                        })}
+                      </span>
                       <span className="text-sm truncate">{task.name}</span>
                     </div>
                     {run?.status === "running" ? (
@@ -246,8 +256,9 @@ export const SearchResultsPanel: React.FC<{
           <button
             onClick={onClose}
             className="text-[var(--color-text-muted)] hover:text-[var(--color-text-primary)]"
+            aria-label="关闭"
           >
-            ✕
+            <McIcons.Close size={14} />
           </button>
         )}
       </div>
@@ -255,7 +266,7 @@ export const SearchResultsPanel: React.FC<{
         {Object.entries(grouped).map(([file, fileResults]) => (
           <div key={file}>
             <div className="px-2 py-1 text-sm font-medium bg-[var(--color-bg-secondary)] sticky top-0 flex items-center gap-2">
-              <span>📄</span>
+              <McIcons.File size={14} />
               <span className="truncate">{file}</span>
               <span className="text-xs text-[var(--color-text-muted)]">({fileResults.length})</span>
             </div>

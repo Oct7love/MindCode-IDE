@@ -1,164 +1,172 @@
-/* AssistantMessage — IDE row 风格, 无气泡 */
-
+/* 助手消息：没有气泡和角色标签，正文直接排在面板底色上 */
 .assistant-message {
+  position: relative;
   display: flex;
   flex-direction: column;
-  padding: 8px 4px;
-  border-radius: var(--mc-radius-sm, 4px);
-  position: relative;
+  min-width: 0;
 }
 
-.assistant-message:hover {
-  background: rgba(255, 255, 255, 0.015);
-}
-
-/* 隐藏旧头像 */
-.assistant-message .message-avatar {
-  display: none;
-}
-
-/* 角色标签 */
-.message-role-label {
-  margin-bottom: 4px;
-}
-
-.message-role-ai {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  font-size: var(--mc-text-xs, 11px);
-  font-weight: var(--mc-fw-bold, 600);
-  color: var(--mc-accent-ai, #8b5cf6);
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  padding: 2px 8px;
-  border-radius: 4px;
-  background: rgba(139, 92, 246, 0.08);
+.assistant-message:focus-visible {
+  outline: 1px solid var(--mc-border-focus);
+  outline-offset: var(--mc-space-1);
+  border-radius: var(--mc-radius-sm);
+  box-shadow: none;
 }
 
 .assistant-message .message-body {
-  flex: 1;
-  min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: var(--mc-space-2);
+  min-width: 0;
 }
 
-/* 内容区 — 无卡片/边框 */
-.assistant-message .message-card {
-  position: relative;
-  background: transparent;
-  border: none;
-  border-radius: 0;
-  padding: 0;
-  box-shadow: none;
-}
-
-.assistant-message:hover .message-card {
-  border-color: transparent;
-  box-shadow: none;
-}
-
-/* 状态指示 — 左边框 */
-.assistant-message.error .message-card {
-  border-left: 2px solid var(--mc-error, #f14c4c);
-  padding-left: 10px;
-  background: var(--mc-error-bg, rgba(241, 76, 76, 0.06));
-  border-radius: 0 var(--mc-radius-sm, 4px) var(--mc-radius-sm, 4px) 0;
-}
-
-.assistant-message.interrupted .message-card {
-  border-left: 2px solid var(--mc-warning, #cca700);
-  padding-left: 10px;
-}
-
-.assistant-message.streaming .message-card {
-  border-left: 2px solid var(--mc-accent-ai, #8b5cf6);
-  padding-left: 10px;
-}
-
-/* 内容文字 */
 .assistant-message .message-content {
-  font-size: var(--mc-text-base, 13px);
-  line-height: var(--mc-lh-relaxed, 1.65);
-  color: var(--mc-text-primary, #cccccc);
+  color: var(--mc-text-prose);
+  font-size: var(--mc-fs-base);
+  line-height: 1.6;
+  overflow-wrap: anywhere;
 }
 
-/* 流式光标 */
+/* 过程：思考与工具记录，每行之间 4px；差异块前后多留一点 */
+.assistant-message .message-process {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mc-space-1);
+  min-width: 0;
+}
+
+.message-process > .diff-block,
+.message-process > .tool-note:not(:first-child) {
+  margin-top: var(--mc-space-1);
+}
+
+.message-process > .diff-block:not(:last-child) {
+  margin-bottom: var(--mc-space-1);
+}
+
+/* 过程里有差异块时，正文离它 12px，和离代码块、表格一样 */
+.message-process:has(> .diff-block:last-child) {
+  margin-bottom: var(--mc-space-1);
+}
+
+/* 点了代码块的“应用”之后，确认卡片接在正文后面 */
+.assistant-message .message-apply {
+  margin-top: var(--mc-space-3);
+}
+
+/* 报错（含拒答说明）：第一行是原因，第二行是供应商与模型 */
+.message-error {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--mc-space-2);
+  padding: var(--mc-space-2) var(--mc-space-3);
+  background: var(--mc-danger-bg);
+  border: 1px solid var(--mc-border-subtle);
+  border-radius: var(--mc-radius-lg);
+  color: var(--mc-text-primary);
+  font-size: var(--mc-fs-base);
+  line-height: 1.5;
+}
+
+.message-error > svg {
+  flex-shrink: 0;
+  margin-top: 2px;
+  color: var(--mc-danger);
+}
+
+.message-error-body {
+  min-width: 0;
+}
+
+.message-error-text {
+  margin: 0;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.message-error-source {
+  margin: 2px 0 0;
+  color: var(--mc-text-secondary);
+  font-size: var(--mc-fs-xs);
+  overflow-wrap: anywhere;
+}
+
+.message-interrupted {
+  color: var(--mc-text-muted);
+  font-size: var(--mc-fs-xs);
+}
+
+/* 流式输出时末尾的光标 */
 .streaming-cursor {
   display: inline-block;
   width: 2px;
   height: 1em;
-  background: var(--mc-accent, #007fd4);
   margin-left: 1px;
+  background: var(--mc-accent);
   vertical-align: text-bottom;
-  animation: cursorBlink 1s step-end infinite;
+  animation: assistant-cursor-blink 1s step-end infinite;
 }
 
-@keyframes cursorBlink {
-  0%,
+@keyframes assistant-cursor-blink {
   50% {
-    opacity: 1;
-  }
-  51%,
-  100% {
     opacity: 0;
   }
 }
 
-/* 工具调用 */
-.message-tools {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-/* Plan 卡片 */
+/* 计划卡片 */
 .message-plan {
-  background: var(--mc-info-bg, rgba(117, 190, 255, 0.08));
-  border: 1px solid rgba(117, 190, 255, 0.15);
-  border-radius: var(--mc-radius-md, 6px);
-  padding: 10px 12px;
+  padding: var(--mc-space-2) var(--mc-space-3);
+  border: 1px solid var(--mc-border-subtle);
+  border-radius: var(--mc-radius-lg);
 }
 
 .plan-header {
   display: flex;
   align-items: center;
-  gap: 6px;
-  margin-bottom: 6px;
+  gap: var(--mc-space-1-5);
+  margin-bottom: var(--mc-space-1-5);
+  color: var(--mc-text-primary);
 }
-.plan-icon {
-  font-size: 14px;
+
+.plan-header > svg {
+  flex-shrink: 0;
+  color: var(--mc-accent-text);
 }
+
 .plan-title {
-  font-size: 12px;
+  font-size: var(--mc-fs-sm);
   font-weight: 600;
-  color: var(--mc-text-primary, #cccccc);
 }
+
 .plan-tasks {
   display: flex;
   flex-direction: column;
-  gap: 3px;
+  gap: var(--mc-space-0-5);
 }
+
 .plan-task {
   display: flex;
   align-items: center;
-  gap: 6px;
-  font-size: 12px;
-  color: var(--mc-text-secondary, #969696);
+  gap: var(--mc-space-1-5);
+  color: var(--mc-text-secondary);
+  font-size: var(--mc-fs-sm);
 }
+
 .task-bullet {
-  color: var(--mc-accent, #007fd4);
-  font-size: 9px;
+  flex-shrink: 0;
+  color: var(--mc-text-muted);
 }
+
 .task-label {
   flex: 1;
-  white-space: nowrap;
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
+  white-space: nowrap;
 }
+
 .plan-more {
-  font-size: 11px;
-  color: var(--mc-text-tertiary, #6e6e6e);
-  margin-top: 4px;
+  margin-top: var(--mc-space-1);
+  color: var(--mc-text-muted);
+  font-size: var(--mc-fs-xs);
 }

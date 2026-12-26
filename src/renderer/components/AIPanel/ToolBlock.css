@@ -1,406 +1,265 @@
-/* ============================================
- * ToolBlock - Tool Call Status Display
- * 使用 Design Tokens，支持 dark/light/hc 主题
- * ============================================ */
-
+/* 工具记录：每一步是一行 11.5px 的追踪条，展开后在下面显示明细。思考轨迹共用其中的状态标记 */
 .tool-block {
-  margin: var(--space-3, 12px) 0;
-  background: rgba(0, 0, 0, 0.25);
-  border: 1px solid var(--color-border-default, rgba(255, 255, 255, 0.06));
-  border-radius: var(--radius-xl, 10px);
-  overflow: hidden;
-  transition: all var(--duration-fast, 150ms) var(--ease-out);
-}
-
-/* 状态指示边框 */
-.tool-block-pending {
-  border-left: 3px solid var(--color-text-muted, #71717a);
-}
-.tool-block-running {
-  border-left: 3px solid var(--color-accent-ai, #8b5cf6);
-}
-.tool-block-success {
-  border-left: 3px solid var(--color-success, #22c55e);
-}
-.tool-block-failed {
-  border-left: 3px solid var(--color-error, #ef4444);
-}
-
-.tool-block:hover {
-  background: rgba(0, 0, 0, 0.3);
-  border-color: var(--color-border-strong, rgba(255, 255, 255, 0.1));
-}
-
-/* Header */
-.tool-block-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: var(--space-2-5, 10px) var(--space-3-5, 14px);
-  cursor: pointer;
-  user-select: none;
-}
-
-.tool-block-header-left {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2-5, 10px);
   min-width: 0;
-  flex: 1;
+  font-size: 11.5px;
 }
 
-.tool-block-header-right {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2, 8px);
-  flex-shrink: 0;
-}
-
-/* 状态图标 */
-.tool-block-status {
-  font-size: 14px;
-  width: 18px;
-  text-align: center;
-  flex-shrink: 0;
-}
-
-.tool-block-status-pending {
-  color: var(--color-text-muted, #71717a);
-}
-.tool-block-status-running {
-  color: var(--color-accent-ai, #8b5cf6);
-  animation: toolSpin 1s linear infinite;
-}
-.tool-block-status-success {
-  color: var(--color-success, #22c55e);
-}
-.tool-block-status-failed {
-  color: var(--color-error, #ef4444);
-}
-
-@keyframes toolSpin {
-  from {
-    transform: rotate(0deg);
-  }
-  to {
-    transform: rotate(360deg);
-  }
-}
-
-/* 工具信息 */
-.tool-block-icon {
-  font-size: 14px;
-  flex-shrink: 0;
-}
-
-.tool-block-name {
-  font-family: var(--font-family-code);
-  font-size: var(--font-size-sm, 12px);
-  font-weight: var(--font-weight-semibold, 600);
-  color: var(--color-text-primary, #e4e4e7);
-  white-space: nowrap;
-  text-transform: capitalize;
-}
-
-.tool-block-args-preview {
-  font-family: var(--font-family-code);
-  font-size: var(--font-size-xs, 11px);
-  color: var(--color-text-tertiary, #71717a);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  max-width: 200px;
-}
-
-/* Header Actions */
-.tool-block-duration {
-  font-family: var(--font-family-code);
-  font-size: 10px;
-  color: var(--color-text-muted, #52525b);
-}
-
-.tool-block-btn {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 24px;
-  height: 24px;
-  background: transparent;
-  border: none;
-  border-radius: var(--radius-sm, 4px);
-  color: var(--color-text-tertiary, #71717a);
-  font-size: var(--font-size-sm, 12px);
-  cursor: pointer;
-  transition: all var(--duration-fast, 125ms) var(--ease-out);
-}
-
-.tool-block-btn:hover {
-  background: var(--color-bg-hover, rgba(255, 255, 255, 0.06));
-  color: var(--color-text-secondary, #a1a1aa);
-}
-
-.tool-block-btn:focus-visible {
-  outline: none;
-  box-shadow: var(--shadow-focus, 0 0 0 2px rgba(59, 130, 246, 0.3));
-}
-
-.tool-block-btn.copied {
-  color: var(--color-success, #22c55e);
-}
-
-.tool-block-expand {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: var(--color-text-muted, #52525b);
-  transition: transform var(--duration-fast, 150ms) var(--ease-out);
-}
-
-.tool-block-expand.expanded {
-  transform: rotate(180deg);
-}
-
-/* Expanded Content */
-.tool-block-content {
-  padding: 0 var(--space-3-5, 14px) var(--space-3-5, 14px);
-  border-top: 1px solid var(--color-border-subtle, rgba(255, 255, 255, 0.04));
-  animation: toolFadeIn 0.2s var(--ease-out);
-}
-
-@keyframes toolFadeIn {
-  from {
-    opacity: 0;
-    transform: translateY(-4px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-.tool-block-section {
-  margin-top: var(--space-3, 12px);
-}
-
-.tool-block-section-title {
-  font-size: 10px;
-  font-weight: var(--font-weight-semibold, 600);
-  color: var(--color-text-tertiary, #71717a);
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
-  margin-bottom: var(--space-1-5, 6px);
-}
-
-.tool-block-section-success {
-  color: var(--color-success, #22c55e);
-}
-
-.tool-block-section-error {
-  color: var(--color-error, #ef4444);
-}
-
-.tool-block-json {
-  font-family: var(--font-family-code);
-  font-size: var(--font-size-xs, 11px);
-  line-height: 1.5;
-  color: var(--color-text-secondary, #a1a1aa);
-  background: rgba(0, 0, 0, 0.3);
-  border: 1px solid var(--color-border-subtle, rgba(255, 255, 255, 0.04));
-  border-radius: var(--radius-md, 6px);
-  padding: var(--space-2-5, 10px) var(--space-3, 12px);
-  margin: 0;
-  overflow-x: auto;
-  max-height: 200px;
-  white-space: pre-wrap;
-  word-break: break-all;
-}
-
-.tool-block-error {
-  font-family: var(--font-family-code);
-  font-size: var(--font-size-xs, 11px);
-  line-height: 1.5;
-  color: var(--color-error, #ef4444);
-  background: var(--color-error-bg, rgba(239, 68, 68, 0.08));
-  border: 1px solid var(--color-error-border, rgba(239, 68, 68, 0.2));
-  border-radius: var(--radius-md, 6px);
-  padding: var(--space-2-5, 10px) var(--space-3, 12px);
-  margin: 0;
-  white-space: pre-wrap;
-}
-
-/*
- * 主题覆盖现在通过 Design Tokens 自动处理
- * [data-theme-type="light"] 和 [data-theme-type="hc"]
- * 已在 design-tokens.css 中定义相关变量
- */
-
-/* Code Content Preview - 带语法高亮 */
-.tool-block-section-code {
-  color: var(--color-accent-ai, #8b5cf6);
-  display: flex;
-  align-items: center;
-  gap: var(--space-2, 8px);
-}
-
-.tool-block-lang-badge {
-  font-size: 9px;
-  font-weight: var(--font-weight-medium, 500);
-  color: var(--color-text-tertiary, #71717a);
-  background: rgba(255, 255, 255, 0.06);
-  padding: 2px 6px;
-  border-radius: var(--radius-sm, 4px);
-  text-transform: lowercase;
-}
-
-.tool-block-code-preview {
-  font-family: var(--font-family-code);
-  font-size: var(--font-size-xs, 11px);
-  line-height: 1.6;
-  color: var(--color-text-primary, #e4e4e7);
-  background: rgba(0, 0, 0, 0.4);
-  border: 1px solid var(--color-border-default, rgba(255, 255, 255, 0.06));
-  border-radius: var(--radius-md, 6px);
-  padding: var(--space-3, 12px);
-  margin: 0;
-  overflow-x: auto;
-  max-height: 300px;
-  tab-size: 2;
-}
-
-.tool-block-code-preview code {
-  display: block;
-}
-
-/* 语法高亮样式 - 与 MarkdownRenderer 保持一致 */
-.tool-block-code-preview .code-line {
-  display: flex;
-  min-height: 1.6em;
-}
-
-.tool-block-code-preview .line-number {
-  display: inline-block;
-  min-width: 2.5em;
-  padding-right: 1em;
-  text-align: right;
-  color: var(--color-text-muted, #52525b);
-  user-select: none;
-  flex-shrink: 0;
-}
-
-.tool-block-code-preview .line-content {
-  flex: 1;
-  white-space: pre;
-}
-
-.tool-block-code-preview .syntax-keyword {
-  color: #c586c0;
-  font-weight: 500;
-}
-
-.tool-block-code-preview .syntax-string {
-  color: #ce9178;
-}
-
-.tool-block-code-preview .syntax-number {
-  color: #b5cea8;
-}
-
-.tool-block-code-preview .syntax-comment {
-  color: #6a9955;
-  font-style: italic;
-}
-
-.tool-block-code-preview .syntax-function {
-  color: #dcdcaa;
-}
-
-.tool-block-code-preview .syntax-variable {
-  color: #9cdcfe;
-}
-
-.tool-block-code-preview .syntax-operator {
-  color: #d4d4d4;
-}
-
-/* ============================================
- * Compact Mode - Cursor 风格紧凑工具调用
- * ============================================ */
 .tool-block-compact {
-  display: inline-flex;
+  display: flex;
   align-items: center;
-  gap: var(--space-2, 8px);
-  padding: var(--space-2, 8px) var(--space-3, 12px);
-  margin: var(--space-2, 8px) 0;
-  background: var(--color-bg-tertiary, rgba(255, 255, 255, 0.03));
-  border: 1px solid var(--color-border-subtle, rgba(255, 255, 255, 0.06));
-  border-radius: var(--radius-lg, 8px);
-  font-size: var(--text-xs, 12px);
-  color: var(--color-text-secondary, #a1a1aa);
+  gap: var(--mc-space-1-5);
+  width: 100%;
+  min-height: 22px;
+  padding: 0 var(--mc-space-1);
+  background: transparent;
+  border: 0;
+  border-radius: var(--mc-radius-sm);
+  color: var(--mc-text-muted);
+  font-family: var(--mc-font-sans);
+  font-size: inherit;
+  text-align: left;
   cursor: pointer;
-  transition: all var(--duration-fast, 150ms);
-  max-width: 100%;
+  transition:
+    background var(--mc-duration-fast) var(--mc-ease),
+    color var(--mc-duration-fast) var(--mc-ease);
 }
 
-.tool-block-compact:hover {
-  background: var(--color-bg-hover, rgba(255, 255, 255, 0.06));
-  border-color: var(--color-border-default, rgba(255, 255, 255, 0.1));
+.tool-block-compact:hover,
+.tool-block.expanded > .tool-block-compact {
+  background: var(--mc-bg-hover);
+  color: var(--mc-text-secondary);
 }
 
-.tool-compact-status {
-  font-size: 14px;
-  line-height: 1;
-}
-.tool-compact-status-pending {
-  color: var(--color-text-muted, #71717a);
-}
-.tool-compact-status-running {
-  color: var(--color-accent-ai, #8b5cf6);
-  animation: spin 1s linear infinite;
-}
-.tool-compact-status-success {
-  color: var(--color-success, #22c55e);
-}
-.tool-compact-status-failed {
-  color: var(--color-error, #ef4444);
+.tool-block-compact:focus-visible {
+  outline: 1px solid var(--mc-border-focus);
+  outline-offset: -1px;
+  box-shadow: none;
 }
 
-@keyframes spin {
-  from {
-    transform: rotate(0deg);
-  }
-  to {
-    transform: rotate(360deg);
-  }
-}
-
-.tool-compact-icon {
-  font-size: 14px;
-  opacity: 0.8;
+.tool-block-compact > svg {
+  flex-shrink: 0;
 }
 
 .tool-compact-label {
-  font-weight: 500;
-  color: var(--color-text-primary, #e4e4e7);
-  white-space: nowrap;
+  flex-shrink: 0;
+  color: var(--mc-text-secondary);
 }
 
 .tool-compact-path {
-  color: var(--color-text-tertiary, #71717a);
-  font-family: var(--font-mono, monospace);
-  font-size: var(--text-xs, 11px);
-  max-width: 200px;
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: hidden;
+  font-family: var(--mc-font-mono);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tool-block-duration,
+.tool-block-detail {
+  flex-shrink: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.tool-compact-chevron {
+  margin-left: auto;
+  transition: transform var(--mc-duration-fast) var(--mc-ease);
+}
+
+.tool-block.expanded .tool-compact-chevron {
+  transform: rotate(90deg);
+}
+
+/* 三步及以上收成的一行 */
+.tool-steps {
+  min-width: 0;
+  font-size: 11.5px;
+}
+
+.tool-steps-summary {
+  display: flex;
+  align-items: center;
+  gap: var(--mc-space-1-5);
+  width: 100%;
+  height: 26px;
+  padding: 0 var(--mc-space-1);
+  background: transparent;
+  border: 0;
+  border-radius: var(--mc-radius-md);
+  color: var(--mc-text-secondary);
+  font-family: var(--mc-font-sans);
+  font-size: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background var(--mc-duration-fast) var(--mc-ease);
+}
+
+.tool-steps-summary:hover {
+  background: var(--mc-bg-hover);
+}
+
+.tool-steps-summary:focus-visible {
+  outline: 1px solid var(--mc-border-focus);
+  outline-offset: -1px;
+  box-shadow: none;
+}
+
+.tool-steps-text {
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.tool-compact-badge {
-  font-size: 12px;
-  opacity: 0.7;
+.tool-steps-failed {
+  flex-shrink: 0;
+  color: var(--mc-danger);
 }
 
-.tool-compact-expand {
-  font-size: 10px;
-  opacity: 0.5;
-  margin-left: auto;
+.tool-steps-summary > .tool-compact-chevron {
+  flex-shrink: 0;
+  color: var(--mc-text-muted);
+}
+
+.tool-steps.expanded > .tool-steps-summary > .tool-compact-chevron {
+  transform: rotate(90deg);
+}
+
+/* 展开的步骤挂在汇总行的状态标记下面，用一条细线串起来 */
+.tool-steps-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 2px 0 var(--mc-space-1) 9px;
+  padding-left: var(--mc-space-1);
+  border-left: 1px solid var(--mc-border-default);
+}
+
+/* 模型在调用工具之前说的话 */
+.tool-note {
+  color: var(--mc-text-prose);
+  font-size: var(--mc-fs-base);
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+.tool-steps-list > .tool-note {
+  padding: var(--mc-space-0-5) var(--mc-space-1);
+  color: var(--mc-text-secondary);
+  font-size: var(--mc-fs-sm);
+}
+
+/* 状态标记 */
+.tool-status {
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  width: 12px;
+  height: 12px;
+}
+
+.tool-status--success {
+  color: var(--mc-success);
+}
+
+.tool-status--failed {
+  color: var(--mc-danger);
+}
+
+.tool-status--warn {
+  color: var(--mc-warning);
+}
+
+.tool-status--pending,
+.tool-status--declined {
+  color: var(--mc-text-muted);
+}
+
+.tool-status-spinner {
+  width: 9px;
+  height: 9px;
+  border: 1.5px solid var(--mc-border-default);
+  border-top-color: var(--mc-accent);
+  border-radius: 50%;
+  animation: tool-status-spin 0.8s linear infinite;
+}
+
+@keyframes tool-status-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* 展开后的明细：左侧一条细线表示从属，不再套一层框 */
+.tool-block-content {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--mc-space-2);
+  margin: var(--mc-space-1) 0 var(--mc-space-1) 9px;
+  padding: var(--mc-space-1) 0 var(--mc-space-1) var(--mc-space-3);
+  border-left: 1px solid var(--mc-border-subtle);
+}
+
+.tool-block-copy {
+  position: absolute;
+  top: 0;
+  right: 0;
+  color: var(--mc-text-muted);
+}
+
+.tool-block-copy.copied {
+  color: var(--mc-success);
+}
+
+.tool-block-section-title {
+  display: flex;
+  align-items: center;
+  gap: var(--mc-space-1-5);
+  margin-bottom: var(--mc-space-1);
+  color: var(--mc-text-muted);
+  font-size: var(--mc-fs-xs);
+}
+
+.tool-block-section-error {
+  color: var(--mc-danger);
+}
+
+.tool-block-lang-badge {
+  font-family: var(--mc-font-mono);
+}
+
+.tool-block-json,
+.tool-block-error,
+.tool-block-code-preview {
+  max-height: 220px;
+  margin: 0;
+  padding: var(--mc-space-2);
+  background: var(--mc-bg-app);
+  border-radius: var(--mc-radius-md);
+  color: var(--mc-text-secondary);
+  font-family: var(--mc-font-mono);
+  font-size: 11.5px;
+  line-height: 1.5;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.tool-block-code-preview {
+  white-space: pre;
+  overflow-wrap: normal;
+}
+
+.tool-block-error {
+  color: var(--mc-danger);
+}
+
+/* 不可展开的追踪条（写文件进行中 / 失败） */
+.tool-block-compact--static {
+  cursor: default;
+}
+
+.tool-block-compact--static:hover {
+  background: transparent;
+  color: var(--mc-text-muted);
 }

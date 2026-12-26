@@ -3,6 +3,7 @@
  * 捕获子组件渲染错误，显示优雅的降级 UI
  */
 import type { ErrorInfo, ReactNode } from "react";
+import { McIcons } from "./McIcons";
 import React, { Component } from "react";
 
 interface Props {
@@ -53,7 +54,9 @@ export class ErrorBoundary extends Component<Props, State> {
             gap: 16,
           }}
         >
-          <div style={{ fontSize: 48 }}>⚠️</div>
+          <div style={{ color: "var(--mc-warning)" }}>
+            <McIcons.Warning size={32} />
+          </div>
           <h2 style={{ margin: 0, fontSize: 18, fontWeight: 500 }}>组件渲染出错</h2>
           <p
             style={{

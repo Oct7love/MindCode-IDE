@@ -13,15 +13,6 @@ export function deferNonCriticalResources() {
       console.log("[Startup] 字体加载完成");
     });
   }
-
-  // 延迟加载图标字体
-  setTimeout(() => {
-    const link = document.createElement("link");
-    link.rel = "stylesheet";
-    link.href =
-      "https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap";
-    document.head.appendChild(link);
-  }, 1000);
 }
 
 /**
@@ -93,9 +84,9 @@ export class StartupTracker {
 
     // 检查是否达到性能目标
     if (total < 2000) {
-      console.log("✅ 启动性能达标 (<2s)");
+      console.log("启动性能达标 (<2s)");
     } else {
-      console.warn(`⚠️ 启动时间 ${total.toFixed(0)}ms 超过目标 2000ms`);
+      console.warn(`启动时间 ${total.toFixed(0)}ms 超过目标 2000ms`);
     }
   }
 }

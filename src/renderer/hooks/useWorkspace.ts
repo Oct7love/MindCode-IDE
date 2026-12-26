@@ -6,6 +6,7 @@
 import { useState, useCallback, useEffect, useRef } from "react";
 import { useFileStore, type TreeNode } from "../stores";
 import { useIndexStore, initIndexServiceListeners } from "../services/indexService";
+import { loadEditorSettings, useEditorSettings } from "../stores/useEditorSettings";
 import { addRecentWorkspace } from "../services/recentWorkspaces";
 import { confirmFolderSwitch } from "../services/unsavedChanges";
 
@@ -157,28 +158,33 @@ export function useWorkspace() {
     return cleanup;
   }, [refreshFileTree]);
 
-  // 代码索引 - 工作区打开/恢复后自动触发后台索引
-  const indexStore = useIndexStore();
+  const ready = useEditorSettings((s) => s.ready);
+  const autoIndex = useEditorSettings((s) => s["index.autoIndex"]);
+  const activeRoot = useFileStore((s) => s.workspaceRoot);
 
   useEffect(() => {
-    if (!workspaceRoot) return;
+    void loadEditorSettings();
+  }, []);
 
-    // 初始化索引事件监听器
-    const cleanupListeners = initIndexServiceListeners();
+  useEffect(() => {
+    if (!activeRoot) return;
+    const cleanup = initIndexServiceListeners();
+    return () => {
+      cleanup();
+      useIndexStore.setState(useIndexStore.getInitialState());
+    };
+  }, [activeRoot]);
 
-    // 延迟启动索引（避免阻塞启动）
+  useEffect(() => {
+    if (!ready || !autoIndex || !activeRoot) return;
     const timer = setTimeout(() => {
-      if (indexStore.status === "idle" || indexStore.status === "error") {
-        // 自动触发后台代码索引
-        indexStore.startIndexing(workspaceRoot);
+      const store = useIndexStore.getState();
+      if (store.status === "idle" || store.status === "error") {
+        void store.startIndexing(activeRoot);
       }
     }, INDEX_START_DELAY_MS);
-
-    return () => {
-      clearTimeout(timer);
-      cleanupListeners();
-    };
-  }, [workspaceRoot]); // eslint-disable-line react-hooks/exhaustive-deps
+    return () => clearTimeout(timer);
+  }, [ready, autoIndex, activeRoot]);
 
   return {
     workspaceRoot,

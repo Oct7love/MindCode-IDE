@@ -17,8 +17,8 @@
   justify-content: center;
   gap: var(--space-1, 4px);
   border: none;
-  border-radius: var(--radius-md, 6px);
-  font-family: var(--font-family-ui);
+  border-radius: var(--mc-radius-md);
+  font-family: var(--mc-font-sans);
   font-weight: var(--font-weight-medium, 500);
   cursor: pointer;
   user-select: none;
@@ -32,7 +32,7 @@
 
 .copy-btn:focus-visible {
   outline: none;
-  box-shadow: var(--shadow-focus, 0 0 0 2px rgba(59, 130, 246, 0.3));
+  box-shadow: 0 0 0 1px var(--mc-border-focus);
 }
 
 .copy-btn:disabled {
@@ -49,7 +49,7 @@
   height: 20px;
   padding: 0 var(--space-1, 4px);
   font-size: 10px;
-  border-radius: var(--radius-sm, 4px);
+  border-radius: var(--mc-radius-sm);
 }
 
 .copy-btn-xs .copy-btn-icon {
@@ -67,7 +67,7 @@
   height: 22px;
   padding: 0 var(--space-1-5, 6px);
   font-size: var(--font-size-xs, 11px);
-  border-radius: var(--radius-sm, 4px);
+  border-radius: var(--mc-radius-sm);
 }
 
 .copy-btn-sm .copy-btn-icon {
@@ -104,12 +104,12 @@
 /* Ghost (透明背景) - 默认 */
 .copy-btn-ghost {
   background: transparent;
-  color: var(--color-text-tertiary, #71717a);
+  color: var(--mc-text-secondary);
 }
 
 .copy-btn-ghost:hover:not(:disabled) {
-  background: var(--color-bg-hover, rgba(255, 255, 255, 0.06));
-  color: var(--color-text-secondary, #a1a1aa);
+  background: var(--mc-bg-hover);
+  color: var(--mc-text-secondary);
 }
 
 .copy-btn-ghost:active:not(:disabled) {
@@ -118,15 +118,15 @@
 
 /* Default (带背景) */
 .copy-btn-default {
-  background: var(--color-bg-elevated, #252526);
-  border: 1px solid var(--color-border-default, rgba(255, 255, 255, 0.06));
-  color: var(--color-text-secondary, #a1a1aa);
+  background: var(--mc-bg-overlay);
+  border: 1px solid var(--mc-border-default);
+  color: var(--mc-text-secondary);
 }
 
 .copy-btn-default:hover:not(:disabled) {
-  background: var(--color-bg-hover, rgba(255, 255, 255, 0.08));
-  border-color: var(--color-border-strong, rgba(255, 255, 255, 0.1));
-  color: var(--color-text-primary, #fafafa);
+  background: var(--mc-bg-hover);
+  border-color: var(--mc-border-strong);
+  color: var(--mc-text-primary);
 }
 
 .copy-btn-default:active:not(:disabled) {
@@ -135,12 +135,12 @@
 
 /* Solid (实心) */
 .copy-btn-solid {
-  background: var(--color-accent-primary, #3b82f6);
-  color: white;
+  background: var(--mc-accent);
+  color: var(--mc-text-on-accent);
 }
 
 .copy-btn-solid:hover:not(:disabled) {
-  background: var(--color-accent-secondary, #60a5fa);
+  background: var(--mc-accent);
 }
 
 .copy-btn-solid:active:not(:disabled) {
@@ -176,13 +176,13 @@
 }
 
 /* Success - 成功 */
-.copy-btn-success {
-  color: var(--color-success, #22c55e) !important;
+.copy-btn.copy-btn-success {
+  color: var(--mc-success);
 }
 
 .copy-btn-success.copy-btn-ghost:hover {
-  background: var(--color-success-bg, rgba(34, 197, 94, 0.08));
-  color: var(--color-success, #22c55e);
+  background: var(--mc-success-bg);
+  color: var(--mc-success);
 }
 
 .copy-btn-success .copy-btn-icon {
@@ -204,13 +204,13 @@
 }
 
 /* Error - 失败 */
-.copy-btn-error {
-  color: var(--color-error, #ef4444) !important;
+.copy-btn.copy-btn-error {
+  color: var(--mc-danger);
 }
 
 .copy-btn-error.copy-btn-ghost:hover {
-  background: var(--color-error-bg, rgba(239, 68, 68, 0.08));
-  color: var(--color-error, #ef4444);
+  background: var(--mc-danger-bg);
+  color: var(--mc-danger);
 }
 
 .copy-btn-error .copy-btn-icon {

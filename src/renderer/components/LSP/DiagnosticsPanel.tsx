@@ -1,230 +1,141 @@
 /**
- * 诊断列表面板
- * 显示LSP诊断信息(错误、警告、提示)
+ * “问题”面板：列出已打开文件在编辑器里的诊断（错误、警告、信息），按文件分组。
+ * 数据来自 useMarkerStore，与状态栏的计数是同一份。
  */
 
-import React, { useState, useEffect } from "react";
-import { lspClients } from "../../services/lspProviders";
-import type { Diagnostic } from "../../../core/lsp/types";
+import React, { useMemo, useState } from "react";
+import { McIcons, type McIconProps } from "../McIcons";
+import { splitPath } from "../../utils/paths";
+import { useMarkerStore, type Problem, type ProblemSeverity } from "../../stores/useMarkerStore";
 import "./DiagnosticsPanel.css";
 
-interface DiagnosticsGroup {
-  file: string;
-  diagnostics: Diagnostic[];
-}
-
 interface DiagnosticsPanelProps {
+  /** 工作区根目录；文件所在目录相对它显示 */
+  workspaceRoot?: string;
+  /** 行、列从 1 开始 */
   onJumpToLocation?: (file: string, line: number, column: number) => void;
 }
 
-export const DiagnosticsPanel: React.FC<DiagnosticsPanelProps> = ({ onJumpToLocation }) => {
-  const [diagnostics, _setDiagnostics] = useState<DiagnosticsGroup[]>([]);
-  const [filter, setFilter] = useState<"all" | "error" | "warning" | "info">("all");
-  const [expandedFiles, setExpandedFiles] = useState<Set<string>>(new Set());
+type Filter = "all" | ProblemSeverity;
 
-  useEffect(() => {
-    // 监听LSP通知
-    const cleanupFuncs: (() => void)[] = [];
+const FILTERS: { id: Filter; label: string }[] = [
+  { id: "all", label: "全部" },
+  { id: "error", label: "错误" },
+  { id: "warning", label: "警告" },
+  { id: "info", label: "信息" },
+];
 
-    lspClients.forEach((_client, _language) => {
-      // TODO: 实现诊断监听
-      // 目前需要在LSP Client中添加诊断事件
-    });
+const SEVERITY_ICON: Record<ProblemSeverity, React.FC<McIconProps>> = {
+  error: McIcons.ErrorCircle,
+  warning: McIcons.Warning,
+  info: McIcons.Info,
+};
 
-    return () => {
-      cleanupFuncs.forEach((cleanup) => cleanup());
-    };
-  }, []);
+export const DiagnosticsPanel: React.FC<DiagnosticsPanelProps> = ({
+  workspaceRoot,
+  onJumpToLocation,
+}) => {
+  const problems = useMarkerStore((state) => state.problems);
+  const errors = useMarkerStore((state) => state.errors);
+  const warnings = useMarkerStore((state) => state.warnings);
+  const [filter, setFilter] = useState<Filter>("all");
+  const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
 
-  const getSeverityIcon = (severity: number) => {
-    switch (severity) {
-      case 1:
-        return "❌"; // Error
-      case 2:
-        return "⚠️"; // Warning
-      case 3:
-        return "ℹ️"; // Information
-      case 4:
-        return "💡"; // Hint
-      default:
-        return "•";
+  const groups = useMemo(() => {
+    const byFile = new Map<string, Problem[]>();
+    for (const problem of problems) {
+      if (filter !== "all" && problem.severity !== filter) continue;
+      const list = byFile.get(problem.file);
+      if (list) list.push(problem);
+      else byFile.set(problem.file, [problem]);
     }
-  };
+    return [...byFile.entries()];
+  }, [problems, filter]);
 
-  const getSeverityColor = (severity: number) => {
-    switch (severity) {
-      case 1:
-        return "var(--vscode-errorForeground)";
-      case 2:
-        return "var(--vscode-warningForeground)";
-      case 3:
-        return "var(--vscode-infoForeground)";
-      case 4:
-        return "var(--vscode-descriptionForeground)";
-      default:
-        return "var(--vscode-foreground)";
-    }
-  };
-
-  const _getSeverityText = (severity: number) => {
-    switch (severity) {
-      case 1:
-        return "Error";
-      case 2:
-        return "Warning";
-      case 3:
-        return "Info";
-      case 4:
-        return "Hint";
-      default:
-        return "Unknown";
-    }
-  };
-
-  const shouldShowDiagnostic = (diagnostic: Diagnostic) => {
-    if (filter === "all") return true;
-    if (filter === "error" && diagnostic.severity === 1) return true;
-    if (filter === "warning" && diagnostic.severity === 2) return true;
-    if (filter === "info" && (diagnostic.severity === 3 || diagnostic.severity === 4)) return true;
-    return false;
-  };
-
-  const filteredDiagnostics = diagnostics
-    .map((group) => ({
-      ...group,
-      diagnostics: group.diagnostics.filter(shouldShowDiagnostic),
-    }))
-    .filter((group) => group.diagnostics.length > 0);
-
-  const toggleFileExpanded = (file: string) => {
-    setExpandedFiles((prev) => {
+  const toggle = (file: string): void =>
+    setCollapsed((prev) => {
       const next = new Set(prev);
-      if (next.has(file)) {
-        next.delete(file);
-      } else {
-        next.add(file);
-      }
+      if (!next.delete(file)) next.add(file);
       return next;
     });
-  };
-
-  const handleDiagnosticClick = (file: string, diagnostic: Diagnostic) => {
-    if (onJumpToLocation) {
-      onJumpToLocation(file, diagnostic.range.start.line, diagnostic.range.start.character);
-    }
-  };
-
-  const getTotalCount = () => {
-    return diagnostics.reduce((sum, group) => sum + group.diagnostics.length, 0);
-  };
-
-  const getErrorCount = () => {
-    return diagnostics.reduce(
-      (sum, group) => sum + group.diagnostics.filter((d) => d.severity === 1).length,
-      0,
-    );
-  };
-
-  const getWarningCount = () => {
-    return diagnostics.reduce(
-      (sum, group) => sum + group.diagnostics.filter((d) => d.severity === 2).length,
-      0,
-    );
-  };
 
   return (
     <div className="diagnostics-panel">
-      {/* 头部 */}
-      <div className="diagnostics-header">
-        <div className="diagnostics-title">Problems</div>
+      <div className="diagnostics-toolbar">
+        <div className="diagnostics-filters">
+          {FILTERS.map(({ id, label }) => (
+            <button
+              key={id}
+              type="button"
+              className="mc-filter"
+              aria-pressed={filter === id}
+              onClick={() => setFilter(id)}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
         <div className="diagnostics-stats">
-          <span className="stat-item" style={{ color: "var(--vscode-errorForeground)" }}>
-            ❌ {getErrorCount()}
+          <span className="stat-item stat-item--error" title="错误">
+            <McIcons.ErrorCircle size={13} />
+            <span data-testid="diagnostics-errors">{errors}</span>
           </span>
-          <span className="stat-item" style={{ color: "var(--vscode-warningForeground)" }}>
-            ⚠️ {getWarningCount()}
+          <span className="stat-item stat-item--warning" title="警告">
+            <McIcons.Warning size={13} />
+            <span data-testid="diagnostics-warnings">{warnings}</span>
           </span>
-          <span className="stat-item">Total: {getTotalCount()}</span>
         </div>
       </div>
 
-      {/* 过滤器 */}
-      <div className="diagnostics-filters">
-        <button
-          className={`filter-btn ${filter === "all" ? "active" : ""}`}
-          onClick={() => setFilter("all")}
-        >
-          All
-        </button>
-        <button
-          className={`filter-btn ${filter === "error" ? "active" : ""}`}
-          onClick={() => setFilter("error")}
-        >
-          Errors
-        </button>
-        <button
-          className={`filter-btn ${filter === "warning" ? "active" : ""}`}
-          onClick={() => setFilter("warning")}
-        >
-          Warnings
-        </button>
-        <button
-          className={`filter-btn ${filter === "info" ? "active" : ""}`}
-          onClick={() => setFilter("info")}
-        >
-          Info
-        </button>
-      </div>
-
-      {/* 诊断列表 */}
       <div className="diagnostics-list">
-        {filteredDiagnostics.length === 0 ? (
+        {groups.length === 0 ? (
           <div className="diagnostics-empty">
-            <div className="empty-icon">✓</div>
-            <div className="empty-text">No problems found</div>
+            {problems.length === 0 ? "没有发现问题" : "没有符合筛选条件的问题"}
           </div>
         ) : (
-          filteredDiagnostics.map((group) => {
-            const isExpanded = expandedFiles.has(group.file);
+          groups.map(([file, list]) => {
+            const { name, dir } = splitPath(file, workspaceRoot);
+            const expanded = !collapsed.has(file);
             return (
-              <div key={group.file} className="diagnostics-file-group">
-                <div className="file-header" onClick={() => toggleFileExpanded(group.file)}>
-                  <span className="file-expand-icon">{isExpanded ? "▼" : "▶"}</span>
-                  <span className="file-name">{group.file}</span>
-                  <span className="file-count">{group.diagnostics.length}</span>
-                </div>
+              <div key={file} className="diagnostics-file-group">
+                <button
+                  type="button"
+                  className="file-header"
+                  aria-expanded={expanded}
+                  title={file}
+                  onClick={() => toggle(file)}
+                >
+                  {expanded ? (
+                    <McIcons.ChevronDown size={12} />
+                  ) : (
+                    <McIcons.ChevronRight size={12} />
+                  )}
+                  <span className="file-name">{name}</span>
+                  <span className="file-dir">{dir}</span>
+                  <span className="file-count">{list.length}</span>
+                </button>
 
-                {isExpanded && (
-                  <div className="file-diagnostics">
-                    {group.diagnostics.map((diagnostic, index) => (
-                      <div
+                {expanded &&
+                  list.map((problem, index) => {
+                    const Icon = SEVERITY_ICON[problem.severity];
+                    return (
+                      <button
                         key={index}
-                        className="diagnostic-item"
-                        onClick={() => handleDiagnosticClick(group.file, diagnostic)}
+                        type="button"
+                        className={`diagnostic-item diagnostic-item--${problem.severity}`}
+                        onClick={() => onJumpToLocation?.(file, problem.line, problem.column)}
                       >
-                        <span
-                          className="diagnostic-icon"
-                          style={{ color: getSeverityColor(diagnostic.severity ?? 1) }}
-                        >
-                          {getSeverityIcon(diagnostic.severity ?? 1)}
+                        <Icon size={13} />
+                        <span className="diagnostic-message">{problem.message}</span>
+                        {problem.source && (
+                          <span className="diagnostic-source">{problem.source}</span>
+                        )}
+                        <span className="diagnostic-location">
+                          第 {problem.line} 行，第 {problem.column} 列
                         </span>
-                        <div className="diagnostic-content">
-                          <div className="diagnostic-message">{diagnostic.message}</div>
-                          <div className="diagnostic-location">
-                            Ln {(diagnostic.range?.start?.line ?? 0) + 1}, Col{" "}
-                            {(diagnostic.range?.start?.character ?? 0) + 1}
-                            {diagnostic.source && (
-                              <span className="diagnostic-source"> • {diagnostic.source}</span>
-                            )}
-                            {diagnostic.code && (
-                              <span className="diagnostic-code"> [{diagnostic.code}]</span>
-                            )}
-                          </div>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                )}
+                      </button>
+                    );
+                  })}
               </div>
             );
           })

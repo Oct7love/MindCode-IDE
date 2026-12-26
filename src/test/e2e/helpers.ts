@@ -8,7 +8,9 @@ import path from "path";
 import fs from "fs";
 
 /** 启动 MindCode Electron 应用（需先 npm run build） */
-export async function launchApp(): Promise<{ app: ElectronApplication; page: Page }> {
+export async function launchApp(
+  profile?: string,
+): Promise<{ app: ElectronApplication; page: Page }> {
   const mainEntry = path.join(__dirname, "../../../dist/main/main/index.js");
   if (!fs.existsSync(mainEntry)) {
     throw new Error(`构建产物不存在: ${mainEntry}\n请先执行 npm run build`);
@@ -18,7 +20,7 @@ export async function launchApp(): Promise<{ app: ElectronApplication; page: Pag
   const ciArgs = process.env.CI === "true" ? ["--no-sandbox"] : [];
 
   const app = await electron.launch({
-    args: [mainEntry, ...ciArgs],
+    args: [mainEntry, ...ciArgs, ...(profile ? ["--user-data-dir=" + profile] : [])],
     env: {
       ...process.env,
       NODE_ENV: "production",

@@ -1,3 +1,4 @@
+import type { EncodingId } from "../../shared/types/encoding";
 import { create } from "zustand";
 import { rememberOwnWrite } from "../services/ownWriteMemory";
 
@@ -16,7 +17,10 @@ export interface EditorFile {
   language?: string;
   isDirty?: boolean;
   isUntitled?: boolean; // 是否为未保存的新文件
-  encoding?: string; // 文件编码 (默认 utf8)
+  encoding?: EncodingId;
+  diskEncoding?: EncodingId;
+  decodingFailed?: boolean;
+  conflictEncoding?: EncodingId;
   // Phase 2: 预览文件支持
   isPreview?: boolean; // 是否为预览文件
   originalPath?: string; // 原始文件路径（预览文件用）
@@ -59,7 +63,7 @@ interface FileState {
   openFiles: EditorFile[]; // 打开的文件列表（权威源）
   activeFileId: string | null; // 当前活动文件 ID
   selectedPath: string; // 选中的文件路径
-  lastSavedById: Record<string, string>; // 保存基线：dirty = content !== baseline
+  lastSavedById: Record<string, string>; // 保存的文本基线；编码变化也会触发未保存状态
   fileIdSeq: number;
 }
 
@@ -85,7 +89,8 @@ interface FileActions {
   nextFileId: () => string;
   createNewFile: (language?: string) => string;
   setFileLanguage: (id: string, language: string) => void;
-  setFileEncoding: (id: string, encoding: string) => void;
+  setFileEncoding: (id: string, encoding: EncodingId) => void;
+  reopenWithEncoding: (id: string, encoding: EncodingId) => Promise<void>;
   saveFile: (id: string, targetPath?: string) => Promise<boolean>;
   saveFileById: (fileId: string, path: string, content: string) => Promise<boolean>;
   saveAllDirty: () => Promise<void>;
@@ -98,9 +103,39 @@ interface FileActions {
   pinPreview: (id: string) => void;
   closePreviewFiles: () => void;
   savePreviewFile: (id: string) => Promise<boolean>;
-  setConflict: (id: string, diskContent: string) => void;
+  setConflict: (id: string, diskContent: string, encoding?: EncodingId) => void;
   clearConflict: (id: string) => void;
-  reloadFromDisk: (id: string, diskContent: string) => void;
+  reloadFromDisk: (id: string, diskContent: string, encoding?: EncodingId) => void;
+}
+
+function showFileError(message: string): void {
+  void window.mindcode?.dialog?.showMessageBox?.({
+    type: "error",
+    title: "文件编码与保存",
+    message,
+  });
+}
+
+async function writeEditorFile(file: EditorFile, path: string, content: string): Promise<boolean> {
+  if (file.decodingFailed) {
+    showFileError("当前编码无法完整读取原文件。请从状态栏选择正确的编码重新打开，再保存。");
+    return false;
+  }
+  const fs = window.mindcode?.fs;
+  if (!fs) return false;
+  try {
+    const result = file.encoding
+      ? await fs.writeFile(path, content, file.encoding)
+      : await fs.writeFile(path, content);
+    if (result.success) {
+      rememberOwnWrite(path);
+      return true;
+    }
+    showFileError("无法保存文件：" + (result.error || "未知错误"));
+  } catch (error) {
+    showFileError("无法保存文件：" + String(error));
+  }
+  return false;
 }
 
 export const useFileStore = create<FileState & FileActions>((set, get) => ({
@@ -137,7 +172,10 @@ export const useFileStore = create<FileState & FileActions>((set, get) => ({
       if (existing) return { activeFileId: existing.id, selectedPath: existing.path };
       const baseline = file.content;
       return {
-        openFiles: [...state.openFiles, { ...file, isDirty: file.isDirty ?? false }],
+        openFiles: [
+          ...state.openFiles,
+          { diskEncoding: file.encoding, ...file, isDirty: file.isDirty ?? false },
+        ],
         activeFileId: file.id,
         selectedPath: file.path,
         lastSavedById: { ...state.lastSavedById, [file.id]: baseline },
@@ -150,13 +188,20 @@ export const useFileStore = create<FileState & FileActions>((set, get) => ({
       set({ activeFileId: existing.id, selectedPath: existing.path });
       return;
     }
+    let encoding: EncodingId | undefined;
+    let decodingFailed = false;
     let content = `// ${name}\n// 文件内容加载中...`;
     if (window.mindcode?.fs) {
       const result = await window.mindcode.fs.readFile(path);
       if (result.success && result.data !== undefined) {
         content = result.data;
+        encoding = result.encoding;
+        decodingFailed = result.lossless === false;
+        if (decodingFailed)
+          showFileError("未能无损读取文件。请在状态栏选择编码，按正确的编码重新打开。");
       } else {
-        content = `// 无法读取文件: ${result.error || "未知错误"}`;
+        showFileError("无法读取文件：" + (result.error || "未知错误"));
+        return;
       }
     }
     const again = get().openFiles.find((f) => f.path === path);
@@ -165,7 +210,16 @@ export const useFileStore = create<FileState & FileActions>((set, get) => ({
       return;
     }
     const id = get().nextFileId();
-    const newFile: EditorFile = { id, path, name, content, isDirty: false };
+    const newFile: EditorFile = {
+      id,
+      path,
+      name,
+      content,
+      encoding,
+      diskEncoding: encoding,
+      decodingFailed,
+      isDirty: false,
+    };
     set((state) => ({
       openFiles: [...state.openFiles, newFile],
       activeFileId: id,
@@ -216,7 +270,14 @@ export const useFileStore = create<FileState & FileActions>((set, get) => ({
       const dirty = content !== baseline;
       return {
         openFiles: state.openFiles.map((f) =>
-          f.id === id ? { ...f, content, isDirty: dirty, generation: (f.generation ?? 0) + 1 } : f,
+          f.id === id
+            ? {
+                ...f,
+                content,
+                isDirty: dirty || (f.encoding ?? "utf8") !== (f.diskEncoding ?? "utf8"),
+                generation: (f.generation ?? 0) + 1,
+              }
+            : f,
         ),
       };
     }),
@@ -337,8 +398,37 @@ export const useFileStore = create<FileState & FileActions>((set, get) => ({
   // 设置文件编码
   setFileEncoding: (id, encoding) =>
     set((state) => ({
-      openFiles: state.openFiles.map((f) => (f.id === id ? { ...f, encoding, isDirty: true } : f)),
+      openFiles: state.openFiles.map((f) =>
+        f.id === id
+          ? {
+              ...f,
+              encoding,
+              isDirty:
+                encoding !== (f.diskEncoding ?? "utf8") || f.content !== state.lastSavedById[id],
+              generation: (f.generation ?? 0) + 1,
+            }
+          : f,
+      ),
     })),
+
+  reopenWithEncoding: async (id, encoding) => {
+    const file = get().openFiles.find((f) => f.id === id);
+    if (!file || file.isUntitled || file.isPreview) return;
+    if (file.isDirty && !window.confirm("重新打开会丢弃未保存的更改，确定继续吗？")) return;
+    const result = await window.mindcode.fs
+      .readFile(file.path, encoding)
+      .catch((error: unknown) => {
+        showFileError(String(error));
+        return null;
+      });
+    if (!result) return;
+    if (get().openFiles.find((f) => f.id === id) !== file) return;
+    if (!result.success || typeof result.data !== "string" || result.lossless === false) {
+      showFileError(result.error || "无法按所选编码无损读取文件，请尝试其他编码。");
+      return;
+    }
+    get().reloadFromDisk(id, result.data, result.encoding ?? encoding);
+  },
 
   // 保存文件
   saveFile: async (id, targetPath) => {
@@ -358,9 +448,7 @@ export const useFileStore = create<FileState & FileActions>((set, get) => ({
     }
 
     const savePath = targetPath || file.path;
-    const writeResult = await window.mindcode?.fs?.writeFile?.(savePath, file.content);
-
-    if (writeResult?.success) {
+    if (await writeEditorFile(file, savePath, file.content)) {
       const newName = savePath.split(/[/\\]/).pop() || file.name;
       set((s) => ({
         openFiles: s.openFiles.map((f) =>
@@ -369,44 +457,39 @@ export const useFileStore = create<FileState & FileActions>((set, get) => ({
                 ...f,
                 path: savePath,
                 name: newName,
-                content: file.content,
-                isDirty: false,
+                diskEncoding: file.encoding,
+                isDirty: f.content !== file.content || f.encoding !== file.encoding,
                 isUntitled: false,
               }
             : f,
         ),
         lastSavedById: { ...s.lastSavedById, [id]: file.content },
       }));
-      rememberOwnWrite(savePath);
       return true;
     }
     return false;
   },
 
   saveFileById: async (fileId, path, content) => {
-    let ok = true;
-    if (window.mindcode?.fs) {
-      const result = await window.mindcode.fs.writeFile(path, content);
-      ok = !!result.success;
-      if (!ok) {
-        console.error("[Editor] Save failed:", result.error);
-        window.mindcode?.dialog?.showMessageBox?.({
-          type: "error",
-          title: "保存失败",
-          message: `无法保存文件: ${result.error || "未知错误"}`,
-        });
-      }
-    }
-    if (ok) {
-      set((s) => ({
-        openFiles: s.openFiles.map((f) =>
-          f.id === fileId ? { ...f, content, isDirty: false, isUntitled: false } : f,
-        ),
-        lastSavedById: { ...s.lastSavedById, [fileId]: content },
-      }));
-      rememberOwnWrite(path);
-    }
-    return ok;
+    const file = get().openFiles.find((f) => f.id === fileId && f.path === path);
+    if (!file) return false;
+    if (file.isUntitled) return get().saveFile(fileId);
+    if (file.isPreview) return false;
+    if (!(await writeEditorFile(file, path, content))) return false;
+    set((s) => ({
+      openFiles: s.openFiles.map((f) => {
+        if (f.id !== fileId) return f;
+        const changed = f.generation !== file.generation;
+        return {
+          ...f,
+          diskEncoding: file.encoding,
+          content: changed ? f.content : content,
+          isDirty: changed && (f.content !== content || f.encoding !== file.encoding),
+        };
+      }),
+      lastSavedById: { ...s.lastSavedById, [fileId]: content },
+    }));
+    return true;
   },
 
   saveAllDirty: async () => {
@@ -483,29 +566,33 @@ export const useFileStore = create<FileState & FileActions>((set, get) => ({
       return { openFiles: nonPreviewFiles, activeFileId: newActiveId };
     }),
 
-  setConflict: (id, diskContent) =>
+  setConflict: (id, diskContent, encoding) =>
     set((state) => ({
       openFiles: state.openFiles.map((f) =>
-        f.id === id ? { ...f, conflictDiskContent: diskContent } : f,
+        f.id === id ? { ...f, conflictDiskContent: diskContent, conflictEncoding: encoding } : f,
       ),
     })),
 
   clearConflict: (id) =>
     set((state) => ({
       openFiles: state.openFiles.map((f) =>
-        f.id === id ? { ...f, conflictDiskContent: undefined } : f,
+        f.id === id ? { ...f, conflictDiskContent: undefined, conflictEncoding: undefined } : f,
       ),
     })),
 
-  reloadFromDisk: (id, diskContent) =>
+  reloadFromDisk: (id, diskContent, encoding) =>
     set((state) => ({
       openFiles: state.openFiles.map((f) =>
         f.id === id
           ? {
               ...f,
               content: diskContent,
+              encoding: encoding ?? f.conflictEncoding ?? f.diskEncoding ?? f.encoding,
+              diskEncoding: encoding ?? f.conflictEncoding ?? f.diskEncoding ?? f.encoding,
+              decodingFailed: false,
               isDirty: false,
               conflictDiskContent: undefined,
+              conflictEncoding: undefined,
               generation: (f.generation ?? 0) + 1,
             }
           : f,
@@ -519,8 +606,19 @@ export const useFileStore = create<FileState & FileActions>((set, get) => ({
     if (!file?.isPreview || !file.originalPath) return false;
 
     // 保存到原始路径
-    const result = await window.mindcode?.fs?.writeFile?.(file.originalPath, file.content);
-    if (result?.success) {
+    const original = await window.mindcode.fs.readFile(file.originalPath);
+    if (!original.success && !original.error?.includes("ENOENT")) {
+      showFileError(original.error || "无法读取原文件的编码");
+      return false;
+    }
+    const encoding = file.encoding ?? original.encoding;
+    if (
+      await writeEditorFile(
+        { ...file, encoding, decodingFailed: original.lossless === false },
+        file.originalPath,
+        file.content,
+      )
+    ) {
       // 转换为普通文件
       set((s) => ({
         openFiles: s.openFiles.map((f) =>
@@ -528,6 +626,8 @@ export const useFileStore = create<FileState & FileActions>((set, get) => ({
             ? {
                 ...f,
                 path: file.originalPath!,
+                encoding,
+                diskEncoding: encoding,
                 name: file.originalPath!.split(/[/\\]/).pop() || "file",
                 isPreview: false,
                 originalPath: undefined,

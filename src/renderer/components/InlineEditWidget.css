@@ -1,0 +1,150 @@
+/* 行内 AI 编辑：浮在代码上的一层，只有一圈边框，里面不再套框 */
+.inline-edit {
+  position: absolute;
+  z-index: var(--z-dropdown);
+  display: flex;
+  flex-direction: column;
+  gap: var(--mc-space-2);
+  width: min(440px, calc(100% - 32px));
+  padding: var(--mc-space-2);
+  background: var(--mc-bg-overlay);
+  border-radius: var(--mc-radius-lg);
+  box-shadow:
+    0 0 0 1px var(--mc-border-focus),
+    var(--mc-shadow-overlay);
+  color: var(--mc-text-secondary);
+  font-family: var(--mc-font-sans);
+  font-size: var(--mc-fs-base);
+}
+
+.inline-edit:focus-visible {
+  outline: none;
+  box-shadow:
+    0 0 0 1px var(--mc-border-focus),
+    var(--mc-shadow-overlay);
+}
+
+.inline-edit-row {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--mc-space-2);
+}
+
+.inline-edit-row > svg {
+  flex-shrink: 0;
+  margin: 3px 0 0 2px;
+  color: var(--mc-accent-text);
+}
+
+/* 随内容增高，最多约 5 行 */
+.inline-edit-input,
+.inline-edit-input:focus-visible {
+  flex: 1;
+  min-width: 0;
+  min-height: 20px;
+  max-height: 100px;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  outline: none;
+  box-shadow: none;
+  color: var(--mc-text-primary);
+  font: inherit;
+  line-height: 20px;
+  resize: none;
+  field-sizing: content;
+}
+
+.inline-edit-input:read-only {
+  color: var(--mc-text-secondary);
+}
+
+.inline-edit-request {
+  flex: 1;
+  min-width: 0;
+  max-height: 60px;
+  margin: 0;
+  color: var(--mc-text-primary);
+  line-height: 20px;
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.inline-edit-close {
+  width: 20px;
+  height: 20px;
+}
+
+.inline-edit-stream,
+.inline-edit-diff {
+  border: 1px solid var(--mc-border-default);
+  border-radius: var(--mc-radius-md);
+  overflow: hidden;
+}
+
+.inline-edit-stream {
+  display: flex;
+  flex-direction: column-reverse; /* 停在最新写出的那一行 */
+  max-height: 160px;
+  margin: 0;
+  padding: var(--mc-space-1-5) var(--mc-space-2);
+  background: var(--mc-bg-editor);
+  font-family: var(--mc-font-mono);
+  font-size: var(--mc-fs-sm);
+  line-height: 20px;
+  overflow: auto;
+  white-space: pre;
+}
+
+.inline-edit-error {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--mc-space-1-5);
+  padding: var(--mc-space-1-5) var(--mc-space-2);
+  background: var(--mc-danger-bg);
+  border-radius: var(--mc-radius-md);
+  color: var(--mc-text-primary);
+  font-size: var(--mc-fs-sm);
+  overflow-wrap: anywhere;
+}
+
+.inline-edit-error > svg {
+  flex-shrink: 0;
+  margin-top: 2px;
+  color: var(--mc-danger);
+}
+
+.inline-edit-source {
+  display: block;
+  color: var(--mc-text-secondary);
+  font-size: var(--mc-fs-xs);
+}
+
+.inline-edit-bar {
+  display: flex;
+  align-items: center;
+  gap: var(--mc-space-1-5);
+}
+
+.inline-edit-hints {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--mc-text-muted);
+  font-size: var(--mc-fs-xs);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.inline-edit-bar > .mc-button {
+  height: 24px;
+  padding: 0 var(--mc-space-2);
+  border-radius: var(--mc-radius-sm);
+}
+
+.inline-edit-key {
+  font-size: var(--mc-fs-xs);
+  font-weight: 400;
+}

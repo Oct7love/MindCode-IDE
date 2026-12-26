@@ -42,7 +42,7 @@ export const PluginPanel: React.FC = () => {
           justifyContent: "space-between",
         }}
       >
-        <h3 style={{ margin: 0, fontSize: 14, fontWeight: 500 }}>🧩 扩展</h3>
+        <h3 style={{ margin: 0, fontSize: 14, fontWeight: 500 }}>扩展</h3>
         <button
           onClick={() => setShowMarketplace(true)}
           style={{
@@ -55,7 +55,7 @@ export const PluginPanel: React.FC = () => {
             fontSize: 11,
           }}
         >
-          🏪 市场
+          市场
         </button>
       </div>
 
@@ -81,7 +81,7 @@ export const PluginPanel: React.FC = () => {
             textAlign: "left",
           }}
         >
-          <div style={{ fontSize: 14, marginBottom: 4 }}>📦 已安装 ({installedCount})</div>
+          <div style={{ fontSize: 14, marginBottom: 4 }}>已安装（{installedCount}）</div>
           <div style={{ fontSize: 10, color: "var(--color-text-muted)" }}>管理已安装的扩展</div>
         </button>
       </div>

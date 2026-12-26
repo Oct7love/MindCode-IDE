@@ -2,14 +2,17 @@
  * 模型下拉框只显示模型目录里的型号（Claude 与 GPT），Agent 模式的白名单里没有 GPT。
  */
 import React from "react";
-import { describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import {
   MODELS,
   ModelPicker,
   TOOL_CAPABLE_MODELS,
 } from "../../../renderer/components/AIPanel/ModelPicker";
 import { MODEL_CATALOG } from "../../../shared/models/catalog";
+import { iconGlyphs } from "../styles/css-helpers";
+
+afterEach(cleanup);
 
 describe("ModelPicker 的模型清单", () => {
   it("正好是目录里的 7 个模型，名字和说明来自目录", () => {
@@ -65,5 +68,53 @@ describe("ModelPicker 下拉框", () => {
     fireEvent.click(screen.getByRole("button", { expanded: false }));
     fireEvent.click(screen.getByText("GPT-6 Luna"));
     expect(onModelChange).toHaveBeenCalledWith("gpt-6-luna");
+  });
+});
+
+describe("ModelPicker 的外观", () => {
+  it("每个模型带家族标记，不再有图标字段", () => {
+    for (const model of MODELS) {
+      expect(["claude", "gpt"]).toContain(model.family);
+      expect(model).not.toHaveProperty("icon");
+    }
+  });
+
+  it("触发器显示完整的型号名（只写“Claude”分不清是哪个型号），并带提示", () => {
+    render(<ModelPicker model="claude-sonnet-5-5" onModelChange={vi.fn()} compact />);
+    const trigger = screen.getByRole("button");
+    expect(trigger.querySelector(".ai-model-name")?.textContent).toBe("Claude Sonnet 5.5");
+    expect(trigger.getAttribute("title")).toContain("Claude Sonnet 5.5");
+    expect(trigger.querySelector("svg[data-family='claude']")).toBeTruthy();
+  });
+
+  it("下拉按厂商分成两组，中间一条分隔线；不再每行重复同样的标记", () => {
+    render(<ModelPicker model="claude-sonnet-5-5" onModelChange={vi.fn()} />);
+    fireEvent.click(screen.getByRole("button", { expanded: false }));
+    const list = screen.getByRole("listbox");
+    const rows = [...list.children].map((el) =>
+      el.getAttribute("role") === "separator" ? "—" : (el.textContent ?? "").split(" ")[0],
+    );
+    expect(rows.map((r) => (r.startsWith("GPT") ? "GPT" : r))).toEqual([
+      ...Array(4).fill("Claude"),
+      "—",
+      ...Array(3).fill("GPT"),
+    ]);
+    expect(list.querySelectorAll("svg[data-family]")).toHaveLength(0);
+    const current = screen.getByRole("option", { selected: true });
+    expect(current.textContent).toContain("Claude Sonnet 5.5");
+    expect(current.querySelector(".ai-model-option-check")).toBeTruthy();
+    expect(iconGlyphs(document.body.textContent ?? "")).toEqual([]);
+  });
+
+  it("只有一家的模型时没有分隔线", () => {
+    render(
+      <ModelPicker
+        model="claude-sonnet-5-5"
+        onModelChange={vi.fn()}
+        whitelist={TOOL_CAPABLE_MODELS}
+      />,
+    );
+    fireEvent.click(screen.getByRole("button", { expanded: false }));
+    expect(screen.queryByRole("separator")).toBeNull();
   });
 });

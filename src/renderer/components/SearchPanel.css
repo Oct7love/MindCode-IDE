@@ -1,0 +1,235 @@
+/* 搜索面板（侧栏） */
+.search-panel {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-width: 0;
+}
+
+.search-panel-empty {
+  display: block;
+  padding: var(--mc-space-3);
+  color: var(--mc-text-muted);
+  font-size: var(--mc-fs-sm);
+  line-height: 1.5;
+}
+
+/* 左边是展开“替换”的箭头，右边是一到两个输入框 */
+.search-inputs {
+  flex-shrink: 0;
+  display: flex;
+  align-items: flex-start;
+  gap: 2px;
+  padding: var(--mc-space-2) var(--mc-space-3) 0 var(--mc-space-1);
+}
+
+.search-replace-toggle {
+  margin-top: 2px;
+}
+
+.search-replace-toggle svg {
+  transition: transform var(--mc-duration-fast) var(--mc-ease);
+}
+
+.search-replace-toggle.open svg {
+  transform: rotate(90deg);
+}
+
+.search-fields {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--mc-space-1-5);
+}
+
+/* 边框在外层：输入框和它里面的选项按钮共用一个框 */
+.search-field {
+  display: flex;
+  align-items: center;
+  gap: var(--mc-space-1);
+  height: 26px;
+  padding: 0 3px 0 var(--mc-space-2);
+  background: var(--mc-bg-input);
+  border: 1px solid var(--mc-border-default);
+  border-radius: var(--mc-radius-md);
+  transition:
+    border-color var(--mc-duration-fast) var(--mc-ease),
+    box-shadow var(--mc-duration-fast) var(--mc-ease);
+}
+
+.search-field:focus-within {
+  border-color: var(--mc-border-focus);
+  box-shadow: var(--mc-focus-ring);
+}
+
+.search-input,
+.search-input:focus-visible {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  outline: none;
+  color: var(--mc-text-primary);
+  font-family: var(--mc-font-sans);
+  font-size: var(--mc-fs-sm);
+}
+
+.search-option {
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  border-radius: var(--mc-radius-sm);
+  color: var(--mc-text-muted);
+  font-family: var(--mc-font-sans);
+  font-size: var(--mc-fs-xs);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.search-option:hover {
+  background: var(--mc-bg-hover);
+  color: var(--mc-text-secondary);
+}
+
+.search-option[aria-pressed="true"] {
+  background: var(--mc-bg-active);
+  color: var(--mc-text-primary);
+}
+
+.search-option:focus-visible {
+  outline: 1px solid var(--mc-border-focus);
+  box-shadow: none;
+}
+
+.search-summary {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--mc-space-2);
+  min-height: 30px;
+  padding: var(--mc-space-1) var(--mc-space-3);
+  color: var(--mc-text-muted);
+  font-size: var(--mc-fs-xs);
+  line-height: 1.4;
+}
+
+.search-error {
+  color: var(--mc-danger);
+}
+
+.search-replace-all {
+  flex-shrink: 0;
+  height: 22px;
+  padding: 0 var(--mc-space-2);
+}
+
+.search-results {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding-bottom: var(--mc-space-2);
+}
+
+.search-file,
+.search-match {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  background: transparent;
+  border: 0;
+  text-align: left;
+  cursor: pointer;
+}
+
+.search-file:hover,
+.search-match:hover {
+  background: var(--mc-bg-hover);
+}
+
+.search-file:focus-visible,
+.search-match:focus-visible {
+  outline: 1px solid var(--mc-border-focus);
+  outline-offset: -1px;
+  box-shadow: none;
+}
+
+.search-file {
+  gap: var(--mc-space-1-5);
+  height: 24px;
+  padding: 0 var(--mc-space-3) 0 var(--mc-space-2);
+  color: var(--mc-text-muted);
+  font-family: var(--mc-font-sans);
+  font-size: var(--mc-fs-base);
+}
+
+.search-file svg {
+  flex-shrink: 0;
+}
+
+.search-file-name {
+  flex-shrink: 0;
+  max-width: 70%;
+  overflow: hidden;
+  color: var(--mc-text-primary);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.search-file-dir {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-size: var(--mc-fs-xs);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.search-file-count {
+  flex-shrink: 0;
+  margin-left: auto;
+  font-size: var(--mc-fs-xs);
+  font-variant-numeric: tabular-nums;
+}
+
+.search-match {
+  gap: var(--mc-space-2);
+  height: 22px;
+  padding: 0 var(--mc-space-3) 0 var(--mc-space-2);
+  color: var(--mc-text-secondary);
+  font-family: var(--mc-font-mono);
+  font-size: var(--mc-fs-sm);
+}
+
+.search-match-line {
+  flex-shrink: 0;
+  width: 28px;
+  color: var(--mc-text-muted);
+  font-size: var(--mc-fs-xs);
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.search-match-text {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: pre;
+}
+
+.search-hit {
+  background: var(--mc-bg-selection);
+  border-radius: 2px;
+  color: var(--mc-text-primary);
+}

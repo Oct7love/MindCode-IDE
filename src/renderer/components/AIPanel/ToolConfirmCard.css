@@ -1,0 +1,130 @@
+/* 执行前的确认：对话流里的一张卡片，警告色细边 */
+.tool-confirm {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mc-space-2);
+  min-width: 0;
+  margin: var(--mc-space-1) 0;
+  padding: var(--mc-space-3);
+  background: var(--mc-bg-overlay);
+  border: 1px solid color-mix(in srgb, var(--mc-warning) 36%, transparent);
+  border-radius: var(--mc-radius-lg);
+  color: var(--mc-text-secondary);
+  font-size: var(--mc-fs-sm);
+}
+
+.tool-confirm-title {
+  display: flex;
+  align-items: center;
+  gap: var(--mc-space-1-5);
+  color: var(--mc-text-primary);
+  font-size: var(--mc-fs-base);
+  font-weight: 600;
+  line-height: 20px;
+}
+
+.tool-confirm-title > svg {
+  flex-shrink: 0;
+  color: var(--mc-warning);
+}
+
+/* 要改的文件：一行文件信息加差异 */
+.tool-confirm-file {
+  min-width: 0;
+  border: 1px solid var(--mc-border-default);
+  border-radius: var(--mc-radius-md);
+  overflow: hidden;
+}
+
+.tool-confirm-file-bar {
+  display: flex;
+  align-items: center;
+  gap: var(--mc-space-1-5);
+  height: 28px;
+  padding: 0 var(--mc-space-2);
+  background: var(--mc-bg-input);
+  color: var(--mc-text-muted);
+  font-size: var(--mc-fs-xs);
+}
+
+.tool-confirm-file-bar:not(:last-child) {
+  border-bottom: 1px solid var(--mc-border-subtle);
+}
+
+.tool-confirm-file-bar > svg {
+  flex-shrink: 0;
+}
+
+.tool-confirm-file-name {
+  flex-shrink: 0;
+  max-width: 60%;
+  overflow: hidden;
+  color: var(--mc-text-primary);
+  font-size: var(--mc-fs-sm);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tool-confirm-file-dir {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tool-confirm-file-new {
+  flex-shrink: 0;
+  color: var(--mc-success);
+}
+
+.tool-confirm-note {
+  margin: 0;
+  color: var(--mc-text-muted);
+  font-size: var(--mc-fs-xs);
+}
+
+.tool-confirm-file .tool-confirm-note {
+  padding: var(--mc-space-2);
+}
+
+/* 要执行的命令：底色与终端一致，折行不截断 */
+.tool-confirm-cwd {
+  overflow: hidden;
+  color: var(--mc-text-muted);
+  font-size: var(--mc-fs-xs);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tool-confirm-command {
+  max-height: 120px;
+  margin: 0;
+  padding: var(--mc-space-2) var(--mc-space-3);
+  background: var(--mc-bg-app);
+  border: 1px solid var(--mc-border-default);
+  border-radius: var(--mc-radius-md);
+  color: var(--mc-text-primary);
+  font-family: var(--mc-font-mono);
+  font-size: var(--mc-fs-sm);
+  line-height: 1.6;
+  overflow: auto;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.tool-confirm-prompt {
+  color: var(--mc-text-muted);
+  user-select: none;
+}
+
+.tool-confirm-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--mc-space-1-5);
+  margin-top: var(--mc-space-1);
+}
+
+.tool-confirm-actions > .mc-button {
+  height: 28px;
+}

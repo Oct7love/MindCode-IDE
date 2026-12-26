@@ -48,7 +48,6 @@ const FALLBACK_EXTENSIONS: ExtensionInfo[] = [
     description: "Official Dracula Theme",
     version: "2.24.3",
     author: "Dracula Theme",
-    icon: "🧛",
     category: "theme",
     tags: ["theme", "dark"],
     downloads: 5000000,
@@ -61,7 +60,6 @@ const FALLBACK_EXTENSIONS: ExtensionInfo[] = [
     description: "An arctic, north-bluish clean theme",
     version: "0.19.0",
     author: "arcticicestudio",
-    icon: "❄️",
     category: "theme",
     tags: ["theme", "dark", "nord"],
     downloads: 2000000,
@@ -74,7 +72,6 @@ const FALLBACK_EXTENSIONS: ExtensionInfo[] = [
     description: "Extensions for React, Redux snippets",
     version: "4.4.3",
     author: "dsznajder",
-    icon: "⚛️",
     category: "snippet",
     tags: ["react", "snippet"],
     downloads: 8000000,
@@ -87,7 +84,6 @@ const FALLBACK_EXTENSIONS: ExtensionInfo[] = [
     description: "Language Support for Vue",
     version: "2.0.0",
     author: "Vue",
-    icon: "💚",
     category: "language",
     tags: ["vue", "language"],
     downloads: 6000000,
@@ -100,7 +96,6 @@ const FALLBACK_EXTENSIONS: ExtensionInfo[] = [
     description: "Code formatter using prettier",
     version: "10.1.0",
     author: "Prettier",
-    icon: "🎨",
     category: "tool",
     tags: ["formatter", "prettier"],
     downloads: 30000000,
@@ -113,7 +108,6 @@ const FALLBACK_EXTENSIONS: ExtensionInfo[] = [
     description: "Integrates ESLint into VS Code",
     version: "2.4.2",
     author: "Microsoft",
-    icon: "🔧",
     category: "tool",
     tags: ["linter", "eslint"],
     downloads: 25000000,
@@ -126,7 +120,6 @@ const FALLBACK_EXTENSIONS: ExtensionInfo[] = [
     description: "Supercharge Git capabilities",
     version: "14.0.0",
     author: "GitKraken",
-    icon: "🔍",
     category: "tool",
     tags: ["git", "scm"],
     downloads: 20000000,
@@ -139,7 +132,6 @@ const FALLBACK_EXTENSIONS: ExtensionInfo[] = [
     description: "Material Design Icons for VS Code",
     version: "4.30.0",
     author: "Philipp Kief",
-    icon: "📁",
     category: "theme",
     tags: ["icons", "theme"],
     downloads: 15000000,
@@ -437,14 +429,14 @@ class MarketplaceService {
   }
 
   /** 获取分类列表 */
-  getCategories(): Array<{ id: string; name: string; icon: string }> {
+  getCategories(): Array<{ id: string; name: string }> {
     return [
-      { id: "all", name: "全部", icon: "📦" },
-      { id: "theme", name: "主题", icon: "🎨" },
-      { id: "language", name: "语言", icon: "📝" },
-      { id: "snippet", name: "代码片段", icon: "✂️" },
-      { id: "tool", name: "工具", icon: "🔧" },
-      { id: "ai", name: "AI", icon: "🤖" },
+      { id: "all", name: "全部" },
+      { id: "theme", name: "主题" },
+      { id: "language", name: "语言" },
+      { id: "snippet", name: "代码片段" },
+      { id: "tool", name: "工具" },
+      { id: "ai", name: "AI" },
     ];
   }
 }

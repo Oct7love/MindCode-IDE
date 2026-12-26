@@ -1,5 +1,5 @@
 /**
- * 调用栈查看面板
+ * 调用栈列表
  */
 
 import React from "react";
@@ -11,36 +11,29 @@ interface CallStackViewProps {
 }
 
 export const CallStackView: React.FC<CallStackViewProps> = ({ frames, onFrameClick }) => {
-  return (
-    <div className="callstack-view">
-      <div className="view-header">
-        <span className="view-title">Call Stack</span>
-      </div>
+  if (frames.length === 0) return <div className="debug-state">没有调用栈</div>;
 
-      <div className="callstack-list">
-        {frames.length === 0 ? (
-          <div className="empty-state">No call stack available</div>
-        ) : (
-          frames.map((frame, index) => (
-            <div
-              key={frame.id}
-              className={`frame-item ${index === 0 ? "current" : ""}`}
-              onClick={() => onFrameClick(frame)}
-            >
-              <div className="frame-main">
-                <span className="frame-index">{index}</span>
-                <span className="frame-name">{frame.name}</span>
-              </div>
-              <div className="frame-location">
-                <span className="frame-file">{frame.file}</span>
-                <span className="frame-position">
-                  Ln {frame.line}, Col {frame.column}
-                </span>
-              </div>
-            </div>
-          ))
-        )}
-      </div>
+  return (
+    <div className="debug-list">
+      {frames.map((frame, index) => (
+        <button
+          type="button"
+          key={frame.id}
+          className={`debug-frame${index === 0 ? " current" : ""}`}
+          onClick={() => onFrameClick(frame)}
+        >
+          <span className="debug-frame-index">{index}</span>
+          <span className="debug-frame-body">
+            <span className="debug-frame-name">{frame.name}</span>
+            <span className="debug-frame-location" title={frame.file}>
+              <span className="debug-frame-file">{frame.file.split(/[/\\]/).pop()}</span>
+              <span className="debug-frame-position">
+                行 {frame.line}，列 {frame.column}
+              </span>
+            </span>
+          </span>
+        </button>
+      ))}
     </div>
   );
 };

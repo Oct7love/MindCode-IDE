@@ -1,0 +1,122 @@
+/* “待确认的修改”：面板头下方固定的一条，底色比对话区亮一级，滚动时不会和下面的内容混在一起 */
+.pending-changes {
+  flex-shrink: 0;
+  padding: var(--mc-space-1) 0;
+  background: var(--mc-bg-input);
+  border-bottom: 1px solid var(--mc-border-default);
+  color: var(--mc-text-secondary);
+  font-size: var(--mc-fs-xs);
+}
+
+.pending-changes-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--mc-space-2);
+  height: 28px;
+  padding: 0 var(--mc-space-2) 0 var(--mc-space-1-5);
+}
+
+.pending-changes-toggle {
+  display: flex;
+  align-items: center;
+  gap: var(--mc-space-1);
+  min-width: 0;
+  height: 22px;
+  padding: 0 var(--mc-space-1);
+  background: transparent;
+  border: 0;
+  border-radius: var(--mc-radius-sm);
+  color: var(--mc-text-primary);
+  font: inherit;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.pending-changes-toggle:hover {
+  background: var(--mc-bg-hover);
+}
+
+.pending-changes-actions {
+  flex-shrink: 0;
+  display: flex;
+  gap: var(--mc-space-1-5);
+}
+
+.pending-changes-actions > .mc-button {
+  height: 22px;
+  padding: 0 var(--mc-space-2);
+  border-radius: var(--mc-radius-sm);
+  font-size: var(--mc-fs-xs);
+}
+
+.pending-changes-toggle:focus-visible {
+  outline: 1px solid var(--mc-border-focus);
+  outline-offset: 1px;
+  box-shadow: none;
+}
+
+.pending-changes-list {
+  max-height: 132px;
+  margin: 0;
+  padding: 0 var(--mc-space-1) var(--mc-space-1);
+  list-style: none;
+  overflow-y: auto;
+}
+
+.pending-changes-row {
+  display: flex;
+  align-items: center;
+  gap: var(--mc-space-1-5);
+  min-height: 24px;
+  padding: 0 var(--mc-space-1) 0 var(--mc-space-2);
+  border-radius: var(--mc-radius-sm);
+}
+
+.pending-changes-row:hover {
+  background: var(--mc-bg-hover);
+}
+
+.pending-changes-row > svg {
+  flex-shrink: 0;
+  color: var(--mc-text-muted);
+}
+
+.pending-changes-name {
+  flex-shrink: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--mc-text-primary);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pending-changes-dir {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--mc-text-muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pending-changes-stat {
+  flex-shrink: 0;
+  display: flex;
+  gap: var(--mc-space-1-5);
+  font-family: var(--mc-font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.pending-changes-added {
+  color: var(--mc-success);
+}
+
+.pending-changes-removed {
+  color: var(--mc-danger);
+}
+
+.pending-changes-error {
+  margin: 0 var(--mc-space-1) var(--mc-space-1) 27px;
+  color: var(--mc-danger);
+}

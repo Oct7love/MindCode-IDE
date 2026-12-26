@@ -76,8 +76,8 @@ export const CopyButton: React.FC<CopyButtonProps> = memo(
     size = "sm",
     variant = "ghost",
     showLabel = true,
-    successLabel = "Copied",
-    defaultLabel = "Copy",
+    successLabel = "已复制",
+    defaultLabel = "复制",
     onCopySuccess,
     onCopyError,
     className = "",
@@ -116,7 +116,7 @@ export const CopyButton: React.FC<CopyButtonProps> = memo(
           }, successDuration);
         } else {
           setState("error");
-          onCopyError?.(result.error || "Copy failed");
+          onCopyError?.(result.error || "复制失败");
 
           timeoutRef.current = setTimeout(() => {
             setState("idle");
@@ -140,15 +140,15 @@ export const CopyButton: React.FC<CopyButtonProps> = memo(
     const Icon = state === "success" ? CheckIcon : state === "error" ? ErrorIcon : CopyIcon;
 
     // 根据状态获取文案
-    const label = state === "success" ? successLabel : state === "error" ? "Failed" : defaultLabel;
+    const label = state === "success" ? successLabel : state === "error" ? "失败" : defaultLabel;
 
     // 动态 title
     const buttonTitle =
       state === "success"
-        ? "Copied to clipboard!"
+        ? "已复制到剪贴板"
         : state === "error"
-          ? "Copy failed"
-          : title || "Copy to clipboard";
+          ? "复制失败"
+          : title || "复制到剪贴板";
 
     return (
       <button

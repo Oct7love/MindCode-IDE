@@ -26,6 +26,7 @@ import {
   registerDebugHandlers,
   registerLSPHandlers,
   registerIndexHandlers,
+  resetWorkspaceIndex,
   registerDashboardHandlers,
   registerPluginHandlers,
   registerMarketplaceHandlers,
@@ -34,6 +35,7 @@ import {
   type IPCContext,
 } from "./ipc";
 import { typedHandle, typedOn, sendToRenderer } from "./ipc/_typed";
+import { titleBarOptions } from "./window-options";
 import { initLogging } from "./log-setup";
 import { confirmDiscardOnUnload } from "./unsaved-changes-dialog";
 
@@ -62,6 +64,7 @@ const ipcContext: IPCContext = {
   isDev,
   getWorkspacePath: () => _workspacePath,
   setWorkspacePath: (p) => {
+    if (p !== _workspacePath) resetWorkspaceIndex();
     _workspacePath = p;
   },
 };
@@ -80,9 +83,7 @@ function createWindow(): void {
       contextIsolation: true,
       preload: path.join(__dirname, "preload.js"),
     },
-    frame: false,
-    titleBarStyle: "hidden",
-    backgroundColor: "#1e1e1e",
+    ...titleBarOptions(process.platform),
   });
 
   if (isDev) {
@@ -145,23 +146,23 @@ typedOn("window:showMenu", (_event, x, y) => {
 function createMenu(): void {
   const template: MenuItemConstructorOptions[] = [
     {
-      label: "File",
+      label: "文件",
       submenu: [
-        { label: "New Window", accelerator: "CmdOrCtrl+Shift+N", click: () => createWindow() },
+        { label: "新建窗口", accelerator: "CmdOrCtrl+Shift+N", click: () => createWindow() },
         {
-          label: "New File",
+          label: "新建文件",
           accelerator: "CmdOrCtrl+N",
           click: () => sendToRenderer(mainWindow?.webContents, "menu:newFile"),
         },
         { type: "separator" },
         {
-          label: "Open File...",
+          label: "打开文件…",
           accelerator: "CmdOrCtrl+O",
           click: async () => {
             const result = await dialog.showOpenDialog(mainWindow!, {
               properties: ["openFile"],
               filters: [
-                { name: "All Files", extensions: ["*"] },
+                { name: "所有文件", extensions: ["*"] },
                 { name: "TypeScript", extensions: ["ts", "tsx"] },
                 { name: "JavaScript", extensions: ["js", "jsx"] },
                 { name: "JSON", extensions: ["json"] },
@@ -173,7 +174,7 @@ function createMenu(): void {
           },
         },
         {
-          label: "Open Folder...",
+          label: "打开文件夹…",
           accelerator: "CmdOrCtrl+K CmdOrCtrl+O",
           click: async () => {
             const result = await dialog.showOpenDialog(mainWindow!, {
@@ -186,107 +187,107 @@ function createMenu(): void {
         },
         { type: "separator" },
         {
-          label: "Save",
+          label: "保存",
           accelerator: "CmdOrCtrl+S",
           click: () => sendToRenderer(mainWindow?.webContents, "menu:save"),
         },
         {
-          label: "Save As...",
+          label: "另存为…",
           accelerator: "CmdOrCtrl+Shift+S",
           click: () => sendToRenderer(mainWindow?.webContents, "menu:saveAs"),
         },
         { type: "separator" },
         {
-          label: "Close Editor",
+          label: "关闭编辑器",
           accelerator: "CmdOrCtrl+W",
           click: () => sendToRenderer(mainWindow?.webContents, "menu:closeEditor"),
         },
         {
-          label: "Close Window",
+          label: "关闭窗口",
           accelerator: "CmdOrCtrl+Shift+W",
           click: () => mainWindow?.close(),
         },
         { type: "separator" },
-        { label: "Exit", accelerator: "Alt+F4", click: () => app.quit() },
+        { label: "退出", accelerator: "Alt+F4", click: () => app.quit() },
       ],
     },
     {
-      label: "Edit",
+      label: "编辑",
       submenu: [
-        { label: "Undo", accelerator: "CmdOrCtrl+Z", role: "undo" },
-        { label: "Redo", accelerator: "CmdOrCtrl+Y", role: "redo" },
+        { label: "撤销", accelerator: "CmdOrCtrl+Z", role: "undo" },
+        { label: "重做", accelerator: "CmdOrCtrl+Y", role: "redo" },
         { type: "separator" },
-        { label: "Cut", accelerator: "CmdOrCtrl+X", role: "cut" },
-        { label: "Copy", accelerator: "CmdOrCtrl+C", role: "copy" },
-        { label: "Paste", accelerator: "CmdOrCtrl+V", role: "paste" },
+        { label: "剪切", accelerator: "CmdOrCtrl+X", role: "cut" },
+        { label: "复制", accelerator: "CmdOrCtrl+C", role: "copy" },
+        { label: "粘贴", accelerator: "CmdOrCtrl+V", role: "paste" },
         { type: "separator" },
         {
-          label: "Find",
+          label: "查找",
           accelerator: "CmdOrCtrl+F",
           click: () => sendToRenderer(mainWindow?.webContents, "menu:find"),
         },
         {
-          label: "Find in Files",
+          label: "在文件中查找",
           accelerator: "CmdOrCtrl+Shift+F",
           click: () => sendToRenderer(mainWindow?.webContents, "menu:findInFiles"),
         },
         {
-          label: "Replace",
+          label: "替换",
           accelerator: "CmdOrCtrl+H",
           click: () => sendToRenderer(mainWindow?.webContents, "menu:replace"),
         },
       ],
     },
     {
-      label: "View",
+      label: "视图",
       submenu: [
         {
-          label: "Command Palette...",
+          label: "命令面板…",
           accelerator: "CmdOrCtrl+Shift+P",
           click: () => sendToRenderer(mainWindow?.webContents, "menu:commandPalette"),
         },
         { type: "separator" },
         {
-          label: "Explorer",
+          label: "资源管理器",
           accelerator: "CmdOrCtrl+Shift+E",
           click: () => sendToRenderer(mainWindow?.webContents, "menu:showExplorer"),
         },
         {
-          label: "Search",
+          label: "搜索",
           accelerator: "CmdOrCtrl+Shift+F",
           click: () => sendToRenderer(mainWindow?.webContents, "menu:showSearch"),
         },
         {
-          label: "Source Control",
+          label: "源代码管理",
           accelerator: "CmdOrCtrl+Shift+G",
           click: () => sendToRenderer(mainWindow?.webContents, "menu:showGit"),
         },
         { type: "separator" },
         {
-          label: "Terminal",
+          label: "终端",
           accelerator: "CmdOrCtrl+`",
           click: () => sendToRenderer(mainWindow?.webContents, "menu:toggleTerminal"),
         },
         {
-          label: "AI Chat",
+          label: "AI 对话",
           accelerator: "CmdOrCtrl+L",
           click: () => sendToRenderer(mainWindow?.webContents, "menu:toggleAI"),
         },
         { type: "separator" },
         {
-          label: "Reload",
+          label: "重新加载",
           accelerator: "CmdOrCtrl+R",
           click: () => mainWindow?.webContents.reload(),
         },
         { type: "separator" },
         {
-          label: "Theme",
+          label: "主题",
           submenu: [
             {
-              label: "Dark Themes",
+              label: "深色主题",
               submenu: [
                 {
-                  label: "MindCode Dark",
+                  label: "MindCode Obsidian",
                   click: () =>
                     sendToRenderer(mainWindow?.webContents, "theme:change", "mindcode-dark"),
                 },
@@ -387,10 +388,10 @@ function createMenu(): void {
               ],
             },
             {
-              label: "Light Themes",
+              label: "浅色主题",
               submenu: [
                 {
-                  label: "Light+ (default light)",
+                  label: "Light+（默认浅色）",
                   click: () =>
                     sendToRenderer(mainWindow?.webContents, "theme:change", "light-plus"),
                 },
@@ -427,76 +428,75 @@ function createMenu(): void {
               ],
             },
             {
-              label: "High Contrast",
+              label: "高对比度",
               submenu: [
                 {
-                  label: "Dark High Contrast",
+                  label: "深色高对比度",
                   click: () => sendToRenderer(mainWindow?.webContents, "theme:change", "hc-black"),
                 },
                 {
-                  label: "Light High Contrast",
+                  label: "浅色高对比度",
                   click: () => sendToRenderer(mainWindow?.webContents, "theme:change", "hc-light"),
                 },
               ],
             },
             { type: "separator" },
             {
-              label: "Follow System",
+              label: "跟随系统",
               click: () => sendToRenderer(mainWindow?.webContents, "theme:change", "system"),
             },
           ],
         },
         { type: "separator" },
-        { label: "Zoom In", accelerator: "CmdOrCtrl+=", role: "zoomIn" },
-        { label: "Zoom Out", accelerator: "CmdOrCtrl+-", role: "zoomOut" },
-        { label: "Reset Zoom", accelerator: "CmdOrCtrl+0", role: "resetZoom" },
+        { label: "放大", accelerator: "CmdOrCtrl+=", role: "zoomIn" },
+        { label: "缩小", accelerator: "CmdOrCtrl+-", role: "zoomOut" },
+        { label: "重置缩放", accelerator: "CmdOrCtrl+0", role: "resetZoom" },
         { type: "separator" },
-        { label: "Toggle Full Screen", accelerator: "F11", role: "togglefullscreen" },
+        { label: "切换全屏", accelerator: "F11", role: "togglefullscreen" },
       ],
     },
     {
-      label: "Go",
+      label: "转到",
       submenu: [
         {
-          label: "Go to File...",
+          label: "转到文件…",
           accelerator: "CmdOrCtrl+P",
           click: () => sendToRenderer(mainWindow?.webContents, "menu:goToFile"),
         },
         {
-          label: "Go to Line...",
+          label: "转到行…",
           accelerator: "CmdOrCtrl+G",
           click: () => sendToRenderer(mainWindow?.webContents, "menu:goToLine"),
         },
       ],
     },
     {
-      label: "Terminal",
+      label: "终端",
       submenu: [
         {
-          label: "New Terminal",
+          label: "新建终端",
           accelerator: "CmdOrCtrl+Shift+`",
           click: () => sendToRenderer(mainWindow?.webContents, "menu:newTerminal"),
         },
       ],
     },
     {
-      label: "Help",
+      label: "帮助",
       submenu: [
         {
-          label: "Toggle Developer Tools",
+          label: "切换开发者工具",
           accelerator: "F12",
           click: () => mainWindow?.webContents.toggleDevTools(),
         },
         { type: "separator" },
         {
-          label: "About MindCode",
+          label: "关于 MindCode",
           click: () => {
             dialog.showMessageBox(mainWindow!, {
               type: "info",
-              title: "About MindCode",
+              title: "关于 MindCode",
               message: "MindCode",
-              detail:
-                "AI-Native Code Editor\nVersion 0.3.0\n\nBuilt with Electron + React + TypeScript",
+              detail: `AI 原生代码编辑器\n版本 ${app.getVersion()}\n\n基于 Electron、React 与 TypeScript 构建`,
             });
           },
         },
