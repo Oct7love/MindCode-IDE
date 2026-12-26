@@ -296,11 +296,16 @@ export const CodeEditor = forwardRef<CodeEditorHandle, CodeEditorProps>(function
 
   // 行内 AI 编辑：打开时记下是哪个文件的哪一段
   const [inlineEdit, setInlineEdit] = useState<{
+    /** 每次打开都不同：在别处再按一次 ⌘K 是新的一次，不能沿用上一处的要求和结果 */
+    id: number;
     model: monaco.editor.ITextModel;
-    range: monaco.Range;
+    /** 那一段现在在哪里：前面的内容增减时由 Monaco 跟着移动 */
+    place: monaco.editor.IEditorDecorationsCollection;
     code: string;
+    firstLine: number;
     position: { top: number; left: number };
   } | null>(null);
+  useEffect(() => () => inlineEdit?.place.clear(), [inlineEdit]);
   // 换了文件就关掉：结果是给原来那个文件的
   useEffect(() => setInlineEdit(null), [file?.path]);
 
@@ -526,16 +531,21 @@ export const CodeEditor = forwardRef<CodeEditorHandle, CodeEditorProps>(function
         lineNumber: range.startLineNumber,
         column: range.startColumn,
       });
-      setInlineEdit({
+      // 紧挨着这一段打的字也算进来：那样就和原文对不上，不会写入
+      const stickiness = monaco.editor.TrackedRangeStickiness.AlwaysGrowsWhenTypingAtEdges;
+      const place = editor.createDecorationsCollection([{ range, options: { stickiness } }]);
+      setInlineEdit((previous) => ({
+        id: (previous?.id ?? 0) + 1,
         model,
-        range,
+        place,
         code: model.getValueInRange(range),
+        firstLine: range.startLineNumber,
         // 贴在选区下面；选区末尾不在屏幕上时交给组件往回挪
         position: {
           top: below ? below.top + below.height + 4 : editor.getLayoutInfo().height,
           left: beside?.left ?? 0,
         },
-      });
+      }));
     });
 
     return () => {
@@ -650,12 +660,16 @@ export const CodeEditor = forwardRef<CodeEditorHandle, CodeEditorProps>(function
     (newCode: string): void => {
       const editor = editorRef.current;
       if (!editor || !inlineEdit) return;
-      const { model, range, code } = inlineEdit;
-      if (editor.getModel() !== model || model.getValueInRange(range) !== code) {
+      const { model, place, code } = inlineEdit;
+      const range = place.getRange(0);
+      if (editor.getModel() !== model || !range || model.getValueInRange(range) !== code) {
         window.alert("选中的代码在这期间被改动过，没有写入。请重新选中再试。");
         return;
       }
+      // 单独算一步：撤销一次正好回到写入之前，不会连带撤掉之前打的字
+      editor.pushUndoStop();
       editor.executeEdits("inline-edit", [{ range, text: newCode, forceMoveMarkers: true }]);
+      editor.pushUndoStop();
       closeInlineEdit();
     },
     [inlineEdit, closeInlineEdit],
@@ -695,9 +709,10 @@ export const CodeEditor = forwardRef<CodeEditorHandle, CodeEditorProps>(function
 
       {inlineEdit && (
         <InlineEditWidget
+          key={inlineEdit.id}
           position={inlineEdit.position}
           selectedCode={inlineEdit.code}
-          firstLine={inlineEdit.range.startLineNumber}
+          firstLine={inlineEdit.firstLine}
           language={currentLanguage}
           onClose={closeInlineEdit}
           onApply={applyInlineEdit}

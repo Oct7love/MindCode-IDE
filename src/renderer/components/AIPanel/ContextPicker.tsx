@@ -11,6 +11,7 @@ import type {
 } from "../../../shared/types/ipc";
 import { useAIStore, useFileStore } from "../../stores";
 import type { ContextItem } from "../../stores/useAIStore";
+import { isImeKey } from "../../utils/keyboard";
 import "./ContextPicker.css";
 
 type PickerMode =
@@ -404,6 +405,7 @@ export const ContextPicker: React.FC<ContextPickerProps> = ({
   };
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
+    if (isImeKey(e)) return;
     // 键盘导航
     const items = mode === "menu" ? menuItems : results;
     if (e.key === "ArrowDown") {

@@ -11,6 +11,7 @@ import type { FileListEntry } from "@shared/types/ipc";
 import { FileTypeIcon } from "./FileTypeIcon";
 import { McIcons } from "./McIcons";
 import { rankFiles } from "./commandPalette/rankFiles";
+import { isImeKey } from "../utils/keyboard";
 import { formatShortcut, getPlatform, type Platform } from "../utils/platform";
 import "./CommandPalette.css";
 
@@ -159,6 +160,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
   };
 
   const handleKeyDown = (e: React.KeyboardEvent): void => {
+    if (isImeKey(e)) return;
     switch (e.key) {
       case "ArrowDown":
         e.preventDefault();

@@ -6,6 +6,7 @@
  */
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { diffLines } from "../utils/lineDiff";
+import { isImeKey } from "../utils/keyboard";
 import { formatShortcut, getPlatform, type Platform } from "../utils/platform";
 import { parseProviderError } from "./AIPanel/replyText";
 import { DiffStat, DiffView } from "./diff/DiffView";
@@ -55,10 +56,15 @@ ${code}
 请直接输出修改后的代码，不需要任何解释或 markdown 格式。只输出纯代码。`;
 }
 
-/** 去掉模型加在外面的代码块标记；代码自己的缩进要留着 */
-function stripFence(result: string): string {
+/**
+ * 模型的回答整理成可以写回去的代码：去掉外面的代码块标记，代码自己的缩进要留着。
+ * 末尾和选中的那段一致：整行选中时它带着换行，丢了的话下一行会被接到最后一行后面。
+ */
+function toReplacement(result: string, selected: string): string {
   const fenced = /^\s*```[^\n]*\n([\s\S]*?)\n?```\s*$/.exec(result);
-  return fenced ? fenced[1] : result.replace(/^\s*\n/, "").trimEnd();
+  const code = (fenced ? fenced[1] : result.replace(/^\s*\n/, "")).trimEnd();
+  const ending = /(?:\r?\n[ \t]*)+$/.exec(selected)?.[0] ?? "";
+  return code && code + ending;
 }
 
 export const InlineEditWidget: React.FC<InlineEditWidgetProps> = ({
@@ -78,6 +84,8 @@ export const InlineEditWidget: React.FC<InlineEditWidgetProps> = ({
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const acceptRef = useRef<HTMLButtonElement>(null);
   const cancelRef = useRef<(() => void) | null>(null);
+  /** 结果回来的那一刻焦点是不是还在这里 */
+  const attended = useRef(false);
 
   useEffect(() => {
     inputRef.current?.focus();
@@ -111,9 +119,10 @@ export const InlineEditWidget: React.FC<InlineEditWidgetProps> = ({
   }, [code, selectedCode]);
   const changed = changes !== null && changes.added + changes.removed > 0;
 
-  // 输入框在结果出来后就没有了，焦点要有地方去，否则键盘操作不了
+  // 输入框在结果出来后就没有了，焦点要有地方去，否则键盘操作不了。
+  // 但等的时候已经去编辑器里打字的人不能被拽回来：他接着按的空格会变成“接受”
   useEffect(() => {
-    if (code !== null) (acceptRef.current ?? rootRef.current)?.focus();
+    if (code !== null && attended.current) (acceptRef.current ?? rootRef.current)?.focus();
   }, [code]);
 
   const generate = (): void => {
@@ -126,7 +135,8 @@ export const InlineEditWidget: React.FC<InlineEditWidgetProps> = ({
         ),
       onComplete: (result) => {
         cancelRef.current = null;
-        setPhase({ kind: "result", code: stripFence(result) });
+        attended.current = rootRef.current?.contains(document.activeElement) ?? false;
+        setPhase({ kind: "result", code: toReplacement(result, selectedCode) });
       },
       onError: (error) => {
         cancelRef.current = null;
@@ -140,6 +150,7 @@ export const InlineEditWidget: React.FC<InlineEditWidgetProps> = ({
   };
 
   const onKeyDown = (e: React.KeyboardEvent): void => {
+    if (isImeKey(e)) return;
     if (e.key === "Escape") {
       e.preventDefault();
       e.stopPropagation();
@@ -179,7 +190,7 @@ export const InlineEditWidget: React.FC<InlineEditWidgetProps> = ({
             readOnly={busy}
             onChange={(e) => setRequest(e.target.value)}
             onKeyDown={(e) => {
-              if (e.key !== "Enter" || e.shiftKey || e.nativeEvent.isComposing) return;
+              if (e.key !== "Enter" || e.shiftKey || isImeKey(e)) return;
               e.preventDefault();
               generate();
             }}

@@ -12,6 +12,7 @@ import React, {
   useImperativeHandle,
 } from "react";
 import { getRawErrorMessage } from "../../shared/utils/errors";
+import { isImeKey } from "../utils/keyboard";
 import "./Terminal.css";
 
 interface TerminalLine {
@@ -172,6 +173,7 @@ export const Terminal = forwardRef<TerminalHandle, TerminalProps>(function Termi
   // 键盘事件处理
   const handleKeyDown = useCallback(
     (e: React.KeyboardEvent<HTMLInputElement>) => {
+      if (isImeKey(e)) return;
       if (e.key === "Enter") {
         e.preventDefault();
         executeCommand(input);

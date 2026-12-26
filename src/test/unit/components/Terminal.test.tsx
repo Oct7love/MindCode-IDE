@@ -14,6 +14,15 @@ describe("Terminal", () => {
     expect(container.querySelector(".terminal-input")).toBeTruthy();
   });
 
+  it("输入法选字时的回车不执行命令", () => {
+    const { container } = render(<Terminal workspacePath="/ws" isVisible />);
+    const input = container.querySelector<HTMLInputElement>(".terminal-input")!;
+    fireEvent.change(input, { target: { value: "pwd" } });
+    fireEvent.keyDown(input, { key: "Enter", isComposing: true });
+    expect(container.querySelectorAll(".terminal-line")).toHaveLength(0);
+    expect(input.value).toBe("pwd");
+  });
+
   it("clear() 清掉输出", () => {
     const ref = createRef<TerminalHandle>();
     const { container } = render(<Terminal ref={ref} workspacePath="/ws" isVisible />);

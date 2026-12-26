@@ -99,6 +99,16 @@ describe("CommandPalette", () => {
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
+  it("输入法选字时的按键归输入法：回车不执行命令，方向键不换选中项，Esc 不关闭", () => {
+    const onClose = vi.fn();
+    render(<CommandPalette isOpen onClose={onClose} commands={commands} />);
+    const input = screen.getByRole("combobox");
+    for (const key of ["ArrowDown", "Enter", "Escape"])
+      fireEvent.keyDown(input, { key, isComposing: true });
+    expect(onClose).not.toHaveBeenCalled();
+    expect(screen.getAllByRole("option")[0].getAttribute("aria-selected")).toBe("true");
+  });
+
   it("文件模式：列出工作区文件，输入过滤，回车打开", async () => {
     const onClose = vi.fn();
     const onOpenFile = vi.fn();

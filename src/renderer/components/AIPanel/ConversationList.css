@@ -59,7 +59,13 @@
 }
 
 .conv-item-title {
+  padding: 0;
   overflow: hidden;
+  background: none;
+  border: 0;
+  cursor: inherit;
+  font-family: inherit;
+  text-align: left;
   color: var(--mc-text-secondary);
   font-size: var(--mc-fs-sm);
   text-overflow: ellipsis;

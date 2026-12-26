@@ -6,6 +6,7 @@ import { UnifiedChatView } from "./UnifiedChatView";
 import { ConversationList } from "./ConversationList";
 import { PendingChanges } from "./PendingChanges";
 import { useAIStore } from "../../stores";
+import { isImeKey } from "../../utils/keyboard";
 import { McIcons } from "../McIcons";
 import "./AIPanel.css";
 
@@ -33,6 +34,7 @@ export const AIPanel: React.FC<AIPanelProps> = ({ onClose, width, isResizing }) 
   const [draftTitle, setDraftTitle] = useState<string | null>(null);
   const menuRef = useRef<HTMLDivElement>(null);
   const titleInputRef = useRef<HTMLInputElement>(null);
+  const barRef = useRef<HTMLDivElement>(null);
 
   const conversation = conversations.find((c) => c.id === activeConversationId);
   const title = conversation?.title || "新对话";
@@ -66,6 +68,16 @@ export const AIPanel: React.FC<AIPanelProps> = ({ onClose, width, isResizing }) 
     // 只在进入重命名时聚焦一次
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [draftTitle === null]);
+
+  // 历史和对话各有一套标题栏，互相替换：刚按过的按钮没了，焦点接到新的那一套上，键盘才能接着走
+  const shownHistory = useRef(showHistory);
+  useEffect(() => {
+    if (shownHistory.current === showHistory) return;
+    shownHistory.current = showHistory;
+    if (document.activeElement !== document.body) return;
+    const next = showHistory ? '[aria-label="返回对话"]' : '[data-testid="ai-title"]';
+    barRef.current?.querySelector<HTMLElement>(next)?.focus();
+  }, [showHistory]);
 
   const commitRename = (): void => {
     const next = (draftTitle ?? "").trim();
@@ -108,7 +120,7 @@ export const AIPanel: React.FC<AIPanelProps> = ({ onClose, width, isResizing }) 
   return (
     <div className="ai-panel" style={{ width }}>
       {/* 面板头在历史列表外面：按下时拦住，否则列表先被“点外面就关”关掉，这次点击就落空了 */}
-      <div className="ai-ctx-bar" onMouseDown={keepFromOutsideClose}>
+      <div ref={barRef} className="ai-ctx-bar" onMouseDown={keepFromOutsideClose}>
         {showHistory ? (
           <>
             <button
@@ -149,6 +161,7 @@ export const AIPanel: React.FC<AIPanelProps> = ({ onClose, width, isResizing }) 
                 onChange={(e) => setDraftTitle(e.target.value)}
                 onBlur={commitRename}
                 onKeyDown={(e) => {
+                  if (isImeKey(e)) return;
                   if (e.key === "Enter") commitRename();
                   if (e.key === "Escape") setDraftTitle(null);
                 }}

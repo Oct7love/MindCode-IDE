@@ -8,10 +8,17 @@ import { render, act } from "@testing-library/react";
 
 type Listener = () => void;
 
+interface FakeRange {
+  startLineNumber: number;
+  startColumn: number;
+  endLineNumber: number;
+  endColumn: number;
+}
+
 interface FakeModel {
   uri: { toString: () => string };
   getLineMaxColumn: (line: number) => number;
-  getValueInRange: (range: { startLineNumber: number }) => string;
+  getValueInRange: (range: FakeRange) => string;
   getValue: () => string;
   setValue: (v: string) => void;
   isDisposed: () => boolean;
@@ -24,7 +31,7 @@ interface FakeEditor {
   getModel: () => FakeModel;
   setModel: (m: FakeModel) => void;
   getPosition: () => { lineNumber: number; column: number };
-  getSelection: () => { isEmpty: () => boolean };
+  getSelection: () => { isEmpty: () => boolean } & Partial<FakeRange>;
   onDidChangeCursorPosition: (
     cb: (e: { position: { lineNumber: number; column: number } }) => void,
   ) => {
@@ -39,6 +46,11 @@ interface FakeEditor {
   getScrolledVisiblePosition: () => { top: number; left: number; height: number };
   trigger: ReturnType<typeof vi.fn>;
   executeEdits: ReturnType<typeof vi.fn>;
+  pushUndoStop: ReturnType<typeof vi.fn>;
+  createDecorationsCollection: (list: { range: FakeRange }[]) => {
+    getRange: () => FakeRange;
+    clear: () => void;
+  };
   revealLineInCenter: ReturnType<typeof vi.fn>;
   setPosition: ReturnType<typeof vi.fn>;
   getLayoutInfo: () => { width: number; height: number };
@@ -55,11 +67,25 @@ interface EditorHarness {
 }
 
 const harness: { current: EditorHarness | null } = { current: null };
+/** Monaco 跟踪的那段范围：前面的内容增减时会跟着移动，由测试直接设定 */
+const tracked: { range: FakeRange } = { range: null as unknown as FakeRange };
 /** 编辑器的宽度，以及它变化时通知谁 */
 const layout = vi.hoisted(() => ({
   width: 900,
   listener: null as null | ((info: { width: number }) => void),
 }));
+
+/** 一段范围在文本里的起止位置 */
+function offsets(text: string, r: FakeRange): [number, number] {
+  const at = (line: number, column: number): number =>
+    text
+      .split("\n")
+      .slice(0, line - 1)
+      .reduce((sum, l) => sum + l.length + 1, 0) +
+    column -
+    1;
+  return [at(r.startLineNumber, r.startColumn), at(r.endLineNumber, r.endColumn)];
+}
 
 let modelCount = 0;
 function createFakeModel(initial: string): FakeModel {
@@ -69,7 +95,7 @@ function createFakeModel(initial: string): FakeModel {
   return {
     uri: { toString: () => address },
     getLineMaxColumn: (line) => value.split("\n")[line - 1].length + 1,
-    getValueInRange: (range) => value.split("\n")[range.startLineNumber - 1],
+    getValueInRange: (range) => value.slice(...offsets(value, range)),
     getValue: () => value,
     setValue: (v: string) => {
       value = v;
@@ -103,6 +129,7 @@ vi.mock("monaco-editor", () => {
       ) {}
     },
     editor: {
+      TrackedRangeStickiness: { AlwaysGrowsWhenTypingAtEdges: 0 },
       defineTheme: vi.fn(),
       setTheme: vi.fn(),
       getModelMarkers: vi.fn(() => []),
@@ -145,7 +172,16 @@ vi.mock("monaco-editor", () => {
           focus: vi.fn(),
           getScrolledVisiblePosition: () => ({ top: 0, left: 0, height: 18 }),
           trigger: vi.fn(),
-          executeEdits: vi.fn(),
+          executeEdits: vi.fn((_source: string, edits: { range: FakeRange; text: string }[]) => {
+            const [{ range, text }] = edits;
+            const [from, to] = offsets(model.getValue(), range);
+            model.setValue(model.getValue().slice(0, from) + text + model.getValue().slice(to));
+          }),
+          pushUndoStop: vi.fn(),
+          createDecorationsCollection: ([{ range }]) => {
+            tracked.range = range;
+            return { getRange: () => tracked.range, clear: vi.fn() };
+          },
           revealLineInCenter: vi.fn(),
           setPosition: vi.fn(),
           getLayoutInfo: () => ({ width: layout.width, height: 600 }),
@@ -203,6 +239,8 @@ vi.mock("../../../renderer/services/completionService", () => ({
 
 /** 行内 AI 编辑的界面另有测试；这里只看编辑器把什么交给它、接受之后写到哪里 */
 const widget = vi.hoisted(() => ({
+  /** 一共打开过几次（同一个实例换参数不算） */
+  opened: 0,
   props: null as null | {
     selectedCode: string;
     firstLine: number;
@@ -213,6 +251,7 @@ const widget = vi.hoisted(() => ({
 vi.mock("../../../renderer/components/InlineEditWidget", () => ({
   InlineEditWidget: (props: NonNullable<typeof widget.props>) => {
     widget.props = props;
+    React.useEffect(() => void widget.opened++, []);
     return <div data-testid="inline-edit" />;
   },
 }));
@@ -570,9 +609,51 @@ describe("行内 AI 编辑写回哪里", () => {
     view.unmount();
   });
 
+  const select = (r: FakeRange): void => {
+    harness.current!.editor.getSelection = () => ({ ...r, isEmpty: () => false });
+  };
+  const range = (sl: number, sc: number, el: number, ec: number): FakeRange => ({
+    startLineNumber: sl,
+    startColumn: sc,
+    endLineNumber: el,
+    endColumn: ec,
+  });
+
+  it("选中了一段就只改那一段；前后各留一个撤销点，撤销一次正好回到写入之前", async () => {
+    render(<CodeEditor file={A} />);
+    await act(async () => void (await Promise.resolve()));
+    select(range(1, 11, 2, 6));
+    act(() => harness.current!.fireInlineEdit());
+    expect(widget.props?.selectedCode).toBe("1;\nconst");
+    act(() => widget.props!.onApply("9;\nlet"));
+    const { editor } = harness.current!;
+    expect(editor.getValue()).toBe("const a = 9;\nlet b = 2;");
+    const [before, after] = editor.pushUndoStop.mock.invocationCallOrder;
+    const [written] = editor.executeEdits.mock.invocationCallOrder;
+    expect(before).toBeLessThan(written);
+    expect(after).toBeGreaterThan(written);
+  });
+
+  it("等待期间上面多了一行：写到那一段现在的位置", async () => {
+    await openWidget();
+    tracked.range = range(2, 1, 2, 13);
+    act(() => harness.current!.fireUserEdit("// 新加一行\nconst a = 1;\nconst b = 2;"));
+    act(() => widget.props!.onApply("const a = 9;"));
+    expect(harness.current!.editor.getValue()).toBe("// 新加一行\nconst a = 9;\nconst b = 2;");
+  });
+
+  it("打开着又在别处按 ⌘K：是新的一次，上一处的结果不会写到这一处", async () => {
+    await openWidget();
+    const before = widget.opened;
+    harness.current!.editor.getPosition = () => ({ lineNumber: 2, column: 1 });
+    act(() => harness.current!.fireInlineEdit());
+    expect(widget.opened).toBe(before + 1);
+    expect(widget.props?.selectedCode).toBe("const b = 2;");
+  });
+
   it("那一段在等待期间被改过：不写入，说明原因，结果还留着", async () => {
     const { queryByTestId } = await openWidget();
-    act(() => harness.current!.fireUserEdit("// 新加一行\nconst a = 1;\nconst b = 2;"));
+    act(() => harness.current!.fireUserEdit("const a = 5;\nconst b = 2;"));
     act(() => widget.props!.onApply("const a = 9;"));
     expect(harness.current!.editor.executeEdits).not.toHaveBeenCalled();
     expect(window.alert).toHaveBeenCalledTimes(1);

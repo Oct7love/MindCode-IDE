@@ -2,6 +2,7 @@ import React, { useState, useRef, useEffect, useCallback, memo } from "react";
 import { McIcons } from "../McIcons";
 import type { Conversation } from "../../stores";
 import { useAIStore } from "../../stores";
+import { isImeKey } from "../../utils/keyboard";
 import { replyPreview } from "./replyText";
 import "./ConversationList.css";
 
@@ -52,8 +53,10 @@ const ConversationItem: React.FC<ConversationItemProps> = memo(
 
     const handleKeyDown = useCallback(
       (e: React.KeyboardEvent) => {
+        if (isImeKey(e)) return;
         if (e.key === "Enter") handleSave();
         if (e.key === "Escape") {
+          e.stopPropagation(); // 只取消改名，不连列表一起关掉
           setEditTitle(conversation.title);
           setIsEditing(false);
         }
@@ -88,9 +91,15 @@ const ConversationItem: React.FC<ConversationItemProps> = memo(
               onClick={(e) => e.stopPropagation()}
             />
           ) : (
-            <div className="conv-item-title" onDoubleClick={handleDoubleClick} title="双击重命名">
+            // 是按钮，键盘才走得到；点击由整行处理
+            <button
+              type="button"
+              className="conv-item-title"
+              onDoubleClick={handleDoubleClick}
+              title="双击重命名"
+            >
               {conversation.title}
-            </div>
+            </button>
           )}
           <div className="conv-item-meta">
             <span className="conv-item-count">{messageCount} 条消息</span>
@@ -130,7 +139,7 @@ export const ConversationList: React.FC<ConversationListProps> = memo(({ isOpen,
   useEffect(() => {
     if (!isOpen) return;
     const handleEsc = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
+      if (e.key === "Escape" && !isImeKey(e)) onClose();
     };
     document.addEventListener("keydown", handleEsc);
     return () => document.removeEventListener("keydown", handleEsc);

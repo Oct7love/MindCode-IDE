@@ -58,6 +58,15 @@ describe("输入", () => {
     expect(iconGlyphs(other.textContent ?? "")).toEqual([]);
   });
 
+  it("输入法选字时的 Esc 是取消拼音，不关闭", () => {
+    open();
+    fireEvent.change(field(), { target: { value: "改成" } });
+    fireEvent.keyDown(field(), { key: "Escape", isComposing: true });
+    expect(onClose).not.toHaveBeenCalled();
+    fireEvent.keyDown(field(), { key: "Escape" });
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
   it("回车生成，把选中的代码和要求一起交出去；空的、输入法选字的、带 Shift 的不算", () => {
     open();
     fireEvent.keyDown(field(), { key: "Enter" });
@@ -95,6 +104,31 @@ describe("生成与结果", () => {
     finish("```ts\n    b();\n```");
     fireEvent.click(screen.getByRole("button", { name: /接受/ }));
     expect(onApply).toHaveBeenCalledWith("    b();");
+  });
+
+  it.each([
+    ["整行选中（末尾带换行）", "const a = 1;\n", "const b = 2;", "const b = 2;\n"],
+    ["末尾连着空行", "const a = 1;\n\n", "const b = 2;\n", "const b = 2;\n\n"],
+    ["Windows 换行", "const a = 1;\r\n", "const b = 2;", "const b = 2;\r\n"],
+    ["没选到行尾", "const a = 1;", "const b = 2;\n", "const b = 2;"],
+    ["整行删掉时不留空行", "const a = 1;\n", "", ""],
+  ])("写回的内容和选中的那段一样收尾，不会把下一行接上来：%s", (_name, selected, result, text) => {
+    open({ selectedCode: selected });
+    generate();
+    finish(result);
+    fireEvent.click(screen.getByRole("button", { name: /接受/ }));
+    expect(onApply).toHaveBeenCalledWith(text);
+  });
+
+  it("等结果时已经去别处打字：结果出来不抢焦点，接着打的空格不会变成接受", () => {
+    open();
+    generate();
+    const elsewhere = document.createElement("textarea");
+    document.body.appendChild(elsewhere);
+    elsewhere.focus();
+    finish("const a = 2;");
+    expect(document.activeElement).toBe(elsewhere);
+    elsewhere.remove();
   });
 
   it("结果出来后焦点在“接受”上：Tab 或回车接受，Esc 拒绝", () => {

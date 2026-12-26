@@ -46,6 +46,19 @@ describe("InputDialog", () => {
     expect(onConfirm).toHaveBeenCalledWith("新文件.ts");
   });
 
+  it("输入法选字时的 Esc 是取消拼音，不关闭对话框", () => {
+    const onCancel = vi.fn();
+    input({ onCancel });
+    fireEvent.keyDown(field(), { key: "Escape", isComposing: true });
+    expect(onCancel).not.toHaveBeenCalled();
+  });
+
+  it("点了对话框里的空白或文字，焦点仍在框内，Esc 照样能关", () => {
+    input();
+    // 不能聚焦的元素被点中时浏览器会把焦点交给 body，按键就到不了对话框
+    expect(screen.getByRole("dialog").getAttribute("tabindex")).toBe("-1");
+  });
+
   it("提交之后、关闭之前连按不会建两次", () => {
     const onConfirm = vi.fn();
     input({ onConfirm, defaultValue: "a.ts" });
@@ -93,6 +106,20 @@ describe("ConfirmDialog", () => {
     expect(container.querySelector(".dialog-message code")?.textContent).toBe("TaskCard.tsx");
     const remove = screen.getByRole("button", { name: "删除" });
     expect(remove.classList.contains("mc-button--danger")).toBe(true);
+  });
+
+  it("连点“删除”只删一次；下次打开又能用", () => {
+    const onConfirm = vi.fn();
+    const props = { title: "确认删除", message: "删除？", confirmText: "删除", onCancel: vi.fn() };
+    const { rerender } = render(<ConfirmDialog isOpen onConfirm={onConfirm} {...props} />);
+    const remove = (): HTMLElement => screen.getByRole("button", { name: "删除" });
+    fireEvent.click(remove());
+    fireEvent.click(remove());
+    expect(onConfirm).toHaveBeenCalledTimes(1);
+    rerender(<ConfirmDialog isOpen={false} onConfirm={onConfirm} {...props} />);
+    rerender(<ConfirmDialog isOpen onConfirm={onConfirm} {...props} />);
+    fireEvent.click(remove());
+    expect(onConfirm).toHaveBeenCalledTimes(2);
   });
 
   it("名字里恰好有占位符也照样显示", () => {

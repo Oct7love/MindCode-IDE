@@ -83,6 +83,46 @@ describe("AIPanel 面板头", () => {
     expect(screen.queryByLabelText("对话标题")).toBeNull();
   });
 
+  it("重命名：输入法选字时的回车和 Esc 归输入法", () => {
+    renderPanel();
+    openMore();
+    fireEvent.click(screen.getByRole("menuitem", { name: "重命名" }));
+    const input = screen.getByLabelText("对话标题") as HTMLInputElement;
+    fireEvent.change(input, { target: { value: "xinbiaoti" } });
+    fireEvent.keyDown(input, { key: "Enter", isComposing: true });
+    fireEvent.keyDown(input, { key: "Escape", isComposing: true });
+    expect(actions.renameConversation).not.toHaveBeenCalled();
+    expect(input.value).toBe("xinbiaoti");
+    expect(document.contains(input)).toBe(true);
+  });
+
+  it("打开和关闭历史时，被换掉的按钮上的焦点接到新的那一套标题栏上", () => {
+    renderPanel();
+    const history = screen.getByRole("button", { name: "历史对话" });
+    history.focus();
+    fireEvent.click(history);
+    const back = screen.getByRole("button", { name: "返回对话" });
+    expect(document.activeElement).toBe(back);
+    fireEvent.click(back);
+    expect(document.activeElement).toBe(screen.getByTestId("ai-title"));
+  });
+
+  it("面板刚出现时不抢焦点", () => {
+    renderPanel();
+    expect(document.activeElement).toBe(document.body);
+  });
+
+  it("焦点在别处时，历史关掉也不抢过来", () => {
+    renderPanel();
+    fireEvent.click(screen.getByTestId("ai-title"));
+    const editor = document.createElement("textarea");
+    document.body.appendChild(editor);
+    editor.focus();
+    fireEvent.click(screen.getByRole("button", { name: "返回对话" }));
+    expect(document.activeElement).toBe(editor);
+    editor.remove();
+  });
+
   it("重命名：Esc 取消，空白或没改都不提交", () => {
     renderPanel();
     openMore();

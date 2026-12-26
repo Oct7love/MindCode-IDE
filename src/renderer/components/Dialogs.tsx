@@ -3,6 +3,7 @@
  * 模态：焦点留在框内，Esc 或点框外取消，关闭后焦点回到原来的地方。
  */
 import React, { useEffect, useId, useRef, useState } from "react";
+import { isImeKey } from "../utils/keyboard";
 import "./Dialogs.css";
 
 interface ShellProps {
@@ -24,6 +25,7 @@ const Shell: React.FC<ShellProps> = ({ title, onCancel, children }) => {
   }, []);
 
   const onKeyDown = (e: React.KeyboardEvent): void => {
+    if (isImeKey(e)) return;
     if (e.key === "Escape") {
       e.stopPropagation();
       onCancel();
@@ -53,6 +55,8 @@ const Shell: React.FC<ShellProps> = ({ title, onCancel, children }) => {
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
+        // 点到框里的文字时焦点留在框内，否则会落到 body 上，Esc 和 Tab 都失灵
+        tabIndex={-1}
         onKeyDown={onKeyDown}
       >
         <h2 id={titleId} className="dialog-title">
@@ -108,7 +112,7 @@ const InputForm: React.FC<Omit<InputDialogProps, "isOpen">> = ({
         autoCapitalize="off"
         onChange={(e) => setValue(e.target.value)}
         onKeyDown={(e) => {
-          if (e.key === "Enter" && !e.nativeEvent.isComposing) submit();
+          if (e.key === "Enter" && !isImeKey(e)) submit();
         }}
       />
       <div className="dialog-actions">
@@ -147,8 +151,7 @@ interface ConfirmDialogProps {
   onCancel: () => void;
 }
 
-export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
-  isOpen,
+const ConfirmBox: React.FC<Omit<ConfirmDialogProps, "isOpen">> = ({
   title,
   message,
   subject,
@@ -157,7 +160,13 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
   onConfirm,
   onCancel,
 }) => {
-  if (!isOpen) return null;
+  /** 点了之后要等操作完成才关闭，这期间再点不能重复执行 */
+  const submitted = useRef(false);
+  const submit = (): void => {
+    if (submitted.current) return;
+    submitted.current = true;
+    onConfirm();
+  };
   const at = subject === undefined ? -1 : message.indexOf(SUBJECT);
   return (
     <Shell title={title} onCancel={onCancel}>
@@ -179,7 +188,7 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
         <button
           type="button"
           className={`mc-button ${danger ? "mc-button--danger" : "mc-button--primary"}`}
-          onClick={onConfirm}
+          onClick={submit}
         >
           {confirmText}
         </button>
@@ -187,3 +196,6 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
     </Shell>
   );
 };
+
+export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({ isOpen, ...props }) =>
+  isOpen ? <ConfirmBox {...props} /> : null;
