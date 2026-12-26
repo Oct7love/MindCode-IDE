@@ -16,6 +16,7 @@ interface FakeRange {
 }
 
 interface FakeModel {
+  updateOptions: ReturnType<typeof vi.fn>;
   uri: { toString: () => string };
   getLineMaxColumn: (line: number) => number;
   getValueInRange: (range: FakeRange) => string;
@@ -93,6 +94,7 @@ function createFakeModel(initial: string): FakeModel {
   let disposed = false;
   const address = `inmemory://model/${++modelCount}`;
   return {
+    updateOptions: vi.fn(),
     uri: { toString: () => address },
     getLineMaxColumn: (line) => value.split("\n")[line - 1].length + 1,
     getValueInRange: (range) => value.slice(...offsets(value, range)),
@@ -118,6 +120,7 @@ vi.mock("monaco-editor", () => {
   const KeyMod = { CtrlCmd: 2048 };
   const KeyCode = { KeyS: 49, KeyK: 41, Tab: 2, Escape: 9 };
   return {
+    Uri: { file: (path: string) => ({ path }) },
     KeyMod,
     KeyCode,
     Range: class Range {
@@ -135,10 +138,10 @@ vi.mock("monaco-editor", () => {
       getModelMarkers: vi.fn(() => []),
       onDidChangeMarkers: vi.fn(() => ({ dispose: vi.fn() })),
       setModelLanguage: vi.fn(),
-      createModel: (value: string) => createFakeModel(value),
-      create: vi.fn((_el: unknown, opts?: { value?: string }) => {
+      createModel: vi.fn((value: string) => createFakeModel(value)),
+      create: vi.fn((_el: unknown, opts?: { model?: FakeModel }) => {
         const contentListeners: Listener[] = [];
-        let model = createFakeModel(opts?.value || "");
+        let model = opts?.model ?? createFakeModel("");
         let saveHandler: (() => void) | null = null;
         let inlineEditHandler: (() => void) | null = null;
         const editor: FakeEditor = {
@@ -207,7 +210,18 @@ vi.mock("monaco-editor", () => {
         return editor;
       }),
     },
-    languages: { register: vi.fn() },
+    languages: {
+      register: vi.fn(),
+      typescript: {
+        typescriptDefaults: {
+          getCompilerOptions: () => ({}),
+          setCompilerOptions: vi.fn(),
+          getDiagnosticsOptions: () => ({}),
+          setDiagnosticsOptions: vi.fn(),
+        },
+        JsxEmit: { Preserve: 1 },
+      },
+    },
   };
 });
 
@@ -294,6 +308,37 @@ describe("CodeEditor M5 回调与抑制", () => {
     });
     expect(second).toHaveBeenCalledWith("A2");
     expect(first).not.toHaveBeenCalled();
+  });
+
+  it("TSX 首次打开和切换都保留后缀，后台重载后显示新内容和当前缩进", async () => {
+    const monaco = await import("monaco-editor");
+    const file = { path: "/ws/a.tsx", content: "<main />" };
+    const { rerender } = render(<CodeEditor file={file} />);
+    expect(monaco.editor.createModel).toHaveBeenCalledWith(file.content, "typescript", {
+      path: file.path,
+    });
+    rerender(<CodeEditor file={{ path: "/ws/b.tsx", content: "<div />" }} />);
+    expect(monaco.editor.createModel).toHaveBeenCalledWith("<div />", "typescript", {
+      path: "/ws/b.tsx",
+    });
+    rerender(
+      <CodeEditor
+        file={{ ...file, content: "<nav />" }}
+        tabSize={6}
+        fontSize={22}
+        wordWrap="on"
+        lineNumbers="off"
+      />,
+    );
+    const editor = harness.current!.editor;
+    expect(editor.getValue()).toBe("<nav />");
+    expect(editor.getModel().updateOptions).toHaveBeenCalledWith({
+      tabSize: 6,
+      insertSpaces: true,
+    });
+    expect(editor.updateOptions).toHaveBeenCalledWith(
+      expect.objectContaining({ fontSize: 22, wordWrap: "on", lineNumbers: "off" }),
+    );
   });
 
   it("Ctrl+S 走最新 onSave", async () => {

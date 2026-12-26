@@ -75,7 +75,6 @@ export function createLazyComponent<T extends React.ComponentType<any>>(
  */
 export const LazyComponents = {
   // 重量级组件懒加载
-  ComposerPanel: createLazyComponent(() => import("../components/ComposerPanel")),
   ExtensionMarketplace: createLazyComponent(() => import("../components/ExtensionMarketplace")),
   DebugPanel: createLazyComponent(() =>
     import("../components/Debugger/DebugPanel").then((mod) => ({ default: mod.DebugPanel })),
@@ -122,7 +121,6 @@ export function preloadAIComponents() {
   if (typeof window === "undefined") return;
 
   const preload = () => {
-    import("../components/ComposerPanel");
     import("../components/AIPanel");
   };
 

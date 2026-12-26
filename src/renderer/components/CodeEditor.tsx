@@ -62,6 +62,31 @@ self.MonacoEnvironment = {
 // 默认主题（Obsidian）的编辑器配色
 monaco.editor.defineTheme("mindcode-dark", OBSIDIAN_MONACO_THEME);
 
+const tsDefaults = monaco.languages.typescript.typescriptDefaults;
+// 只查语法。编辑器读不到 node_modules、tsconfig 和没打开的文件，类型检查会把正常的 import 全部标红。
+tsDefaults.setDiagnosticsOptions({
+  ...tsDefaults.getDiagnosticsOptions(),
+  noSemanticValidation: true,
+});
+// 允许 TSX 中的 JSX。
+tsDefaults.setCompilerOptions({
+  ...tsDefaults.getCompilerOptions(),
+  jsx: monaco.languages.typescript.JsxEmit.Preserve,
+});
+
+// TypeScript worker 按 URI 后缀选择 TS/TSX 解析器。首个标签和后续标签使用相同规则。
+function createFileModel(file: {
+  path: string;
+  content: string;
+  language?: string;
+}): monaco.editor.ITextModel {
+  return monaco.editor.createModel(
+    file.content,
+    file.language || getLanguageFromPath(file.path),
+    monaco.Uri.file(file.path),
+  );
+}
+
 // 获取语言 ID
 const getLanguageFromPath = (path: string): string => {
   const ext = path.split(".").pop()?.toLowerCase() || "";
@@ -128,6 +153,8 @@ interface CodeEditorProps {
   lineNumbers?: "on" | "off" | "relative";
   wordWrap?: "on" | "off" | "wordWrapColumn" | "bounded";
   fontSize?: number;
+  tabSize?: number;
+  insertSpaces?: boolean;
   enableGhostText?: boolean; // 启用 Ghost Text 补全
   completionModel?: string; // 补全使用的模型
   workspacePath?: string | null; // 工作区路径(LSP需要)
@@ -250,7 +277,9 @@ export const CodeEditor = forwardRef<CodeEditorHandle, CodeEditorProps>(function
     minimap = true,
     lineNumbers = "on",
     wordWrap = "off",
-    fontSize = 13,
+    fontSize = 14,
+    tabSize = 2,
+    insertSpaces = true,
     enableGhostText = true,
     completionModel: _completionModel,
     workspacePath,
@@ -282,7 +311,6 @@ export const CodeEditor = forwardRef<CodeEditorHandle, CodeEditorProps>(function
   const modelsRef = useRef<Map<string, monaco.editor.ITextModel>>(new Map());
   /** 重新读取一遍诊断并写入 store（编辑器挂载后才有实际内容） */
   const publishMarkersRef = useRef<() => void>(() => undefined);
-  const lastSyncedPathRef = useRef<string | null>(null);
 
   // 向父组件暴露真实编辑器文本（菜单/命令面板保存据此取当前内容，而非陈旧 state）。
   useImperativeHandle(
@@ -337,8 +365,7 @@ export const CodeEditor = forwardRef<CodeEditorHandle, CodeEditorProps>(function
     if (!containerRef.current) return;
 
     const editor = monaco.editor.create(containerRef.current, {
-      value: file?.content || "",
-      language: file?.language || getLanguageFromPath(file?.path || ""),
+      model: file ? createFileModel(file) : null,
       theme: "mindcode-dark",
       readOnly,
       minimap: {
@@ -355,7 +382,7 @@ export const CodeEditor = forwardRef<CodeEditorHandle, CodeEditorProps>(function
       lineNumbers,
       wordWrap,
       fontSize,
-      lineHeight: 21,
+      lineHeight: Math.round(fontSize * 1.5),
       fontFamily: "'JetBrains Mono', 'Geist Mono', 'SF Mono', Menlo, Monaco, Consolas, monospace",
       scrollbar: { verticalScrollbarSize: 6, horizontalScrollbarSize: 6, useShadows: false },
       fontLigatures: true,
@@ -401,7 +428,6 @@ export const CodeEditor = forwardRef<CodeEditorHandle, CodeEditorProps>(function
     if (file?.path) {
       const initialModel = editor.getModel();
       if (initialModel) modelsRef.current.set(file.path, initialModel);
-      lastSyncedPathRef.current = file.path;
     }
     setIsReady(true);
 
@@ -444,7 +470,7 @@ export const CodeEditor = forwardRef<CodeEditorHandle, CodeEditorProps>(function
     window.addEventListener("theme-changed", handleThemeChange as EventListener);
 
     // 诊断：供状态栏显示错误 / 警告数、“问题”面板列出明细。
-    // 模型没有文件地址（inmemory://），用 modelsRef 把模型换回文件路径；只认还开着的文件。
+    // 只统计仍然打开的文件。
     const publishMarkers = (): void => {
       const markers = monaco.editor.getModelMarkers({});
       const pathByUri = new Map<string, string>();
@@ -574,12 +600,9 @@ export const CodeEditor = forwardRef<CodeEditorHandle, CodeEditorProps>(function
     currentFilePath = file.path;
     const editor = editorRef.current;
     const language = file.language || getLanguageFromPath(file.path);
-    const pathChanged = lastSyncedPathRef.current !== file.path;
-    lastSyncedPathRef.current = file.path;
-
     let model = modelsRef.current.get(file.path);
     if (!model || model.isDisposed()) {
-      model = monaco.editor.createModel(file.content, language);
+      model = createFileModel({ path: file.path, content: file.content, language });
       modelsRef.current.set(file.path, model);
     }
 
@@ -594,8 +617,8 @@ export const CodeEditor = forwardRef<CodeEditorHandle, CodeEditorProps>(function
 
     monaco.editor.setModelLanguage(model, language);
 
-    // 切 tab 复用已有 model（保留 undo）；仅同一 path 上父组件推入的新内容才回写。
-    if (!pathChanged && model.getValue() !== file.content) {
+    // 后台标签也可能因 Git 放弃更改而重载。内容未变时保留 undo。
+    if (model.getValue() !== file.content) {
       isProgrammaticChangeRef.current = true;
       try {
         model.setValue(file.content);
@@ -646,9 +669,21 @@ export const CodeEditor = forwardRef<CodeEditorHandle, CodeEditorProps>(function
       lineNumbers,
       wordWrap,
       fontSize,
+      lineHeight: Math.round(fontSize * 1.5),
     });
+    editorRef.current.getModel()?.updateOptions({ tabSize, insertSpaces });
     syncMinimapRef.current();
-  }, [readOnly, minimap, lineNumbers, wordWrap, fontSize]);
+  }, [
+    readOnly,
+    minimap,
+    lineNumbers,
+    wordWrap,
+    fontSize,
+    tabSize,
+    insertSpaces,
+    file?.path,
+    file?.language,
+  ]);
 
   const closeInlineEdit = useCallback((): void => {
     setInlineEdit(null);

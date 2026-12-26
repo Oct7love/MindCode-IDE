@@ -278,3 +278,48 @@ describe("useEditorFiles · 与 useFileStore 不存在分叉", () => {
     );
   });
 });
+
+describe("编辑器编码与保存", () => {
+  const path = "/ws/a.txt";
+  it("保存全部沿用识别出的编码，切换编码后即使撤销文字仍需保存", async () => {
+    vi.mocked(window.mindcode.fs.readFile).mockResolvedValue({
+      success: true,
+      encoding: "gbk",
+      data: "中文",
+    });
+    const store = useFileStore.getState();
+    await store.openFileByPath(path, "a.txt");
+    const id = store.getActiveFile()!.id;
+    store.updateFileContent(id, "新");
+    await store.saveAllDirty();
+    expect(window.mindcode.fs.writeFile).toHaveBeenCalledWith(path, "新", "gbk");
+    store.setFileEncoding(id, "utf8bom");
+    store.updateFileContent(id, "新");
+    expect(store.getActiveFile()?.isDirty).toBe(true);
+    await store.saveFile(id);
+    expect(window.mindcode.fs.writeFile).toHaveBeenLastCalledWith(path, "新", "utf8bom");
+    expect(store.getActiveFile()?.isDirty).toBe(false);
+  });
+  it("解码有损时禁止保存，按正确编码重开之后才允许写入", async () => {
+    const read = vi.mocked(window.mindcode.fs.readFile);
+    read.mockResolvedValueOnce({ success: true, data: "�", encoding: "gbk", lossless: false });
+    const store = useFileStore.getState();
+    await store.openFileByPath(path, "a.txt");
+    const id = store.getActiveFile()!.id;
+    expect(await store.saveFile(id)).toBe(false);
+    expect(window.mindcode.fs.writeFile).not.toHaveBeenCalled();
+    read.mockResolvedValueOnce({
+      success: true,
+      data: "café",
+      encoding: "windows1252",
+      lossless: true,
+    });
+    await store.reopenWithEncoding(id, "windows1252");
+    expect(store.getActiveFile()).toMatchObject({
+      encoding: "windows1252",
+      content: "café",
+      isDirty: false,
+    });
+    expect(await store.saveFile(id)).toBe(true);
+  });
+});

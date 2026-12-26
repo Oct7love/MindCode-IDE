@@ -188,6 +188,10 @@
   color: var(--mc-text-primary);
 }
 
+.encoding-picker-dropdown .picker-options {
+  margin-bottom: var(--mc-space-1);
+}
+
 .picker-search,
 .encoding-picker-search {
   width: 100%;

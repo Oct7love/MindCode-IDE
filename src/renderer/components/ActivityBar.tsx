@@ -2,7 +2,7 @@ import React from "react";
 import { McIcons, type McIconProps } from "./McIcons";
 import "./ActivityBar.css";
 
-export type SidebarTab = "files" | "search" | "git" | "ext" | "debug" | "settings";
+export type SidebarTab = "files" | "search" | "git" | "ext" | "settings";
 
 interface ActivityBarProps {
   tab: SidebarTab;
@@ -22,7 +22,6 @@ const TOP_ITEMS: ActivityItem[] = [
   { tab: "files", label: "资源管理器", testId: "activity-explorer", Icon: McIcons.Files },
   { tab: "search", label: "搜索", testId: "activity-search", Icon: McIcons.Search },
   { tab: "git", label: "源代码管理", testId: "activity-git", Icon: McIcons.SourceControl },
-  { tab: "debug", label: "运行和调试", testId: "activity-debug", Icon: McIcons.Debug },
   { tab: "ext", label: "扩展", testId: "activity-extensions", Icon: McIcons.Extensions },
 ];
 

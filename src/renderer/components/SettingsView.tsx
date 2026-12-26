@@ -1,4 +1,10 @@
 import React, { useState, useEffect, useCallback } from "react";
+import {
+  loadEditorSettings,
+  numberRanges,
+  saveSetting,
+  useEditorSettings,
+} from "../stores/useEditorSettings";
 import type { SettingValue } from "../../shared/types/ipc";
 import {
   DEFAULT_FAST_MODEL,
@@ -102,7 +108,7 @@ const ITEMS: SettingItem[] = [
   {
     id: "review.autoReview",
     label: "自动审查",
-    desc: "提交前先由 AI 审查改动",
+    desc: "提交前在本地检查暂存的代码，发现问题时先询问",
     type: "toggle",
     cat: "Git",
     value: false,
@@ -117,30 +123,30 @@ function visibleItems(): SettingItem[] {
 }
 
 export const SettingsView: React.FC<{ workspacePath?: string | null }> = () => {
+  const preferences = useEditorSettings();
   const [items, setItems] = useState<SettingItem[]>(visibleItems);
   const [filter, setFilter] = useState("");
   const [activeCat, setActiveCat] = useState("");
 
   useEffect(() => {
-    visibleItems().forEach(async (s) => {
-      try {
-        const v = await window.mindcode?.settings?.get?.(s.id);
-        if (v !== undefined && v !== null) {
-          setItems((prev) => prev.map((i) => (i.id === s.id ? { ...i, value: v } : i)));
+    if (!useEditorSettings.getState().ready) void loadEditorSettings();
+    visibleItems()
+      .filter((item) => item.id.startsWith("completion."))
+      .forEach(async (s) => {
+        try {
+          const v = await window.mindcode?.settings?.get?.(s.id);
+          if (v !== undefined && v !== null) {
+            setItems((prev) => prev.map((i) => (i.id === s.id ? { ...i, value: v } : i)));
+          }
+        } catch {
+          /* ignore */
         }
-      } catch {
-        /* ignore */
-      }
-    });
+      });
   }, []);
 
   const save = useCallback(async (id: string, val: SettingValue) => {
     setItems((prev) => prev.map((i) => (i.id === id ? { ...i, value: val } : i)));
-    try {
-      await window.mindcode?.settings?.set?.(id, val);
-    } catch (e) {
-      console.warn("[Settings] Save failed:", id, e);
-    }
+    await saveSetting(id, val);
   }, []);
 
   const cats = Array.from(new Set(items.map((s) => s.cat)));
@@ -193,7 +199,10 @@ export const SettingsView: React.FC<{ workspacePath?: string | null }> = () => {
           <div key={s.id} className="settings-item">
             <div className="settings-item-head">
               <span className="settings-item-label">{s.label}</span>
-              <SettingControl item={s} onSave={save} />
+              <SettingControl
+                item={{ ...s, value: preferences[s.id as keyof typeof preferences] ?? s.value }}
+                onSave={save}
+              />
             </div>
             <div className="settings-item-desc">{s.desc}</div>
             <div className="settings-item-key">{s.id}</div>
@@ -248,13 +257,35 @@ const SettingControl: React.FC<{
     );
   }
 
+  return <NumberSetting item={item} onSave={onSave} />;
+};
+
+function NumberSetting({
+  item,
+  onSave,
+}: {
+  item: SettingItem;
+  onSave: (id: string, value: number) => void;
+}): React.ReactElement {
+  const [draft, setDraft] = useState<string | null>(null);
+  const [min, max] = numberRanges[item.id] ?? [0, 10000];
   return (
     <input
       type="number"
       className="settings-number"
       aria-label={item.label}
-      value={String(item.value ?? "")}
-      onChange={(e) => onSave(item.id, parseInt(e.target.value) || 0)}
+      min={min}
+      max={max}
+      value={draft ?? String(item.value)}
+      onChange={(e) => {
+        const { value, valueAsNumber, validity } = e.currentTarget;
+        setDraft(value);
+        if (value && validity.valid) onSave(item.id, valueAsNumber);
+      }}
+      onBlur={() => setDraft(null)}
+      onKeyDown={(e) => {
+        if (e.key === "Enter") e.currentTarget.blur();
+      }}
     />
   );
-};
+}

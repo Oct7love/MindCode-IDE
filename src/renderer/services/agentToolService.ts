@@ -69,6 +69,7 @@ export interface CheckpointEntry {
   originalContent: string;
   /** 原来的编码；读的时候没说就是 UTF-8 */
   encoding?: EncodingId;
+  lossless?: boolean;
   timestamp: number;
 }
 
@@ -238,7 +239,8 @@ export class AgentToolService {
           id,
           filePath: fullPath,
           originalContent: existing.data,
-          encoding: existing.encoding as EncodingId | undefined,
+          encoding: existing.encoding,
+          lossless: existing.lossless,
           timestamp: Date.now(),
         });
         return id;
@@ -298,7 +300,7 @@ export class AgentToolService {
 
     const { originalContent, encoding } = original;
     // 有读不出来的字符，说明编码认错了，手里的“原内容”已经残缺：写进去会毁掉文件，撤销也还原不了。一个字节都不能写
-    if (originalContent.includes(UNREADABLE)) {
+    if (original.lossless === false || originalContent.includes(UNREADABLE)) {
       this.checkpoints.delete(original.id);
       return {
         success: false,

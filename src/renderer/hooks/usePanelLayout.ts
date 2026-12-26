@@ -2,7 +2,7 @@
  * usePanelLayout - 面板布局管理 Hook
  *
  * 保存用户对侧边栏、AI 面板的意图（开合、宽度），实际显示什么由 panelLayout.ts 的
- * resolveLayout 按窗口宽度算出；另外管理底部面板、Diff 面板、Composer 的开合与拖拽。
+ * resolveLayout 按窗口宽度算出；另外管理底部面板、Diff 面板 的开合与拖拽。
  */
 import { useState, useCallback, useEffect, useMemo, useRef } from "react";
 import { LAYOUT, maxDragWidth, resolveLayout, type LayoutIntent, type Side } from "./panelLayout";
@@ -114,9 +114,6 @@ export function usePanelLayout() {
   const [showDiffPanel, setShowDiffPanel] = useState(false);
   const [diffPanelHeight] = useState(DIFF_PANEL_DEFAULT_HEIGHT);
   const [diffData, setDiffData] = useState<DiffData | null>(null);
-
-  // Composer 面板
-  const [showComposer, setShowComposer] = useState(false);
 
   // 侧边栏拖动调整宽度
   const handleSidebarResizeStart = useCallback((e: React.MouseEvent) => {
@@ -246,9 +243,5 @@ export function usePanelLayout() {
     setDiffData,
     closeDiffPanel,
     openDiffPanel,
-
-    // Composer 面板
-    showComposer,
-    setShowComposer,
   };
 }

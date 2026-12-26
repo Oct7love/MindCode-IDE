@@ -77,7 +77,6 @@ export const zhCN = {
   // AI
   "ai.chat": "AI 对话",
   "ai.inline": "内联编辑",
-  "ai.composer": "Composer",
   "ai.explain": "解释代码",
   "ai.fix": "修复代码",
   "ai.generate": "生成代码",
@@ -192,7 +191,6 @@ export const enUS: typeof zhCN = {
   "view.commandPalette": "Command Palette",
   "ai.chat": "AI Chat",
   "ai.inline": "Inline Edit",
-  "ai.composer": "Composer",
   "ai.explain": "Explain Code",
   "ai.fix": "Fix Code",
   "ai.generate": "Generate Code",

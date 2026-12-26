@@ -144,14 +144,18 @@ describe("App 窄窗口下的面板", () => {
     expect(before?.hasAttribute("hidden")).toBe(false);
   });
 
-  it("按 F5 切到调试页签时，侧栏会显示出来", async () => {
+  it("F5 和多文件重构快捷键不再打开面板", () => {
     render(<App />);
-    await act(async () => {
+    const title = document.querySelector(".sidebar-title")?.textContent;
+    act(() => {
       window.dispatchEvent(new KeyboardEvent("keydown", { key: "F5" }));
+      window.dispatchEvent(
+        new KeyboardEvent("keydown", { key: "I", ctrlKey: true, shiftKey: true }),
+      );
     });
-    const sidebar = document.querySelector<HTMLElement>(".sidebar");
-    expect(sidebar?.hidden).toBe(false);
-    expect(document.querySelector(".sidebar-title")?.textContent).toBe("运行和调试");
+    expect(document.querySelector(".sidebar-title")?.textContent).toBe(title);
+    expect(document.body.textContent).not.toContain("多文件重构");
+    expect(document.querySelector('[data-testid="activity-debug"]')).toBeNull();
   });
 });
 

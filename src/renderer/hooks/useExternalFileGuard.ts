@@ -10,8 +10,8 @@ export function useExternalFileGuard(): void {
       if (!path) return;
       if (data.type !== "write" && data.type !== "change") return;
       void window.mindcode?.fs.readFile(path).then((res) => {
-        if (res.success && typeof res.data === "string") {
-          applyExternalDiskChange(path, res.data);
+        if (res.success && res.lossless !== false && typeof res.data === "string") {
+          applyExternalDiskChange(path, res.data, Date.now(), res.encoding);
         }
       });
     });

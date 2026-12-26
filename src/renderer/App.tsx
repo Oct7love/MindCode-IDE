@@ -12,8 +12,6 @@ import { GitPanel } from "./components/GitPanel";
 import { AIPanel } from "./components/AIPanel";
 import { requestAIInputFocus, startFreshConversation } from "./components/AIPanel/newConversation";
 import { DiffEditorPanel } from "./components/DiffEditorPanel";
-import { ComposerPanel } from "./components/ComposerPanel";
-import { DebugPanel } from "./components/Debugger";
 import { applyTheme, loadTheme, saveTheme } from "./utils/themes";
 import { useZoom } from "./hooks/useZoom";
 import { StatusBar } from "./components/StatusBar";
@@ -49,6 +47,7 @@ import { ExtensionsPanel } from "./components/ExtensionsPanel";
 // Hooks
 import { useWorkspace } from "./hooks/useWorkspace";
 import { useEditorFiles } from "./hooks/useEditorFiles";
+import { useEditorSettings } from "./stores/useEditorSettings";
 import { useEditorAutoSave } from "./hooks/useEditorAutoSave";
 import { useExternalFileGuard } from "./hooks/useExternalFileGuard";
 import { useFileStore } from "./stores";
@@ -60,7 +59,6 @@ const SIDEBAR_TITLES: Record<SidebarTab, string> = {
   files: "资源管理器",
   search: "搜索",
   git: "源代码管理",
-  debug: "运行和调试",
   ext: "扩展",
   settings: "设置",
 };
@@ -69,6 +67,7 @@ const SIDEBAR_TITLES: Record<SidebarTab, string> = {
 const App: React.FC = () => {
   // --- Hooks ---
   const workspace = useWorkspace();
+  const settings = useEditorSettings();
   const editor = useEditorFiles(workspace.workspaceRoot);
   // 自动保存暂时关闭：开启后首次编辑即白屏（setTimeout 调用方式错误）；单独修好它，又会在用户未保存时改坏文件。
   useEditorAutoSave(false, 1000);
@@ -247,11 +246,6 @@ const App: React.FC = () => {
         ly.setSidebarCollapsed(false);
         return;
       }
-      if (ctrl && e.shiftKey && e.key === "I") {
-        e.preventDefault();
-        ly.setShowComposer(true);
-        return;
-      }
       if (ctrl && e.key === "l") {
         e.preventDefault();
         ly.setShowAI((prev: boolean) => !prev);
@@ -266,12 +260,6 @@ const App: React.FC = () => {
         e.preventDefault();
         ly.setShowBottomPanel((prev: boolean) => !prev);
         ly.setBottomPanelTab("terminal");
-        return;
-      }
-      if (e.key === "F5" && !ctrl && !e.shiftKey) {
-        e.preventDefault();
-        setTabRef.current("debug");
-        ly.setSidebarCollapsed(false);
         return;
       }
       if (ctrl && e.key === "w") {
@@ -289,7 +277,7 @@ const App: React.FC = () => {
         e.preventDefault();
         const currentFile = activeFileRef.current;
         if (!currentFile) return;
-        const content = editorRefCurrent.current?.current?.getValue() || currentFile.content;
+        const content = editorRefCurrent.current?.current?.getValue() ?? currentFile.content;
         if (currentFile.isUntitled) {
           await editorRef.current.saveUntitledFile(
             currentFile,
@@ -407,7 +395,6 @@ const App: React.FC = () => {
           layout.setBottomPanelTab("terminal");
         },
       },
-      { id: "debug.start", label: "启动调试", keybinding: "F5", handler: () => showTab("debug") },
     ],
     [
       workspace.handleOpenFolder,
@@ -582,7 +569,6 @@ const App: React.FC = () => {
               {tab === "search" && (
                 <SearchPanel workspacePath={workspace.workspaceRoot} onOpenFile={openFileAt} />
               )}
-              {tab === "debug" && <DebugPanel />}
               {tab === "ext" && <ExtensionsPanel />}
               {tab === "settings" && <SettingsView workspacePath={workspace.workspaceRoot} />}
             </div>
@@ -646,6 +632,12 @@ const App: React.FC = () => {
                 )}
                 <CodeEditor
                   ref={editor.editorRef}
+                  fontSize={settings["editor.fontSize"]}
+                  tabSize={settings["editor.tabSize"]}
+                  insertSpaces={settings["editor.insertSpaces"]}
+                  minimap={settings["editor.minimap"]}
+                  wordWrap={settings["editor.wordWrap"] ? "on" : "off"}
+                  lineNumbers={settings["editor.lineNumbers"] ? "on" : "off"}
                   file={{ path: activeFile.path, content: activeFile.content }}
                   openPaths={openFiles.map((file) => file.path)}
                   reveal={reveal}
@@ -706,16 +698,11 @@ const App: React.FC = () => {
                 language={layout.diffData.language}
                 isVisible={layout.showDiffPanel}
                 onApply={async (content) => {
-                  const result = await window.mindcode?.fs?.writeFile?.(
-                    layout.diffData!.path,
-                    content,
-                  );
-                  if (result?.success) {
-                    const file = openFiles.find((f) => f.path === layout.diffData!.path);
-                    if (file) {
-                      useFileStore.getState().updateFileContent(file.id, content);
-                      useFileStore.getState().markFileSaved(file.id);
-                    }
+                  const path = layout.diffData!.path;
+                  const store = useFileStore.getState();
+                  const file = store.openFiles.find((f) => f.path === path);
+                  if (file && (await store.saveFileById(file.id, path, content))) {
+                    store.clearConflict(file.id);
                     layout.closeDiffPanel();
                   }
                 }}
@@ -817,13 +804,6 @@ const App: React.FC = () => {
           setShowLanguageSelector(false);
           setLanguageSelectorTarget(null);
         }}
-      />
-
-      {/* Composer Panel */}
-      <ComposerPanel
-        isOpen={layout.showComposer}
-        onClose={() => layout.setShowComposer(false)}
-        workspacePath={workspace.workspaceRoot || undefined}
       />
     </div>
   );

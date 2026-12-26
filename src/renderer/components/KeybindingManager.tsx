@@ -197,13 +197,6 @@ const DEFAULT_KEYBINDINGS: Keybinding[] = [
     description: "内联编辑",
   },
   {
-    id: "ai.composer",
-    command: "ai.composer",
-    keys: "Ctrl+Shift+I",
-    category: "AI",
-    description: "Composer",
-  },
-  {
     id: "ai.explain",
     command: "ai.explain",
     keys: "Ctrl+Shift+E",

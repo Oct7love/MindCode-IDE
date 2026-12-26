@@ -240,12 +240,6 @@ export function registerDefaultShortcuts(handlers: Record<string, () => void>): 
     { id: "view.search", keys: "Ctrl+Shift+F", description: "全局搜索", category: "视图" },
     { id: "goto.line", keys: "Ctrl+G", description: "跳转到行", category: "跳转" },
     { id: "goto.symbol", keys: "Ctrl+Shift+O", description: "跳转到符号", category: "跳转" },
-    { id: "debug.start", keys: "F5", description: "开始调试", category: "调试" },
-    { id: "debug.stop", keys: "Shift+F5", description: "停止调试", category: "调试" },
-    { id: "debug.stepOver", keys: "F10", description: "单步跳过", category: "调试" },
-    { id: "debug.stepInto", keys: "F11", description: "单步进入", category: "调试" },
-    { id: "debug.stepOut", keys: "Shift+F11", description: "单步跳出", category: "调试" },
-    { id: "debug.toggleBreakpoint", keys: "F9", description: "切换断点", category: "调试" },
   ];
 
   const registered = defaults.map((d) => {

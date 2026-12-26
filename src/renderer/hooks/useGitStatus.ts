@@ -38,7 +38,7 @@ export function summarizeGit(branch: string, files: GitFileStatus[]): GitSummary
     isRepo: true,
     branch,
     staged,
-    unstaged: files.length - staged,
+    unstaged: files.filter((file) => !file.staged || file.unstagedStatus).length,
     changed: files.length,
     files,
   };
@@ -52,7 +52,10 @@ function sameSummary(a: GitSummary, b: GitSummary): boolean {
     a.files.every((file, i) => {
       const other = b.files[i];
       return (
-        file.path === other.path && file.status === other.status && file.staged === other.staged
+        file.path === other.path &&
+        file.status === other.status &&
+        file.staged === other.staged &&
+        file.unstagedStatus === other.unstagedStatus
       );
     })
   );

@@ -6,7 +6,6 @@ const IDS = [
   "activity-explorer",
   "activity-search",
   "activity-git",
-  "activity-debug",
   "activity-extensions",
   "activity-settings",
 ];
@@ -14,10 +13,10 @@ const IDS = [
 describe("ActivityBar", () => {
   afterEach(cleanup);
 
-  it("五个导航按钮加设置，没有账户按钮", () => {
+  it("四个导航按钮加设置，没有账户按钮", () => {
     render(<ActivityBar tab="files" onTabChange={vi.fn()} />);
     for (const id of IDS) expect(screen.getByTestId(id)).toBeTruthy();
-    expect(screen.getAllByRole("button")).toHaveLength(6);
+    expect(screen.getAllByRole("button")).toHaveLength(5);
     expect(screen.queryByTitle(/账户|Account/i)).toBeNull();
     expect(screen.queryByLabelText(/账户|Account/i)).toBeNull();
   });
@@ -25,7 +24,7 @@ describe("ActivityBar", () => {
   it("按钮有中文名称", () => {
     render(<ActivityBar tab="files" onTabChange={vi.fn()} />);
     const names = IDS.map((id) => screen.getByTestId(id).getAttribute("aria-label"));
-    expect(names).toEqual(["资源管理器", "搜索", "源代码管理", "运行和调试", "扩展", "设置"]);
+    expect(names).toEqual(["资源管理器", "搜索", "源代码管理", "扩展", "设置"]);
   });
 
   it("只有当前项带 aria-current 与 active 类", () => {
@@ -64,7 +63,7 @@ describe("ActivityBar", () => {
     const { container } = render(<ActivityBar tab="files" onTabChange={vi.fn()} />);
     expect(container.querySelector(".activitybar > .activitybar-top")).toBeTruthy();
     expect(container.querySelector(".activitybar > .activitybar-bottom")).toBeTruthy();
-    expect(container.querySelectorAll(".activitybar-top > .activity-action")).toHaveLength(5);
+    expect(container.querySelectorAll(".activitybar-top > .activity-action")).toHaveLength(4);
     expect(container.querySelectorAll(".activitybar-bottom > .activity-action")).toHaveLength(1);
   });
 });

@@ -26,6 +26,7 @@ import {
   registerDebugHandlers,
   registerLSPHandlers,
   registerIndexHandlers,
+  resetWorkspaceIndex,
   registerDashboardHandlers,
   registerPluginHandlers,
   registerMarketplaceHandlers,
@@ -63,6 +64,7 @@ const ipcContext: IPCContext = {
   isDev,
   getWorkspacePath: () => _workspacePath,
   setWorkspacePath: (p) => {
+    if (p !== _workspacePath) resetWorkspaceIndex();
     _workspacePath = p;
   },
 };

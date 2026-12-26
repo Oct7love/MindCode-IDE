@@ -87,3 +87,10 @@ describe("unquoteGitPath", () => {
     expect(unquoteGitPath('"a\\tb\\\\c\\"d"')).toBe('a\tb\\c"d');
   });
 });
+
+it("同时保留暂存和工作树修改状态", () => {
+  expect(parseGitStatus("AM a.txt\nMM b.ts\n")).toEqual([
+    { path: "a.txt", status: "added", staged: true, unstagedStatus: "modified" },
+    { path: "b.ts", status: "modified", staged: true, unstagedStatus: "modified" },
+  ]);
+});

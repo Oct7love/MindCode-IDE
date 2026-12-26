@@ -224,7 +224,12 @@ export function registerFSHandlers(ctx: IPCContext): void {
         return { success: false, error: "Access denied: path is not in the allowed scope" };
       }
       const result = readFileWithEncoding(filePath, encoding);
-      return { success: true, data: result.content, encoding: result.encoding };
+      return {
+        success: true,
+        data: result.content,
+        encoding: result.encoding,
+        lossless: result.lossless,
+      };
     } catch (error: unknown) {
       return { success: false, error: (error as Error).message };
     }

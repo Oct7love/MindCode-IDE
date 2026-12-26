@@ -12,6 +12,7 @@ vi.mock("../../../shared/models/catalog", async (importOriginal) => ({
   isInlineCompletionAvailable: (): boolean => completionAvailable.value,
 }));
 
+import { useEditorSettings } from "../../../renderer/stores/useEditorSettings";
 import { SettingsView } from "../../../renderer/components/SettingsView";
 
 const COMPLETION_LABELS = ["代码补全", "补全模型", "补全延迟（毫秒）"];
@@ -20,6 +21,7 @@ const settings = { get: vi.fn(), set: vi.fn() };
 
 describe("SettingsView", () => {
   beforeEach(() => {
+    useEditorSettings.setState(useEditorSettings.getInitialState());
     completionAvailable.value = false;
     settings.get.mockReset().mockResolvedValue(undefined);
     settings.set.mockReset().mockResolvedValue(undefined);

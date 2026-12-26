@@ -95,6 +95,11 @@ export function parseGitStatus(stdout: string, prefix = ""): GitFileStatus[] {
       status,
       staged: code[0] !== " " && code[0] !== "?",
     };
+    // AM / MM 等同时有两份差异；放弃只应还原工作树，保留暂存版本。
+    if (file.staged && status !== "conflicted" && code[1] !== " ") {
+      file.status = stateOf(code[0]);
+      file.unstagedStatus = stateOf(code[1]);
+    }
     if (renamed) {
       // 旧路径在工作区里就同样换算；从工作区外移进来的保留相对仓库根的写法
       const original = unquoteGitPath(renamed[0]);

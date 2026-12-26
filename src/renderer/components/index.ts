@@ -45,9 +45,6 @@ export type { Task, TaskRun } from "./TaskRunner";
 export { FileTemplates } from "./FileTemplates";
 export type { FileTemplate } from "./FileTemplates";
 
-// Composer
-export { ComposerPanel } from "./ComposerPanel";
-
 // 状态栏
 export * from "./StatusBar";
 

@@ -199,6 +199,7 @@ body {
 .editor-content {
   flex: 1;
   display: flex;
+  flex-direction: column; /* 文件冲突提示条横在编辑器上方 */
   overflow: hidden;
   position: relative;
   background: var(--mc-bg-editor);

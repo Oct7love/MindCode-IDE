@@ -1,5 +1,5 @@
 /**
- * 源代码管理面板：分支、提交区、暂存 / 更改两组文件、AI 审查结果。
+ * 源代码管理面板：分支、提交区、暂存 / 更改两组文件、本地审查结果。
  * 操作仍然走 window.mindcode.git；每次改动仓库状态后通知文件树与状态栏刷新。
  */
 import React from "react";
@@ -16,6 +16,8 @@ vi.mock("../../../renderer/hooks/useGitStatus", async (importOriginal) => ({
   requestGitRefresh: gitRefresh.requestGitRefresh,
 }));
 
+import { useEditorSettings } from "../../../renderer/stores/useEditorSettings";
+import { useFileStore } from "../../../renderer/stores/useFileStore";
 import { GitPanel } from "../../../renderer/components/GitPanel";
 
 const WS = "/ws";
@@ -46,6 +48,8 @@ async function renderPanel(): Promise<HTMLElement> {
 }
 
 beforeEach(() => {
+  useEditorSettings.setState(useEditorSettings.getInitialState());
+  useFileStore.setState(useFileStore.getInitialState());
   for (const fn of Object.values(git)) fn.mockReset();
   git.isRepo.mockResolvedValue(ok(true));
   git.currentBranch.mockResolvedValue(ok("feature/login"));
@@ -91,9 +95,9 @@ describe("GitPanel", () => {
     expect(iconGlyphs(container.textContent ?? "")).toEqual([]);
   });
 
-  it("“AI 审查”和“提交”是并排的两个按钮；只有“提交”是主按钮", async () => {
+  it("“本地审查”和“提交”是并排的两个按钮；只有“提交”是主按钮", async () => {
     await renderPanel();
-    const reviewButton = screen.getByRole("button", { name: "AI 审查" });
+    const reviewButton = screen.getByRole("button", { name: "本地审查" });
     const commit = screen.getByRole("button", { name: "提交" });
     expect(reviewButton.parentElement).toBe(commit.parentElement);
     expect(reviewButton.classList.contains("mc-button--primary")).toBe(false);
@@ -123,12 +127,12 @@ describe("GitPanel", () => {
     expect(git.commit).toHaveBeenCalledTimes(1);
   });
 
-  it("没有暂存内容时“提交”和“AI 审查”都停用", async () => {
+  it("没有暂存内容时“提交”和“本地审查”都停用", async () => {
     git.status.mockResolvedValue(ok([CHANGED]));
     await renderPanel();
     fireEvent.change(screen.getByPlaceholderText("提交说明"), { target: { value: "x" } });
     expect((screen.getByRole("button", { name: "提交" }) as HTMLButtonElement).disabled).toBe(true);
-    expect((screen.getByRole("button", { name: "AI 审查" }) as HTMLButtonElement).disabled).toBe(
+    expect((screen.getByRole("button", { name: "本地审查" }) as HTMLButtonElement).disabled).toBe(
       true,
     );
   });
@@ -159,6 +163,47 @@ describe("GitPanel", () => {
     expect(await screen.findByText("暂存失败：index.lock 已存在")).toBeTruthy();
   });
 
+  it("已开启自动审查时，发现问题先询问，取消或审查失败都不提交", async () => {
+    useEditorSettings.setState({ "review.autoReview": true });
+    review.reviewStagedFiles.mockResolvedValue({
+      summary: { totalFiles: 1 },
+      issues: [{ id: "one", filePath: "src/app.ts", line: 1, title: "问题", severity: "warning" }],
+    });
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
+    await renderPanel();
+    fireEvent.change(screen.getByLabelText("提交说明"), { target: { value: "test" } });
+    fireEvent.click(screen.getByRole("button", { name: "提交" }));
+    await waitFor(() => expect(confirm).toHaveBeenCalled());
+    expect(git.commit).not.toHaveBeenCalled();
+    review.reviewStagedFiles.mockRejectedValueOnce(new Error("无法读取差异"));
+    fireEvent.click(screen.getByRole("button", { name: "提交" }));
+    await screen.findByText(/无法读取差异/);
+    expect(git.commit).not.toHaveBeenCalled();
+    confirm.mockReturnValue(true);
+    fireEvent.click(screen.getByRole("button", { name: "提交" }));
+    await waitFor(() => expect(git.commit).toHaveBeenCalledTimes(1));
+  });
+
+  it.each([false, true])("放弃后读盘并保留未保存编辑 dirty=%s", async (dirty) => {
+    const path = WS + "/" + CHANGED.path;
+    const store = useFileStore.getState();
+    store.openFile({ id: "a", name: "greet.ts", path, content: "old" });
+    if (dirty) store.updateFileContent("a", "mine");
+    vi.spyOn(window, "confirm").mockReturnValue(true);
+    const readFile = vi
+      .fn()
+      .mockResolvedValue({ success: true, data: "restored", encoding: "gbk" });
+    vi.stubGlobal("mindcode", { git, ai, dialog, fs: { readFile } });
+    await renderPanel();
+    fireEvent.click(screen.getByRole("button", { name: "放弃更改 greet.ts" }));
+    await waitFor(() => expect(readFile).toHaveBeenCalledWith(path));
+    expect(store.getActiveFile()).toMatchObject(
+      dirty
+        ? { content: "mine", isDirty: true, conflictDiskContent: "restored" }
+        : { content: "restored", encoding: "gbk", isDirty: false },
+    );
+  });
+
   it("放弃更改要先确认；未跟踪的文件没有这个按钮", async () => {
     const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
     await renderPanel();
@@ -170,7 +215,7 @@ describe("GitPanel", () => {
     await waitFor(() => expect(git.discard).toHaveBeenCalledWith(WS, "src/utils/greet.ts"));
   });
 
-  it("AI 审查：显示摘要与问题，可以修复；没有图标字形", async () => {
+  it("本地审查：显示摘要与问题，可以修复；没有图标字形", async () => {
     review.reviewStagedFiles.mockResolvedValue({
       issues: [
         {
@@ -189,8 +234,8 @@ describe("GitPanel", () => {
     });
     review.fixIssue.mockResolvedValue({ success: true });
     await renderPanel();
-    fireEvent.click(screen.getByRole("button", { name: "AI 审查" }));
-    const panel = await screen.findByRole("region", { name: "AI 代码审查" });
+    fireEvent.click(screen.getByRole("button", { name: "本地审查" }));
+    const panel = await screen.findByRole("region", { name: "本地代码审查" });
     expect(await within(panel).findByText("硬编码的密钥")).toBeTruthy();
     expect(within(panel).getByText("1 个文件")).toBeTruthy();
     expect(within(panel).getByText("1 个错误")).toBeTruthy();
@@ -204,8 +249,8 @@ describe("GitPanel", () => {
   it("审查出错时说明失败，而不是显示“没有发现问题”", async () => {
     review.reviewStagedFiles.mockRejectedValue(new Error("API Key 无效"));
     await renderPanel();
-    fireEvent.click(screen.getByRole("button", { name: "AI 审查" }));
-    const panel = await screen.findByRole("region", { name: "AI 代码审查" });
+    fireEvent.click(screen.getByRole("button", { name: "本地审查" }));
+    const panel = await screen.findByRole("region", { name: "本地代码审查" });
     expect(await within(panel).findByText("审查失败：API Key 无效")).toBeTruthy();
     expect(within(panel).queryByText("没有发现问题")).toBeNull();
   });

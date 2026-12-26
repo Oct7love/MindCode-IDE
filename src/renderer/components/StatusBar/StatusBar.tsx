@@ -6,6 +6,7 @@ import type { GitSummary } from "../../hooks/useGitStatus";
 import { EncodingPicker } from "../EncodingPicker";
 import { LSPStatus } from "../LSP";
 import { McIcons } from "../McIcons";
+import { saveSetting, useEditorSettings } from "../../stores/useEditorSettings";
 import { useIndexStore } from "../../services/indexService";
 import "./StatusBar.css";
 
@@ -18,22 +19,17 @@ interface StatusBarProps {
   git: GitSummary;
 }
 
-interface IndentSettings {
-  type: "spaces" | "tabs";
-  size: number;
-}
-
 const PLAIN_TEXT = "纯文本";
 
 // 索引状态指示器
 const IndexStatusIndicator: React.FC = () => {
-  const { status, indexedFiles, totalFiles } = useIndexStore();
+  const { status, indexedFiles, totalFiles, error } = useIndexStore();
   if (status === "idle") return null;
 
   const labels: Record<string, string> = {
     scanning: "扫描文件…",
     indexing: `索引中 ${indexedFiles}/${totalFiles}`,
-    complete: `已索引 ${totalFiles} 个文件`,
+    complete: `已索引 ${indexedFiles} 个文件`,
     error: "索引失败",
   };
   const label = labels[status] ?? "";
@@ -42,7 +38,7 @@ const IndexStatusIndicator: React.FC = () => {
   return (
     <span
       className={`status-item status-index status-index--${status}`}
-      title={`代码索引：${label}`}
+      title={error || `代码索引：${label}`}
     >
       {status === "error" ? <McIcons.Warning size={12} /> : <span className="status-dot" />}
       <span>{label}</span>
@@ -62,13 +58,16 @@ export const StatusBar: React.FC<StatusBarProps> = ({
   onLanguageChange,
   git,
 }) => {
-  const { setFileEncoding } = useFileStore();
+  const { setFileEncoding, reopenWithEncoding } = useFileStore();
   const errors = useMarkerStore((state) => state.errors);
   const warnings = useMarkerStore((state) => state.warnings);
   const aiBusy = useAIStore((state) => state.isLoading);
   const [showIndentPicker, setShowIndentPicker] = useState(false);
   const [showLangPicker, setShowLangPicker] = useState(false);
-  const [indent, setIndent] = useState<IndentSettings>({ type: "spaces", size: 2 });
+  const indent = {
+    type: useEditorSettings((s) => s["editor.insertSpaces"]) ? "spaces" : "tabs",
+    size: useEditorSettings((s) => s["editor.tabSize"]),
+  };
   const [langFilter, setLangFilter] = useState("");
   const indentRef = useRef<HTMLDivElement>(null);
   const langRef = useRef<HTMLDivElement>(null);
@@ -173,13 +172,13 @@ export const StatusBar: React.FC<StatusBarProps> = ({
                 <div className="picker-options">
                   <button
                     className={indent.type === "spaces" ? "active" : ""}
-                    onClick={() => setIndent({ ...indent, type: "spaces" })}
+                    onClick={() => saveSetting("editor.insertSpaces", true)}
                   >
                     空格
                   </button>
                   <button
                     className={indent.type === "tabs" ? "active" : ""}
-                    onClick={() => setIndent({ ...indent, type: "tabs" })}
+                    onClick={() => saveSetting("editor.insertSpaces", false)}
                   >
                     制表符
                   </button>
@@ -192,7 +191,7 @@ export const StatusBar: React.FC<StatusBarProps> = ({
                     <button
                       key={size}
                       className={indent.size === size ? "active" : ""}
-                      onClick={() => setIndent({ ...indent, size })}
+                      onClick={() => saveSetting("editor.tabSize", size)}
                     >
                       {size}
                     </button>
@@ -205,6 +204,12 @@ export const StatusBar: React.FC<StatusBarProps> = ({
 
         {/* 编码选择器 */}
         <EncodingPicker
+          key={activeFile?.id}
+          onReopen={
+            activeFile && !activeFile.isPreview && !activeFile.isUntitled
+              ? (enc) => reopenWithEncoding(activeFile.id, enc)
+              : undefined
+          }
           currentEncoding={activeFile?.encoding || "utf8"}
           onSelect={(enc) => activeFile && setFileEncoding(activeFile.id, enc)}
         />

@@ -178,7 +178,14 @@ export function registerGitHandlers(ctx: IPCContext): void {
     "git:diff",
     guarded<"git:diff">(async (_event, workspacePath, filePath, staged) => {
       try {
-        const args = staged ? ["diff", "--cached", filePath] : ["diff", filePath];
+        const args = [
+          "--literal-pathspecs",
+          "diff",
+          "--no-color",
+          ...(staged ? ["--cached"] : []),
+          "--",
+          filePath,
+        ];
         const { stdout } = await execGit(args, workspacePath);
         return { success: true, data: stdout };
       } catch (error: unknown) {
@@ -245,7 +252,7 @@ export function registerGitHandlers(ctx: IPCContext): void {
     "git:discard",
     guarded<"git:discard">(async (_event, workspacePath, filePath) => {
       try {
-        await execGit(["checkout", "--", filePath], workspacePath);
+        await execGit(["--literal-pathspecs", "checkout", "--", filePath], workspacePath);
         return { success: true };
       } catch (error: unknown) {
         return { success: false, error: (error as Error).message };

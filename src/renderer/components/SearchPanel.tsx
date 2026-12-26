@@ -209,13 +209,13 @@ export const SearchPanel: React.FC<Props> = ({ workspacePath, onOpenFile }) => {
       const next = readRes.data.replace(toRegExp(searchedQuery, caseSensitive), () => replaceText);
       if (next === readRes.data) return true;
       // 解码时已经丢了字符（编码没认对）：写回去会毁掉原文件
-      if (readRes.data.includes("\uFFFD")) return false;
+      if (readRes.lossless === false || readRes.data.includes("\uFFFD")) return false;
       const writeRes = await fs.writeFile(filePath, next, readRes.encoding as EncodingId);
       if (!writeRes?.success) return false;
       // 开着的标签直接换成新内容，否则之后一保存就把替换结果盖回去
       const store = useFileStore.getState();
       const tab = store.openFiles.find((f) => f.path === filePath && !f.isPreview);
-      if (tab && !tab.isDirty) store.reloadFromDisk(tab.id, next);
+      if (tab && !tab.isDirty) store.reloadFromDisk(tab.id, next, readRes.encoding);
       return true;
     },
     [searchedQuery, replaceText, caseSensitive],
