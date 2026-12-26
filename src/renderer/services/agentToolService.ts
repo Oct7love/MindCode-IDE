@@ -9,7 +9,7 @@
  * 5. 智能重试 - 临时失败自动重试
  */
 
-import { resolveWorkspacePath } from "../utils/paths";
+import { pathSegments, resolveWorkspacePath } from "../utils/paths";
 import { isToolCallBlocked } from "../../core/ai/tools/schemas";
 import { getLSPClient } from "../../core/lsp/client";
 import type { DocumentSymbol } from "../../core/lsp/types";
@@ -260,6 +260,10 @@ export class AgentToolService {
     const fs = window.mindcode?.fs;
     const above = (p: string): string => p.replace(/[/\\][^/\\]*$/, "");
     const folder = above(path);
+    // 带 .. 的不建：经过还不存在的目录时，主进程校验的位置和系统真正走到的可能不是同一处
+    if (pathSegments(path).includes("..")) {
+      return { success: false, error: `文件夹不存在：${folder}` };
+    }
     for (let at = folder; at; at = above(at)) {
       const found = await fs?.exists?.(at);
       if (!found?.success) return { success: false, error: found?.error ?? "写入失败" };

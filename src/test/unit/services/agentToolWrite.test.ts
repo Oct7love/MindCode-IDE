@@ -99,6 +99,15 @@ describe("新文件", () => {
     expect(disk).toEqual({});
   });
 
+  it.each(["missing/../linked/new/b.ts", "a\\..\\linked\\new\\b.ts"])(
+    "路径里带 .. 时不自动建文件夹：校验的位置和真正走到的位置可能不是同一处（%s）",
+    async (path) => {
+      expect(await write("x\n", path)).toMatchObject({ success: false });
+      expect(createFolder).not.toHaveBeenCalled();
+      expect(disk).toEqual({});
+    },
+  );
+
   it("别的原因写不进去时照实报错，不去建文件夹", async () => {
     writeFile.mockResolvedValue({ success: false, error: "Access denied" });
     expect(await write("x\n", "../b.ts")).toMatchObject({ success: false, error: "Access denied" });
