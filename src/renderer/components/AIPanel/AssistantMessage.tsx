@@ -4,6 +4,7 @@
  */
 import React, { memo, useState, useCallback, useRef, useEffect } from "react";
 import { MarkdownRenderer } from "../MarkdownRenderer";
+import { ApplyCode, type ApplyRequest } from "./ApplyCode";
 import type { ToolConfirm } from "./ToolConfirmCard";
 import { ToolTrail } from "./ToolTrail";
 import { STOPPED } from "./toolSteps";
@@ -96,19 +97,11 @@ export const AssistantMessage: React.FC<AssistantMessageProps> = memo(
     }>({ isOpen: false, position: { x: 0, y: 0 } });
     const [showFeedback, setShowFeedback] = useState(false);
     const [feedbackMessage, setFeedbackMessage] = useState("");
-    const [_isApplying, setIsApplying] = useState(false);
 
     const messageRef = useRef<HTMLDivElement>(null);
 
     // useFileStore 只调用一次，获取所有需要的方法
-    const {
-      workspaceRoot,
-      openFile,
-      updateFileContent,
-      getActiveFile,
-      openFiles,
-      openPreviewFile,
-    } = useFileStore();
+    const { workspaceRoot, getActiveFile, openPreviewFile } = useFileStore();
 
     // 是不是报错由引擎标记（message.isError）。正常回复也可能以“Error:”开头，不能靠前缀猜；
     // 只有以前保存的、没有这个字段的消息才退回按前缀判断。
@@ -128,98 +121,35 @@ export const AssistantMessage: React.FC<AssistantMessageProps> = memo(
     const stoppedAtStep = !bodyText && toolCalls.at(-1)?.error === STOPPED;
     const thinkingNow = Boolean(thinkingText) || isThinking;
 
-    // Apply 代码回调 - 流式输出中也可应用（超越 Cursor 的体验）
+    /** 点了代码块的“应用”：先看差异再决定写不写（见 ApplyCode） */
+    const [applyRequest, setApplyRequest] = useState<ApplyRequest | null>(null);
+    const applyRef = useRef<ApplyRequest | null>(null);
+
+    // 返回有没有写进去；同一条回复里再点另一段时，上一段就不写了
     const handleApplyCode = useCallback(
-      async (code: string, language: string) => {
-        console.log("[ApplyCode] Starting apply, language:", language);
-        setIsApplying(true);
+      (code: string, language: string): Promise<boolean> => {
+        const content = cleanCodeForApply(code);
+        // 没写明是哪个文件时用当前打开的文件，再没有就新建一个
+        const active = getActiveFile();
+        const path =
+          detectFilePath(code, language, message.content) ??
+          (active && !active.isPreview ? active.path : null) ??
+          `untitled-${Date.now()}.${getExtensionForLanguage(language)}`;
 
-        try {
-          // 1. 清理代码
-          const cleanedCode = cleanCodeForApply(code);
-
-          // 2. 检测文件路径
-          let targetPath = detectFilePath(code, language, message.content);
-          console.log("[ApplyCode] Detected path:", targetPath);
-
-          // 3. 如果没有路径，尝试使用当前活动文件
-          if (!targetPath) {
-            const activeFile = getActiveFile();
-            if (activeFile && !activeFile.path.includes("[Preview]")) {
-              targetPath = activeFile.path;
-              console.log("[ApplyCode] Using active file:", targetPath);
-            }
-          }
-
-          // 4. 如果还是没有，生成新文件路径
-          if (!targetPath) {
-            const ext = getExtensionForLanguage(language);
-            targetPath = `untitled-${Date.now()}.${ext}`;
-            console.log("[ApplyCode] Generated new path:", targetPath);
-          }
-
-          const fileName = targetPath.split(/[/\\]/).pop() || "untitled";
-
-          // 5. 如果有工作区，尝试写入文件
-          if (workspaceRoot && window.mindcode?.fs?.writeFile) {
-            // 构建完整路径
-            const fullPath =
-              targetPath.startsWith("/") || targetPath.match(/^[a-zA-Z]:/)
-                ? targetPath
-                : `${workspaceRoot}/${targetPath}`;
-
-            console.log("[ApplyCode] Writing to:", fullPath);
-            const result = await window.mindcode.fs.writeFile(fullPath, cleanedCode);
-
-            if (result.success) {
-              // 检查文件是否已打开
-              const existingFile = openFiles.find((f) => f.path === fullPath);
-              if (existingFile) {
-                updateFileContent(existingFile.id, cleanedCode);
-              }
-
-              openFile({
-                id: existingFile?.id || `file_${Date.now()}`,
-                path: fullPath,
-                name: fileName,
-                content: cleanedCode,
-                language: language,
-                isDirty: false,
-              });
-
-              setFeedbackMessage(`已应用到 ${fileName}`);
-              setShowFeedback(true);
-              console.log("[ApplyCode] Applied to file:", fullPath);
-              return;
-            } else {
-              console.warn("[ApplyCode] Write failed:", result.error);
-            }
-          }
-
-          // 6. 没有工作区或写入失败，使用预览模式打开
-          console.log("[ApplyCode] Using preview mode");
-          openPreviewFile(targetPath, cleanedCode, "ai", language);
-
-          setFeedbackMessage(`已在编辑器中打开`);
+        applyRef.current?.settle(false);
+        if (!workspaceRoot) {
+          openPreviewFile(path, content, "ai", language);
+          setFeedbackMessage("已在编辑器中打开");
           setShowFeedback(true);
-        } catch (err: unknown) {
-          console.error("[ApplyCode] Error:", err);
-          setFeedbackMessage("应用失败: " + (err instanceof Error ? err.message : "未知错误"));
-          setShowFeedback(true);
-        } finally {
-          setIsApplying(false);
+          return Promise.resolve(false);
         }
+        return new Promise((settle) => {
+          const request = { id: (applyRef.current?.id ?? 0) + 1, path, content, settle };
+          applyRef.current = request;
+          setApplyRequest(request);
+        });
       },
-      [
-        message.isStreaming,
-        message.content,
-        workspaceRoot,
-        getActiveFile,
-        openFile,
-        openFiles,
-        updateFileContent,
-        openPreviewFile,
-      ],
+      [message.content, workspaceRoot, getActiveFile, openPreviewFile],
     );
 
     // 点击代码预览 - 在编辑器中显示代码（不写入文件）
@@ -441,6 +371,15 @@ export const AssistantMessage: React.FC<AssistantMessageProps> = memo(
                     />
                     {message.isStreaming && <span className="streaming-cursor" />}
                   </div>
+                </div>
+              )}
+              {applyRequest && (
+                <div className="message-process message-apply">
+                  <ApplyCode
+                    key={applyRequest.id}
+                    request={applyRequest}
+                    onCancel={() => setApplyRequest(null)}
+                  />
                 </div>
               )}
               {wasInterrupted && !stoppedAtStep && (

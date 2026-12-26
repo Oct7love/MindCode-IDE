@@ -179,21 +179,11 @@ ol.md-list {
 
 .code-block-btn--accept.applying {
   opacity: 0.7;
-  cursor: wait;
-}
-
-.code-block-btn svg.spin {
-  animation: code-block-spin 1s linear infinite;
+  cursor: default;
 }
 
 .code-block-toggle svg.flip {
   transform: rotate(180deg);
-}
-
-@keyframes code-block-spin {
-  to {
-    transform: rotate(360deg);
-  }
 }
 
 .code-block-applied-badge {

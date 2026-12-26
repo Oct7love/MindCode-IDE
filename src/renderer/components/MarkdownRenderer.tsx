@@ -13,7 +13,8 @@ interface CodeBlockProps {
   filename?: string;
   maxLines?: number;
   onCopy?: () => void;
-  onApply?: () => void; // Accept - 应用代码（写入文件）
+  /** 应用代码（写入文件）；返回 false 表示没写进去 */
+  onApply?: () => void | boolean | Promise<boolean>;
   onPreview?: () => void; // 点击代码 - 预览代码（在编辑器中显示）
   onOpenInEditor?: (code: string, language: string, filename?: string) => void; // Phase 2: 在编辑器中打开
 }
@@ -661,7 +662,7 @@ export const CodeBlock: React.FC<CodeBlockProps> = memo(
       if (onApply && !applying) {
         setApplying(true);
         try {
-          await onApply();
+          if ((await onApply()) === false) return;
           setApplied(true);
           setTimeout(() => setApplied(false), 2000);
         } finally {
@@ -691,12 +692,8 @@ export const CodeBlock: React.FC<CodeBlockProps> = memo(
                 title="把这段代码写入文件"
                 disabled={applying}
               >
-                {applying ? (
-                  <McIcons.Refresh size={13} className="spin" />
-                ) : (
-                  <McIcons.Insert size={13} />
-                )}
-                <span>{applying ? "应用中…" : "应用"}</span>
+                <McIcons.Insert size={13} />
+                <span>{applying ? "等待确认" : "应用"}</span>
               </button>
             )}
             {/* Copy 按钮 */}
@@ -1006,7 +1003,8 @@ const renderTable = (content: string): React.ReactNode => {
 
 interface MarkdownProps {
   content: string;
-  onApplyCode?: (code: string, language: string) => void; // Accept - 应用代码
+  /** 应用代码；返回 false 表示没写进去 */
+  onApplyCode?: (code: string, language: string) => void | boolean | Promise<boolean>;
   onPreviewCode?: (code: string, language: string) => void; // 点击代码 - 预览
   onOpenInEditor?: (code: string, language: string, filename?: string) => void; // Phase 2
 }

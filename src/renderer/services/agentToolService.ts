@@ -258,7 +258,11 @@ export class AgentToolService {
    */
   private async makeFolderFor(path: string): Promise<ToolResult> {
     const fs = window.mindcode?.fs;
-    const above = (p: string): string => p.replace(/[/\\][^/\\]*$/, "");
+    /** 上一级目录，到顶时是空串 */
+    const above = (p: string): string => {
+      const name = pathSegments(p).pop() ?? "";
+      return p.slice(0, Math.max(0, p.length - name.length - 1));
+    };
     const folder = above(path);
     // 带 .. 的不建：经过还不存在的目录时，主进程校验的位置和系统真正走到的可能不是同一处
     if (pathSegments(path).includes("..")) {

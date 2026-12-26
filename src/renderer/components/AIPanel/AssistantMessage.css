@@ -49,6 +49,11 @@
   margin-bottom: var(--mc-space-1);
 }
 
+/* 点了代码块的“应用”之后，确认卡片接在正文后面 */
+.assistant-message .message-apply {
+  margin-top: var(--mc-space-3);
+}
+
 /* 报错（含拒答说明）：第一行是原因，第二行是供应商与模型 */
 .message-error {
   display: flex;
