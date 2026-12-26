@@ -7,6 +7,7 @@
 import { useCallback, useRef, useEffect } from "react";
 import { contextRefs } from "../contextRefs";
 import { splitThinking } from "../replyText";
+import { toolLabel } from "../aiIcons";
 import { CONFIRMED_TOOLS, REJECTED, STOPPED } from "../toolSteps";
 import { createNamedLogger } from "../../../utils/logger";
 import type { Message } from "../../../stores";
@@ -1129,7 +1130,7 @@ ${thinkingProtocol}`;
             };
             // 模型可能点名一个没给它的工具（例如读到的文件里藏着指令）：没给的一律不执行
             if (!tools.some((tool) => tool.name === call.name)) {
-              refuse(`当前模式没有提供这个工具：${call.name}`);
+              refuse(`当前模式不能使用“${toolLabel(call.name)}”`);
               continue;
             }
             if (CONFIRMED_TOOLS.includes(call.name)) {

@@ -181,7 +181,8 @@ describe("哪些调用能执行", () => {
     expect(writeFile).not.toHaveBeenCalled();
     expect(execute).not.toHaveBeenCalled();
     expect(last("A").toolCalls?.[0]).toMatchObject({ status: "failed" });
-    expect(last("A").toolCalls?.[0].error).toContain("当前模式");
+    // 给人看的说法，不露出内部的工具名
+    expect(last("A").toolCalls?.[0].error).toMatch(/^当前模式不能使用“(写入文件|终端)”$/);
   });
 
   it.each(["agent", "debug"] as const)("%s 模式执行命令前先问用户", async (mode) => {
