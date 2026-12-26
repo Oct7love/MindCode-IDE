@@ -393,6 +393,29 @@ describe("多轮工具调用", () => {
   });
 });
 
+describe("结构化思考模式", () => {
+  it("分几次收到的内容合起来解析：过程中显示已有的部分，收完后正文是最终答案", async () => {
+    useAIStore.setState({ useThinkingUIMode: true });
+    const hook = setup(false);
+    await send(hook, "问");
+    const reply = JSON.stringify({
+      ui: { title: "Done", mode: "done", model: "m", language: "zh", time_ms: 1 },
+      thought_summary: ["先看题目"],
+      trace: [],
+      final_answer: "答案是 42。",
+    });
+    const cut = reply.indexOf("42");
+    act(() => streams[0].cb.onToken(reply.slice(0, cut)));
+    expect(useAIStore.getState().thinkingUIData?.final_answer).toBe("答案是 ");
+    await act(async () => {
+      streams[0].cb.onToken(reply.slice(cut));
+      streams[0].cb.onComplete(reply);
+    });
+    expect(last("A").content).toBe("答案是 42。");
+    expect(last("A").thinkingUI?.thought_summary).toEqual(["先看题目"]);
+  });
+});
+
 describe("发给模型的历史", () => {
   it("正文为空的旧回复不发：供应商会拒收空消息，整个对话就再也发不出去", async () => {
     const sent: { role: string; content: string }[][] = [];
