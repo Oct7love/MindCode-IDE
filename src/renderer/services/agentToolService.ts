@@ -253,6 +253,22 @@ export class AgentToolService {
   }
 
   /**
+   * 新文件要放的文件夹还没有：建好它。先往上找到已经有的那一层，确认它真的在工作区里——
+   * 它可能是指到外面的符号链接，而主进程只对存在的路径解析真实位置，直接建就会建到外面去。
+   */
+  private async makeFolderFor(path: string): Promise<ToolResult> {
+    const fs = window.mindcode?.fs;
+    const above = (p: string): string => p.replace(/[/\\][^/\\]*$/, "");
+    const folder = above(path);
+    for (let at = folder; at; at = above(at)) {
+      const found = await fs?.exists?.(at);
+      if (!found?.success) return { success: false, error: found?.error ?? "写入失败" };
+      if (found.data) return (await fs?.createFolder?.(folder)) ?? { success: false };
+    }
+    return { success: false, error: "写入失败" };
+  }
+
+  /**
    * 写文件。换行符和编码跟着原来的文件走：模型写出来的都是 \n 和 UTF-8，照写回去，Windows 换行或
    * GBK 的文件会整份变样，而确认时用户看到的只是其中几行改动。
    */
@@ -265,9 +281,8 @@ export class AgentToolService {
     if (!original) {
       const result = await this.put(path, content);
       if (result.success || !/ENOENT/.test(result.error ?? "")) return result;
-      // 要放的文件夹还没有：建好再写
-      await window.mindcode?.fs?.createFolder?.(path.replace(/[/\\][^/\\]*$/, ""));
-      return this.put(path, content);
+      const folder = await this.makeFolderFor(path);
+      return folder.success ? this.put(path, content) : folder;
     }
 
     const { originalContent, encoding } = original;

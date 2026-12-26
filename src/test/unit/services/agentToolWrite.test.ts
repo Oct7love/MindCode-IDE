@@ -7,6 +7,8 @@ let disk: Record<string, { data: string; encoding?: string }> = {};
 const writeFile = vi.fn();
 const createFolder = vi.fn();
 let folders: Set<string>;
+/** 名字在项目里、真实位置在外面的文件夹（符号链接）：主进程按真实位置判断，会拒绝 */
+let outside: Set<string>;
 
 const write = (content: string, path = "src/a.ts"): ReturnType<typeof agentToolService.execute> =>
   agentToolService.execute("workspace_writeFile", { path, content });
@@ -15,6 +17,7 @@ const FILE = "/ws/src/a.ts";
 beforeEach(() => {
   disk = {};
   folders = new Set(["/ws", "/ws/src"]);
+  outside = new Set();
   writeFile
     .mockReset()
     .mockImplementation(async (path: string, data: string, encoding = "utf8") => {
@@ -36,6 +39,10 @@ beforeEach(() => {
         path in disk ? { success: true, ...disk[path] } : { success: false, error: "ENOENT" },
       writeFile,
       createFolder,
+      exists: async (path: string) =>
+        outside.has(path)
+          ? { success: false, error: "Access denied: path is not in the allowed scope" }
+          : { success: true, data: folders.has(path) || path in disk },
     },
   });
   agentToolService.getCheckpoints().forEach((cp) => agentToolService.confirmCheckpoint(cp.id));
@@ -81,6 +88,15 @@ describe("新文件", () => {
     expect(await write("x\n", "src/new/deep/b.ts")).toMatchObject({ success: true });
     expect(createFolder).toHaveBeenCalledWith("/ws/src/new/deep");
     expect(disk["/ws/src/new/deep/b.ts"].data).toBe("x\n");
+  });
+
+  it("上级文件夹其实指到项目外面时不建也不写：主进程对还不存在的路径不会解析符号链接", async () => {
+    outside.add("/ws/linked");
+    const result = await write("x\n", "linked/new/b.ts");
+    expect(result).toMatchObject({ success: false });
+    expect(result.error).toContain("Access denied");
+    expect(createFolder).not.toHaveBeenCalled();
+    expect(disk).toEqual({});
   });
 
   it("别的原因写不进去时照实报错，不去建文件夹", async () => {
