@@ -33,6 +33,12 @@ function renderMessage(extra: Partial<Message> = {}): HTMLElement {
 describe("AssistantMessage", () => {
   afterEach(cleanup);
 
+  it("中断时同时显示半截正文和错误提示", () => {
+    renderMessage({ content: "错误：这里是正文", isError: true, streamError: "错误: 连接中断" });
+    expect(screen.getByTestId("md").textContent).toBe("错误：这里是正文");
+    expect(screen.getByRole("alert").textContent).toContain("连接中断");
+  });
+
   it("没有角色标签，正文不套卡片", () => {
     const container = renderMessage();
     expect(container.textContent).not.toContain("Assistant");

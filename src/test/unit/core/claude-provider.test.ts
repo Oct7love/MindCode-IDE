@@ -53,6 +53,7 @@ function fakeResponse(): EventEmitter & { destroy: (e?: Error) => void; destroye
 async function runStream(
   events: object[],
   method: "chatStream" | "chatWithTools",
+  input = messages,
 ): Promise<StreamResult> {
   const provider = newProvider();
   const res = fakeResponse();
@@ -70,8 +71,8 @@ async function runStream(
       out.error = e;
     },
   };
-  if (method === "chatStream") await provider.chatStream(messages, callbacks);
-  else await provider.chatWithTools(messages, [tool], callbacks);
+  if (method === "chatStream") await provider.chatStream(input, callbacks);
+  else await provider.chatWithTools(input, [tool], callbacks);
   out.body = JSON.parse(request.mock.calls[0][0]) as Record<string, unknown>;
   for (const e of events) {
     if (res.destroyed) break;
@@ -83,7 +84,7 @@ async function runStream(
 
 /** 响应体不是 SSE（如中转站用 200 返回一段 JSON 报错）时的原始分片 */
 async function runRaw(
-  chunks: string[],
+  chunks: (string | Buffer)[],
   method: "chatStream" | "chatWithTools",
 ): Promise<StreamResult> {
   const provider = newProvider();
@@ -102,7 +103,7 @@ async function runRaw(
   };
   if (method === "chatStream") await provider.chatStream(messages, callbacks);
   else await provider.chatWithTools(messages, [tool], callbacks);
-  for (const c of chunks) res.emit("data", Buffer.from(c));
+  for (const c of chunks) res.emit("data", typeof c === "string" ? Buffer.from(c) : c);
   res.emit("end");
   return out;
 }
@@ -150,6 +151,36 @@ describe("ClaudeProvider 请求体", () => {
 });
 
 describe("ClaudeProvider 流式响应", () => {
+  for (const method of ["chatStream", "chatWithTools"] as const) {
+    it(method + " 在多字节字符中间分块时保留中文与 emoji", async () => {
+      const bytes = Buffer.from(
+        'data: {"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"你好😀"}}\n\ndata: {"type":"message_delta","delta":{"stop_reason":"end_turn"}}\n\ndata: {"type":"message_stop"}\n\n',
+      );
+      const r = await runRaw(
+        Array.from(bytes, (byte) => Buffer.from([byte])),
+        method,
+      );
+      expect(r.error).toBeUndefined();
+      expect(r.tokens.join("")).toBe("你好😀");
+      expect(r.completed).toBe("你好😀");
+    });
+
+    it(method + " 图文消息使用 Anthropic 的 text 字段", async () => {
+      const r = await runStream([{ type: "message_stop" }], method, [
+        { role: "user", content: "看图", images: [{ mimeType: "image/png", data: "YWJj" }] },
+      ]);
+      expect(r.body.messages).toEqual([
+        {
+          role: "user",
+          content: [
+            { type: "image", source: { type: "base64", media_type: "image/png", data: "YWJj" } },
+            { type: "text", text: "看图" },
+          ],
+        },
+      ]);
+    });
+  }
+
   it("先来思考块再来正文：只把正文交给调用方", async () => {
     const r = await runStream(thinkingThenText, "chatStream");
     expect(r.tokens.join("")).toBe("你好");

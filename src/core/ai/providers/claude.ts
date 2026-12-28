@@ -11,6 +11,7 @@ import type {
 import { DEFAULT_BASE_URLS } from "../config";
 import { MODEL_CATALOG } from "../../../shared/models/catalog";
 import { replyEndError } from "./reply-end";
+import { StringDecoder } from "node:string_decoder";
 import * as http from "http";
 import * as https from "https";
 
@@ -52,6 +53,23 @@ function streamEventError(parsed: {
 }): Error | null {
   if (parsed.type !== "error") return null;
   return new Error(`${parsed.error?.type || "error"}: ${parsed.error?.message || "stream error"}`);
+}
+
+type ClaudeBlock =
+  | { type: "text"; text: string }
+  | { type: "image"; source: { type: "base64"; media_type: string; data: string } };
+
+function claudeContent(message: ChatMessage): string | ClaudeBlock[] {
+  if (message.role !== "user" || !message.images?.length) return message.content;
+  return [
+    ...message.images.map(
+      ({ mimeType, data }): ClaudeBlock => ({
+        type: "image",
+        source: { type: "base64", media_type: mimeType, data },
+      }),
+    ),
+    { type: "text", text: message.content || "请描述这张图片" },
+  ];
 }
 
 export class ClaudeProvider extends BaseAIProvider {
@@ -111,6 +129,7 @@ export class ClaudeProvider extends BaseAIProvider {
       const req = lib.request(options, (res) => {
         if (stream) {
           if (res.statusCode !== 200) {
+            res.setEncoding("utf8");
             let errorData = "";
             res.on("data", (chunk) => (errorData += chunk));
             res.on("end", () => resolve({ error: `API Error ${res.statusCode}: ${errorData}` }));
@@ -118,10 +137,11 @@ export class ClaudeProvider extends BaseAIProvider {
             resolve({ stream: res });
           }
         } else {
+          res.setEncoding("utf8");
           let data = "";
           let totalBytes = 0;
           res.on("data", (chunk) => {
-            totalBytes += chunk.length;
+            totalBytes += Buffer.byteLength(chunk);
             if (totalBytes > MAX_RESPONSE_BYTES) {
               res.destroy(new Error("Response exceeded 10MB limit"));
               return;
@@ -167,7 +187,7 @@ export class ClaudeProvider extends BaseAIProvider {
       model: this.getModel(),
       max_tokens: this.getMaxTokens(),
       system: systemMessage?.content,
-      messages: chatMessages.map((m) => ({ role: m.role, content: m.content })),
+      messages: chatMessages.map((m) => ({ role: m.role, content: claudeContent(m) })),
     });
 
     const result = await this.request(body, false);
@@ -192,7 +212,7 @@ export class ClaudeProvider extends BaseAIProvider {
       max_tokens: this.getMaxTokens(),
       stream: true,
       system: systemMessage?.content,
-      messages: chatMessages.map((m) => ({ role: m.role, content: m.content })),
+      messages: chatMessages.map((m) => ({ role: m.role, content: claudeContent(m) })),
     });
 
     let fullText = "";
@@ -209,6 +229,7 @@ export class ClaudeProvider extends BaseAIProvider {
       }
 
       const res = result.stream!;
+      const decoder = new StringDecoder("utf8");
       let buffer = "";
       let totalBytes = 0;
 
@@ -231,8 +252,10 @@ export class ClaudeProvider extends BaseAIProvider {
           return;
         }
 
-        if (!sawEvent && rawHead.length < RAW_HEAD_CHARS) rawHead += chunk.toString();
-        buffer += chunk.toString();
+        const decoded = decoder.write(chunk);
+        if (!sawEvent && rawHead.length < RAW_HEAD_CHARS)
+          rawHead += decoded.slice(0, RAW_HEAD_CHARS - rawHead.length);
+        buffer += decoded;
         const lines = buffer.split("\n");
         buffer = lines.pop() || "";
 
@@ -328,7 +351,7 @@ export class ClaudeProvider extends BaseAIProvider {
               input: tc.arguments,
             })),
           };
-        return { role: m.role as "user" | "assistant", content: m.content };
+        return { role: m.role as "user" | "assistant", content: claudeContent(m) };
       });
     const claudeTools = tools.map((t) => ({
       name: t.name,
@@ -358,6 +381,7 @@ export class ClaudeProvider extends BaseAIProvider {
         return;
       }
       const res = result.stream!;
+      const decoder = new StringDecoder("utf8");
       let buffer = "";
       let totalBytes = 0;
       let idleTimer = setTimeout(() => {
@@ -376,8 +400,10 @@ export class ClaudeProvider extends BaseAIProvider {
           return;
         }
 
-        if (!sawEvent && rawHead.length < RAW_HEAD_CHARS) rawHead += chunk.toString();
-        buffer += chunk.toString();
+        const decoded = decoder.write(chunk);
+        if (!sawEvent && rawHead.length < RAW_HEAD_CHARS)
+          rawHead += decoded.slice(0, RAW_HEAD_CHARS - rawHead.length);
+        buffer += decoded;
         const lines = buffer.split("\n");
         buffer = lines.pop() || "";
         for (const line of lines) {

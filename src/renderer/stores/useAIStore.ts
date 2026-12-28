@@ -93,6 +93,8 @@ export interface Message {
   fileChanges?: FileChange[]; // 多文件编辑变更
   /** 这条助手消息是不是一条报错。由引擎写入；以前保存的消息没有这个字段，界面对它们退回按“错误:”前缀判断 */
   isError?: boolean;
+  /** 已收到的正文保留在 content，断流原因单独展示。 */
+  streamError?: string;
 }
 
 export interface Conversation {
@@ -123,6 +125,7 @@ export interface AgentStep {
 }
 
 export interface QueuedMessage {
+  images?: ImageAttachment[];
   id: string;
   content: string;
   contexts: ContextItem[];
@@ -199,7 +202,12 @@ interface AIActions {
   updateAgentStep: (stepId: string, status: AgentStep["status"]) => void;
   setDebugInfo: (info: AIState["debugInfo"]) => void;
   // 消息队列相关
-  enqueueMessage: (content: string, contexts: ContextItem[], mode: AIMode) => void;
+  enqueueMessage: (
+    content: string,
+    contexts: ContextItem[],
+    mode: AIMode,
+    images?: ImageAttachment[],
+  ) => void;
   dequeueMessage: () => QueuedMessage | undefined;
   clearMessageQueue: () => void;
   setProcessingQueue: (processing: boolean) => void;
@@ -478,7 +486,7 @@ export const useAIStore = create<AIState & AIActions>((set, get) => {
     setDebugInfo: (debugInfo) => set({ debugInfo }),
 
     // 消息队列相关
-    enqueueMessage: (content, contexts, mode) =>
+    enqueueMessage: (content, contexts, mode, images) =>
       set((state) => ({
         messageQueue: [
           ...state.messageQueue,
@@ -486,6 +494,7 @@ export const useAIStore = create<AIState & AIActions>((set, get) => {
             id: `q_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
             content,
             contexts: [...contexts],
+            images,
             mode,
             timestamp: new Date(),
           },

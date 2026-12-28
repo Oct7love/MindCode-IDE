@@ -26,7 +26,7 @@ import {
   buildThinkingUserPrompt,
   parseThinkingOutput,
 } from "../../../../core/ai/thinking-prompt";
-import type { ToolCallInfo } from "@shared/types/ai";
+import type { ChatMessage, ToolCallInfo } from "@shared/types/ai";
 import { agentToolService } from "../../../services/agentToolService";
 import { collectCodebaseContext, formatCodebaseContext } from "../../../services/indexService";
 import { messageCompressor } from "../../../../core/ai/messageCompressor";
@@ -86,6 +86,21 @@ const MODE_TOOLS: Record<AIMode, string[]> = {
 // 支持图片/视觉的模型列表（来自模型目录）
 const VISION_CAPABLE_MODELS = modelsWith("vision");
 
+function userRequest(model: string, content: string, images?: ImageAttachment[]): ChatMessage {
+  if (!images?.length) return { role: "user", content };
+  if (!VISION_CAPABLE_MODELS.includes(model)) {
+    return { role: "user", content: "[当前模型不支持图片识别，图片已忽略]\n\n" + content };
+  }
+  return {
+    role: "user",
+    content: content || "请描述这张图片",
+    images: images.map(({ mimeType, data }) => ({
+      mimeType,
+      data: data.replace(/^data:image\/[\w.+-]+;base64,/i, ""),
+    })),
+  };
+}
+
 // 检测是否是询问模型身份的问题
 const isModelIdentityQuestion = (text: string): boolean => {
   const patterns = [
@@ -129,7 +144,7 @@ const toChatHistory = (
   askingIdentity: boolean,
 ): { role: "user" | "assistant"; content: string }[] => {
   const history = messages
-    .filter((m) => m.role !== "system" && m.content.trim() !== "")
+    .filter((m) => m.role !== "system" && !m.isError && m.content.trim() !== "")
     .filter((m) =>
       m.role === "assistant"
         ? !containsModelIdentity(m.content)
@@ -269,7 +284,8 @@ export function useChatEngine(options: ChatEngineOptions) {
         addMessage(
           {
             role: "user",
-            content: next.content,
+            content: next.content || "(图片)",
+            images: next.images,
             mode: next.mode,
             contexts: contextRefs(next.contexts),
           },
@@ -759,9 +775,9 @@ ${thinkingProtocol}`;
       // 检测是否是询问模型身份的问题
       const askingModelIdentity = isModelIdentityQuestion(userContent);
 
-      // 如果正在加载中，将消息加入队列（暂不支持图片队列）
+      // 排队时同时保留图片附件。
       if (isLoading) {
-        enqueueMessage(userContent, [...contexts], mode);
+        enqueueMessage(userContent, [...contexts], mode, images);
         return true; // 返回 true 表示已入队
       }
 
@@ -864,44 +880,10 @@ ${thinkingProtocol}`;
         }
       }
 
-      // 构建 API 消息，支持图片（Claude Vision API 格式）
-      type VisionBlock =
-        | { type: "image"; source: { type: "base64"; media_type: string; data: string } }
-        | { type: "text"; content: string };
-      let userMessageContent: string | VisionBlock[] = finalContent;
-      const supportsVision = VISION_CAPABLE_MODELS.includes(effectiveModel);
-
-      if (images && images.length > 0) {
-        if (!supportsVision) {
-          // 模型不支持图片，添加提示信息
-          log.warn("当前模型不支持图片:", effectiveModel);
-          userMessageContent = `[注意：当前模型 ${effectiveModel} 不支持图片识别，图片已忽略]\n\n${finalContent}`;
-        } else {
-          // 使用 Claude Vision API 格式: content 是数组
-          userMessageContent = [
-            ...images.map((img) => ({
-              type: "image" as const,
-              source: {
-                type: "base64" as const,
-                media_type: img.mimeType,
-                data: img.data.replace(/^data:image\/\w+;base64,/, ""), // 移除 data URL 前缀
-              },
-            })),
-            { type: "text" as const, content: finalContent || "请描述这张图片" },
-          ];
-        }
-      }
-      // Vision API 的 content 可以是 string | VisionBlock[]，但 IPC 层统一序列化，安全断言
-      type APIMessage = {
-        role: "system" | "user" | "assistant" | "tool";
-        content: string;
-        toolCalls?: ToolCallInfo[];
-        toolCallId?: string;
-      };
-      const apiMessages: APIMessage[] = [
+      const apiMessages: ChatMessage[] = [
         { role: "system", content: systemPrompt },
         ...chatHistory,
-        { role: "user", content: userMessageContent as string },
+        userRequest(effectiveModel, finalContent, images),
       ];
 
       // 所有模式都可以使用工具（工具已按 MODE_TOOLS 过滤），只要模型支持
@@ -912,6 +894,20 @@ ${thinkingProtocol}`;
       /** 写进这次发送所属的对话；已经作废就什么都不写 */
       const write = (target: Run, content: string, extra?: Partial<Message>): void => {
         if (isCurrent(target)) updateLastMessage(content, extra, target.conversationId);
+      };
+      const fail = (target: Run, error: string, structured = false): void => {
+        if (!isCurrent(target) || target.stopped || target.done) return;
+        const { text, thinking } = splitThinking(target.text, false);
+        const kept = structured ? useAIStore.getState().thinkingUIData?.final_answer : text;
+        if (kept) {
+          write(target, kept, {
+            isError: true,
+            streamError: error,
+            ...withThinking(target, thinking),
+          });
+        } else {
+          write(target, error, { isError: true, ...withThinking(target, thinking) });
+        }
       };
       const receive = (target: Run, token: string, show: (raw: string) => void): void => {
         if (target.stopped || !isCurrent(target)) return;
@@ -952,7 +948,8 @@ ${thinkingProtocol}`;
             const earlier = getCurrentConversation()?.messages ?? [];
             addMessage({
               role: "user",
-              content: nextMsg.content,
+              content: nextMsg.content || "(图片)",
+              images: nextMsg.images,
               mode: nextMsg.mode,
               contexts: contextRefs(nextMsg.contexts),
             });
@@ -970,10 +967,10 @@ ${thinkingProtocol}`;
                   .map((c) => `[${c.type}: ${c.label}]\n${c.data.content || c.data.path}`)
                   .join("\n\n") + `\n\n用户: ${nextMsg.content}`;
             }
-            const queueApiMessages: APIMessage[] = [
+            const queueApiMessages: ChatMessage[] = [
               { role: "system", content: newSystemPrompt },
               ...newChatHistory,
-              { role: "user", content: queueFinalContent },
+              userRequest(effectiveModel, queueFinalContent, nextMsg.images),
             ];
 
             addMessage({ role: "assistant", content: "", mode: nextMsg.mode, isError: false });
@@ -989,7 +986,7 @@ ${thinkingProtocol}`;
               },
               onError: (error: string) => {
                 if (!accepts(queued)) return;
-                write(queued, error, { isError: true });
+                fail(queued, error);
                 finish(queued, resetStream);
               },
             });
@@ -1060,9 +1057,7 @@ ${thinkingProtocol}`;
             });
           } catch (e: unknown) {
             log.error("工具调用错误:", e);
-            write(run, `错误: ${e instanceof Error ? e.message : "请求失败"}`, {
-              isError: true,
-            });
+            fail(run, "错误: " + (e instanceof Error ? e.message : "请求失败"));
             answered = true;
             break;
           }
@@ -1165,7 +1160,7 @@ ${thinkingProtocol}`;
         const thinkingUIMessages = [
           { role: "system" as const, content: getThinkingUISystemPrompt() },
           ...chatHistory,
-          { role: "user" as const, content: buildThinkingUIUserMessage(finalContent) },
+          userRequest(effectiveModel, buildThinkingUIUserMessage(finalContent), images),
         ];
 
         const cleanup = window.mindcode?.ai?.chatStream?.(effectiveModel, thinkingUIMessages, {
@@ -1188,7 +1183,7 @@ ${thinkingProtocol}`;
           },
           onError: (error: string) => {
             if (!accepts(run)) return;
-            write(run, error, { isError: true });
+            fail(run, error, true);
             finish(run, resetThinkingUI);
           },
         });
@@ -1217,7 +1212,7 @@ ${thinkingProtocol}`;
           },
           onError: (error: string) => {
             if (!accepts(run)) return;
-            write(run, error, { isError: true });
+            fail(run, error);
             finish(run, resetStream);
           },
         });

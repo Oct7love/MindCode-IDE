@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, renderHook, waitFor } from "@testing-library/react";
 import { useChatEngine } from "../../../renderer/components/AIPanel/hooks/useChatEngine";
 import { useAIStore, useFileStore, type Message } from "../../../renderer/stores";
+import type { ChatMessage } from "../../../shared/types/ai";
 
 interface Callbacks {
   onToken: (t: string) => void;
@@ -11,6 +12,7 @@ interface Callbacks {
   onError: (e: string) => void;
 }
 interface Stream {
+  messages: ChatMessage[];
   cb: Callbacks;
   cancel: ReturnType<typeof vi.fn>;
 }
@@ -18,9 +20,9 @@ let streams: Stream[] = [];
 const readFile = vi.fn();
 const onPendingConfirm = vi.fn();
 
-const open = (cb: Callbacks): (() => void) => {
+const open = (cb: Callbacks, messages: ChatMessage[] = []): (() => void) => {
   const cancel = vi.fn();
-  streams.push({ cb, cancel });
+  streams.push({ cb, cancel, messages });
   return cancel;
 };
 
@@ -48,8 +50,9 @@ beforeEach(() => {
   onPendingConfirm.mockReset();
   vi.stubGlobal("mindcode", {
     ai: {
-      chatStream: (_m: string, _msgs: unknown, cb: Callbacks) => open(cb),
-      chatStreamWithTools: (_m: string, _msgs: unknown, _t: unknown, cb: Callbacks) => open(cb),
+      chatStream: (_m: string, msgs: ChatMessage[], cb: Callbacks) => open(cb, msgs),
+      chatStreamWithTools: (_m: string, msgs: ChatMessage[], _t: unknown, cb: Callbacks) =>
+        open(cb, msgs),
     },
     fs: { readFile },
   });
@@ -76,7 +79,46 @@ afterEach(() => {
 describe.each([
   ["带工具", true],
   ["普通对话", false],
-])("生成中切换对话（%s）", (_name, tools) => {
+])("生成中的错误与对话切换（%s）", (_name, tools) => {
+  it("发送图片时保留文本并剥离 data URL 前缀", async () => {
+    const hook = setup(tools);
+    act(
+      () =>
+        void hook.result.current.handleSend("看图", [
+          {
+            id: "img",
+            name: "demo.png",
+            mimeType: "image/png",
+            size: 3,
+            data: "data:image/png;base64,YWJj",
+          },
+        ]),
+    );
+    await waitFor(() =>
+      expect(streams[0]?.messages.at(-1)).toEqual({
+        role: "user",
+        content: "看图",
+        images: [{ mimeType: "image/png", data: "YWJj" }],
+      }),
+    );
+  });
+
+  it("中途报错时保留前文并单独记录错误", async () => {
+    const hook = setup(tools);
+    await send(hook, "你好");
+    await act(async () => {
+      streams[0].cb.onToken("收到的半截正文");
+      streams[0].cb.onError("连接中断");
+    });
+    await waitFor(() =>
+      expect(last("A")).toMatchObject({
+        content: "收到的半截正文",
+        isError: true,
+        streamError: expect.stringContaining("连接中断"),
+      }),
+    );
+  });
+
   it("停掉旧请求；迟到的结果不写进新对话，半截回复留在原对话", async () => {
     const hook = setup(tools);
     await send(hook, "你好");
@@ -394,6 +436,21 @@ describe("多轮工具调用", () => {
 });
 
 describe("结构化思考模式", () => {
+  it("中断时只保留已解析的正文，不展示原始 JSON", async () => {
+    useAIStore.setState({ useThinkingUIMode: true });
+    const hook = setup(false);
+    await send(hook, "问");
+    await act(async () => {
+      streams[0].cb.onToken('{"thought_summary":[],"final_answer":"部分正文');
+      streams[0].cb.onError("连接中断");
+    });
+    expect(last("A")).toMatchObject({
+      content: "部分正文",
+      isError: true,
+      streamError: "连接中断",
+    });
+  });
+
   it("分几次收到的内容合起来解析：过程中显示已有的部分，收完后正文是最终答案", async () => {
     useAIStore.setState({ useThinkingUIMode: true });
     const hook = setup(false);

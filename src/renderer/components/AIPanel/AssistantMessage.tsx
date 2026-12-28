@@ -45,6 +45,7 @@ interface Message {
   isStreaming?: boolean;
   /** 引擎标记的报错；旧消息没有这个字段 */
   isError?: boolean;
+  streamError?: string;
   thinkingUI?: ThinkingUIData; // Thinking UI 结构化数据
 }
 
@@ -110,12 +111,16 @@ export const AssistantMessage: React.FC<AssistantMessageProps> = memo(
     const wasInterrupted = INTERRUPTED_TAIL.test(message.content);
     /** 正文：去掉“错误:”前缀和末尾的“[已停止]”标记，它们各有自己的呈现方式 */
     const bodyText = (
-      hasError && errorPrefix ? message.content.slice(errorPrefix[0].length) : message.content
+      hasError && !message.streamError && errorPrefix
+        ? message.content.slice(errorPrefix[0].length)
+        : message.content
     )
       .replace(INTERRUPTED_TAIL, "")
       .trimEnd();
 
-    const failure = hasError ? parseProviderError(bodyText) : null;
+    const failure = hasError
+      ? parseProviderError(message.streamError?.replace(/^(?:错误|Error)[:：]\s*/, "") ?? bodyText)
+      : null;
     const toolCalls = (message.toolCalls ?? []) as ToolCallStatus[];
     // 停在某一步工具调用上时，那一步自己写着“已停止”
     const stoppedAtStep = !bodyText && toolCalls.at(-1)?.error === STOPPED;
@@ -356,26 +361,31 @@ export const AssistantMessage: React.FC<AssistantMessageProps> = memo(
             />
           ) : (
             <>
-              {failure && (
-                <div className="message-error" role="alert">
-                  <McIcons.Warning size={14} />
-                  <div className="message-error-body">
-                    <p className="message-error-text">{failure.reason}</p>
-                    {failure.source && <p className="message-error-source">{failure.source}</p>}
-                  </div>
-                </div>
-              )}
-              {!failure && bodyText && (
+              {(!failure || message.streamError) && bodyText && (
                 <div className="message-card">
                   <div className="message-content">
                     <MarkdownRenderer
                       content={bodyText}
                       onOpenInEditor={handleOpenInEditor}
                       // 还没写完时不给：代码块可能只收到一半，应用的会是半截
-                      onApplyCode={isGenerating ? undefined : handleApplyCode}
+                      onApplyCode={
+                        isGenerating || hasError || wasInterrupted ? undefined : handleApplyCode
+                      }
                       onPreviewCode={handlePreviewCode}
                     />
                     {message.isStreaming && <span className="streaming-cursor" />}
+                  </div>
+                </div>
+              )}
+              {failure && (
+                <div className="message-error" role="alert">
+                  <McIcons.Warning size={14} />
+                  <div className="message-error-body">
+                    <p className="message-error-text">
+                      {message.streamError && "回复中断，已保留收到的内容。"}
+                      {failure.reason}
+                    </p>
+                    {failure.source && <p className="message-error-source">{failure.source}</p>}
                   </div>
                 </div>
               )}

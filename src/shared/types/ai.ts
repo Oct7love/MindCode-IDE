@@ -13,6 +13,7 @@ export interface AIProviderConfig {
 export interface ChatMessage {
   role: "system" | "user" | "assistant" | "tool";
   content: string;
+  images?: { mimeType: string; data: string }[];
   toolCalls?: ToolCallInfo[];
   toolCallId?: string;
 }
