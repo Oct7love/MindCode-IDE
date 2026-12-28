@@ -822,6 +822,7 @@ const App: React.FC = () => {
           )}
           <AIPanelErrorBoundary>
             <AIPanel
+              onOpenFolder={workspace.handleOpenFolder}
               onClose={() => layout.setShowAI(false)}
               width={layout.aiPanelWidth}
               isResizing={layout.isResizingAI}

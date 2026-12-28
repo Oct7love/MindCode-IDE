@@ -63,18 +63,30 @@
 
 .ai-composer-img-rm {
   position: absolute;
-  top: 2px;
-  right: 2px;
+  top: 0;
+  right: 0;
   display: grid;
   place-items: center;
-  width: 14px;
-  height: 14px;
+  width: 24px;
+  height: 24px;
   padding: 0;
-  background: var(--mc-bg-scrim);
+  background: transparent;
   border: 0;
-  border-radius: 50%;
-  color: var(--mc-text-primary);
   cursor: pointer;
+}
+
+.ai-composer-img-rm > svg {
+  width: 18px;
+  height: 18px;
+  padding: 2px;
+  color: var(--mc-bg-overlay);
+  background: var(--mc-text-primary);
+  border: 1px solid var(--mc-bg-overlay);
+  border-radius: 50%;
+}
+
+.ai-composer-img-rm:hover > svg {
+  transform: scale(1.1);
 }
 
 /* 中间：文字。textarea 自己没有底色、边框和焦点环，焦点反馈在表面上 */
@@ -184,7 +196,7 @@
 .ai-composer-attach:focus-visible,
 .ai-composer-send:focus-visible,
 .ai-composer-stop:focus-visible,
-.ai-composer-img-rm:focus-visible {
+.ai-composer-img-rm:focus-visible > svg {
   outline: 1px solid var(--mc-border-focus);
   outline-offset: 1px;
   box-shadow: none;

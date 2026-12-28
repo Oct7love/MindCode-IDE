@@ -147,6 +147,7 @@
   overflow-wrap: anywhere;
 }
 .ai-model-manage {
+  position: relative;
   margin-top: var(--mc-space-1);
   border-radius: 0;
   flex-shrink: 0;
@@ -199,8 +200,34 @@
 .ai-model-option-desc {
   line-height: 1.25;
 }
+.ai-model-dropdown .mc-scroll::-webkit-scrollbar-track {
+  background: var(--mc-bg-elevated);
+  border-radius: var(--mc-radius-sm);
+}
 .ai-model-dropdown .mc-scroll::-webkit-scrollbar-thumb {
-  background: var(--mc-text-muted);
+  background: var(--mc-text-secondary);
+}
+.ai-model-dropdown[data-more-above]::before,
+.ai-model-dropdown[data-more-below] .ai-model-manage::before {
+  content: "";
+  position: absolute;
+  z-index: 2;
+  pointer-events: none;
+  left: var(--mc-space-1);
+  right: var(--mc-space-1);
+  height: 8px;
+  background: linear-gradient(
+    to bottom,
+    color-mix(in srgb, var(--mc-text-primary) 18%, transparent),
+    transparent
+  );
+}
+.ai-model-dropdown[data-more-above]::before {
+  top: var(--mc-space-1);
+}
+.ai-model-dropdown[data-more-below] .ai-model-manage::before {
+  bottom: calc(100% + var(--mc-space-1));
+  transform: rotate(180deg);
 }
 .ai-model-dropdown [role="listbox"] {
   overflow-y: auto;

@@ -54,12 +54,21 @@ interface DropdownProps {
 const Dropdown: React.FC<DropdownProps> = ({ anchorRef, models, current, onSelect, onClose }) => {
   const ref = useRef<HTMLDivElement>(null);
 
+  function markOverflow(list: HTMLElement): void {
+    const menu = list.parentElement;
+    menu?.toggleAttribute("data-more-above", list.scrollTop > 1);
+    menu?.toggleAttribute(
+      "data-more-below",
+      list.scrollHeight - list.clientHeight - list.scrollTop > 1,
+    );
+  }
+
   // 首屏只展示完整选项，按实际行高给分组标题与底栏留足空间。
   React.useLayoutEffect(() => {
     const list = ref.current?.querySelector<HTMLElement>('[role="listbox"]');
     if (!list) return;
     list.style.maxHeight = "";
-    if (list.scrollHeight <= list.clientHeight) return;
+    if (list.scrollHeight <= list.clientHeight) return markOverflow(list);
     const top = list.getBoundingClientRect().top - list.scrollTop;
     let height = 0;
     for (const option of list.querySelectorAll('[role="option"]')) {
@@ -68,6 +77,7 @@ const Dropdown: React.FC<DropdownProps> = ({ anchorRef, models, current, onSelec
       height = bottom;
     }
     if (height) list.style.maxHeight = Math.ceil(height) + "px";
+    markOverflow(list);
   }, [models]);
 
   // 点击外部关闭
@@ -145,16 +155,24 @@ const Dropdown: React.FC<DropdownProps> = ({ anchorRef, models, current, onSelec
       onKeyDown={(e) => {
         if (!["ArrowDown", "ArrowUp"].includes(e.key)) return;
         e.preventDefault();
-        const buttons = [...e.currentTarget.querySelectorAll("button")];
-        buttons[
-          (buttons.indexOf(document.activeElement as HTMLButtonElement) +
-            (e.key === "ArrowUp" ? -1 : 1) +
-            buttons.length) %
-            buttons.length
-        ]?.focus();
+        // 方向键只移动模型焦点，Tab 仍可到达管理入口。
+        const options = [...e.currentTarget.querySelectorAll<HTMLButtonElement>('[role="option"]')];
+        const index = options.indexOf(document.activeElement as HTMLButtonElement);
+        const next =
+          e.key === "ArrowUp"
+            ? index <= 0
+              ? options.length - 1
+              : index - 1
+            : (index + 1) % options.length;
+        options[next]?.focus();
       }}
     >
-      <div className="mc-scroll" role="listbox" aria-label="模型">
+      <div
+        className="mc-scroll"
+        role="listbox"
+        aria-label="模型"
+        onScroll={(e) => markOverflow(e.currentTarget)}
+      >
         {Array.from(groups, ([provider, choices]) => (
           <div key={provider} role="group" aria-label={provider}>
             <div className="ai-model-group" title={[provider, choices[0].host].join(" · ")}>

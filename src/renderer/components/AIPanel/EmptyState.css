@@ -27,6 +27,15 @@
   line-height: 1.4;
 }
 
+.ai-empty-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--mc-space-3);
+  color: var(--mc-text-secondary);
+  font-size: var(--mc-fs-sm);
+}
+
 .ai-empty-suggestions {
   display: flex;
   flex-direction: column;

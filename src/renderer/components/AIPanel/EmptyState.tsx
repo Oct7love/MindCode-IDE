@@ -11,6 +11,7 @@ import { MindCodeLogo } from "../MindCodeLogo";
 import "./EmptyState.css";
 
 interface EmptyStateProps {
+  onOpenFolder?: () => void;
   mode: AIMode;
   hasWorkspace: boolean;
   /** 把建议的文字交给外层（填进输入框并聚焦） */
@@ -64,7 +65,8 @@ const GUIDES: Record<AIMode, Guide> = {
   },
 };
 
-export const EmptyState: React.FC<EmptyStateProps> = memo(({ mode, hasWorkspace, onPick }) => {
+export const EmptyState: React.FC<EmptyStateProps> = memo((props) => {
+  const { mode, hasWorkspace, onPick, onOpenFolder } = props;
   const guide = GUIDES[mode] ?? GUIDES.chat;
   const lead = hasWorkspace ? guide.lead : (guide.leadWithoutProject ?? guide.lead);
   const suggestions = hasWorkspace
@@ -81,19 +83,29 @@ export const EmptyState: React.FC<EmptyStateProps> = memo(({ mode, hasWorkspace,
         </span>
         <p className="ai-empty-lead">{lead}</p>
       </div>
-      <div className="ai-empty-suggestions">
-        {suggestions.map(({ Icon, prompt }) => (
-          <button
-            key={prompt}
-            type="button"
-            className="ai-empty-suggestion"
-            onClick={() => onPick(prompt)}
-          >
-            <Icon size={14} />
-            <span>{prompt}</span>
+      {!hasWorkspace && mode === "agent" && onOpenFolder ? (
+        <div className="ai-empty-actions">
+          <button type="button" className="mc-button" onClick={onOpenFolder}>
+            <McIcons.Folder size={14} />
+            打开文件夹
           </button>
-        ))}
-      </div>
+          <span>也可以直接提问</span>
+        </div>
+      ) : (
+        <div className="ai-empty-suggestions">
+          {suggestions.map(({ Icon, prompt }) => (
+            <button
+              key={prompt}
+              type="button"
+              className="ai-empty-suggestion"
+              onClick={() => onPick(prompt)}
+            >
+              <Icon size={14} />
+              <span>{prompt}</span>
+            </button>
+          ))}
+        </div>
+      )}
     </div>
   );
 });

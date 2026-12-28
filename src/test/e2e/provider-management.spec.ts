@@ -1,6 +1,6 @@
 import { createServer } from "node:http";
 import { once } from "node:events";
-import { test, expect, type Locator, type Page } from "@playwright/test";
+import { test, expect, type Locator, type Page, type ElectronApplication } from "@playwright/test";
 import { writeFileSync, mkdtempSync, rmSync, readFileSync, readdirSync } from "fs";
 import { tmpdir } from "os";
 import { join } from "path";
@@ -18,6 +18,7 @@ const png = {
 };
 
 interface Setup {
+  app: ElectronApplication;
   page: Page;
   profile: string;
   size: (width: number) => Promise<void>;
@@ -45,7 +46,7 @@ async function inApp(run: (setup: Setup) => Promise<void>): Promise<void> {
     };
     const btn = (name: string): Locator => page.getByRole("button", { name, exact: true });
     const picker = page.locator(".ai-model-trigger");
-    await run({ page, profile, size, btn, picker });
+    await run({ app, page, profile, size, btn, picker });
   } finally {
     await closeApp(app);
     rmSync(profile, { recursive: true, force: true });
@@ -308,6 +309,8 @@ test("四家官方账号分别添加、选择并恢复，Agent 可用四家，�
       await page.getByRole("option", { name }).click();
     };
     await choose(/Gemini 4 Carbon/);
+    await size(800);
+    await page.getByTestId("titlebar-toggle-ai").click();
     const attach = page.getByTestId("composer-attach");
     await expect(attach).toBeEnabled();
     await page.locator(".ai-composer-actions input[type=file]").setInputFiles(png);
@@ -322,6 +325,8 @@ test("四家官方账号分别添加、选择并恢复，Agent 可用四家，�
     await expect(page.locator(".ai-composer-notice")).toContainText("Flash");
     await draft.press("Enter");
     await expect(draft).toHaveValue("解释图片中的代码");
+    await expect(preview).toBeVisible();
+    await expect(picker).toContainText("DeepSeek V4 Pro");
     for (const model of [/DeepSeek V4.1 Flash/, /GPT-6.3 Astra/]) {
       await picker.click();
       await choose(model);
@@ -329,6 +334,15 @@ test("四家官方账号分别添加、选择并恢复，Agent 可用四家，�
       await expect(preview).toBeVisible();
       await expect(page.locator(".ai-composer-send")).toBeEnabled();
     }
+    await picker.click();
+    await choose(/DeepSeek V4 Pro/);
+    const remove = page.getByRole("button", { name: "移除图片 demo.png" });
+    await expect(remove).toHaveCSS("width", "24px");
+    await remove.click({ position: { x: 2, y: 2 } });
+    await expect(preview).toHaveCount(0);
+    await expect(page.locator(".ai-composer-notice")).toHaveCount(0);
+    await expect(draft).toHaveValue("解释图片中的代码");
+    await expect(page.locator(".ai-composer-send")).toBeEnabled();
   }));
 
 test("带图 Agent 通过真实 SDK 回传本地目录结果和供应商上下文", async () => {
@@ -424,3 +438,93 @@ test("带图 Agent 通过真实 SDK 回传本地目录结果和供应商上下�
     rmSync(root, { recursive: true, force: true });
   }
 });
+
+test("Agent 无项目入口打开文件夹，取消和打开均保留草稿", async () =>
+  inApp(async ({ app, page, size, profile }) => {
+    await size(800);
+    await page.getByTestId("titlebar-toggle-ai").click();
+    await page.locator(".ai-mode-trigger").click();
+    await page.getByRole("menuitemradio", { name: "Agent" }).click();
+    const draft = page.locator(".ai-composer-input textarea");
+    await draft.fill("请解释目录结构");
+    const open = page.locator(".ai-empty").getByRole("button", { name: "打开文件夹" });
+    const root = mkdtempSync(join(profile, "sample-"));
+    writeFileSync(join(root, "hello.txt"), "sample");
+    await app.evaluate(({ dialog }, folder) => {
+      let n = 0;
+      Object.assign(dialog, {
+        showOpenDialog: async () =>
+          ++n === 1 ? { canceled: true, filePaths: [] } : { canceled: false, filePaths: [folder] },
+      });
+    }, root);
+    await open.click();
+    await expect(draft).toHaveValue("请解释目录结构");
+    await open.click();
+    await expect(open).toHaveCount(0);
+    await expect(page.locator(".ai-empty-lead")).toHaveText("交给 Agent 做什么？");
+    await expect(draft).toHaveValue("请解释目录结构");
+  }));
+
+test("20 个模型的滚动提示和键盘焦点在宽窗及抽屉内跟随", async () =>
+  inApp(async ({ page, size, picker }) => {
+    await size(1440);
+    await seed(page, [
+      primary,
+      relay,
+      openai,
+      { ...primary, name: "公司" },
+      { ...initialProvider("deepseek"), apiKey: "demo-3321" },
+      { ...initialProvider("gemini"), apiKey: "demo-5467" },
+    ]);
+    await page.locator(".ai-mode-trigger").click();
+    await page.getByRole("menuitemradio", { name: "Agent" }).click();
+    const menu = page.locator(".ai-model-dropdown");
+    const options = page.getByRole("option");
+    for (const width of [1440, 800]) {
+      await size(width);
+      if (width === 800) await page.getByTestId("titlebar-toggle-ai").click();
+      await picker.click();
+      await expect(options).toHaveCount(20);
+      await expect(menu).toHaveAttribute("data-more-below", "");
+      const checkRow = async (i: number): Promise<void> => {
+        const row = options.nth(i);
+        await expect(row).toBeFocused();
+        await expect
+          .poll(
+            () =>
+              row.evaluate((el) => {
+                const rect = el.getBoundingClientRect();
+                const list = el.closest("[role=listbox]")!.getBoundingClientRect();
+                const title = el
+                  .parentElement!.querySelector(".ai-model-group")!
+                  .getBoundingClientRect();
+                return (
+                  rect.top >= Math.max(title.bottom, list.top) - 1 && rect.bottom <= list.bottom + 1
+                );
+              }),
+            { timeout: 1200, message: "完整显示模型 " + i + " @" + width },
+          )
+          .toBe(true);
+      };
+      await checkRow(0);
+      for (let i = 1; i < 20; i++) {
+        await page.keyboard.press("ArrowDown");
+        await checkRow(i);
+      }
+      await expect(menu).toHaveAttribute("data-more-above", "");
+      await expect(menu).not.toHaveAttribute("data-more-below", "");
+      await page.keyboard.press("Enter");
+      await expect(picker).toContainText("Gemini 4 Hydrogen");
+      await expect(picker).toBeFocused();
+      await page.keyboard.press("Enter");
+      await checkRow(19);
+      for (let i = 18; i >= 0; i--) {
+        await page.keyboard.press("ArrowUp");
+        await checkRow(i);
+      }
+      await expect(menu).not.toHaveAttribute("data-more-above", "");
+      await page.keyboard.press("Enter");
+      await expect(picker).toContainText("Claude Fable 5.2");
+      await expect(picker).toBeFocused();
+    }
+  }));

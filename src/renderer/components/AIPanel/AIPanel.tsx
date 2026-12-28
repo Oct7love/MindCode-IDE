@@ -11,6 +11,7 @@ import { McIcons } from "../McIcons";
 import "./AIPanel.css";
 
 interface AIPanelProps {
+  onOpenFolder?: () => void;
   onClose: () => void;
   width: number;
   isResizing?: boolean;
@@ -19,7 +20,7 @@ interface AIPanelProps {
 /** “更多操作”里需要再点一次确认的两项 */
 type Confirming = "clear" | "delete" | null;
 
-export const AIPanel: React.FC<AIPanelProps> = ({ onClose, width, isResizing }) => {
+export const AIPanel: React.FC<AIPanelProps> = ({ onClose, width, isResizing, onOpenFolder }) => {
   const conversations = useAIStore((state) => state.conversations);
   const activeConversationId = useAIStore((state) => state.activeConversationId);
   const createConversation = useAIStore((state) => state.createConversation);
@@ -254,7 +255,7 @@ export const AIPanel: React.FC<AIPanelProps> = ({ onClose, width, isResizing }) 
       </div>
 
       <PendingChanges />
-      <UnifiedChatView isResizing={isResizing} />
+      <UnifiedChatView isResizing={isResizing} onOpenFolder={onOpenFolder} />
       <ConversationList isOpen={showHistory} onClose={() => setShowHistory(false)} />
     </div>
   );
