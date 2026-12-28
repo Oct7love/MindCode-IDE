@@ -1,5 +1,5 @@
 /**
- * “待确认的修改”卡片：Agent 写过的文件在这里汇总，可以逐个或一次性接受 / 撤销。
+ * “待审阅的修改”卡片：Agent 写过的文件在这里汇总，可以逐个或一次性接受 / 撤销。
  *
  * 数据来自 agentToolService 的检查点（每次写文件前保存的原内容）。同一个文件被写多次会有
  * 多个检查点，这里合并成一行：行数与撤销都以最早那个检查点（真正的原内容）为准。
@@ -11,8 +11,6 @@ import { splitPath } from "../../utils/paths";
 import { McIcons } from "../McIcons";
 import { countLineChanges, type LineChanges } from "./lineChanges";
 import "./PendingChanges.css";
-
-const POLL_MS = 2000;
 
 interface FileChange {
   filePath: string;
@@ -56,8 +54,7 @@ export const PendingChanges: React.FC = () => {
   }, []);
 
   useEffect(() => {
-    const timer = setInterval(refresh, POLL_MS);
-    return () => clearInterval(timer);
+    return agentToolService.subscribeCheckpoints(refresh);
   }, [refresh]);
 
   const changes = useMemo(() => groupByFile(checkpoints), [checkpoints]);
@@ -128,7 +125,7 @@ export const PendingChanges: React.FC = () => {
   if (changes.length === 0) return null;
 
   return (
-    <section className="pending-changes" data-testid="pending-changes" aria-label="待确认的修改">
+    <section className="pending-changes" data-testid="pending-changes" aria-label="待审阅的修改">
       <div className="pending-changes-header">
         <button
           type="button"
@@ -137,7 +134,7 @@ export const PendingChanges: React.FC = () => {
           onClick={() => setExpanded(!expanded)}
         >
           {expanded ? <McIcons.ChevronDown size={12} /> : <McIcons.ChevronRight size={12} />}
-          <span>{changes.length} 个文件待确认</span>
+          <span>{changes.length} 个文件待审阅</span>
         </button>
         <div className="pending-changes-actions">
           <button
@@ -146,7 +143,7 @@ export const PendingChanges: React.FC = () => {
             disabled={busy}
             onClick={() => void undoAll()}
           >
-            全部撤销
+            还原修改
           </button>
           <button
             type="button"
@@ -154,7 +151,7 @@ export const PendingChanges: React.FC = () => {
             disabled={busy}
             onClick={() => changes.forEach(accept)}
           >
-            全部接受
+            保留修改
           </button>
         </div>
       </div>
@@ -186,8 +183,8 @@ export const PendingChanges: React.FC = () => {
                   <button
                     type="button"
                     className="mc-icon-button"
-                    title="撤销这个文件的修改"
-                    aria-label={`撤销 ${name}`}
+                    title="还原这个文件的修改"
+                    aria-label={`还原 ${name}`}
                     disabled={busy}
                     onClick={() => void undoOne(change)}
                   >
@@ -196,8 +193,8 @@ export const PendingChanges: React.FC = () => {
                   <button
                     type="button"
                     className="mc-icon-button"
-                    title="接受这个文件的修改"
-                    aria-label={`接受 ${name}`}
+                    title="保留这个文件的修改"
+                    aria-label={`保留 ${name}`}
                     disabled={busy}
                     onClick={() => accept(change)}
                   >

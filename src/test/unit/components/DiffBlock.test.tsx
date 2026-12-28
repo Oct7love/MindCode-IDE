@@ -13,7 +13,7 @@ describe("DiffBlock", () => {
         filePath="src/a.ts"
         oldContent={"const a = 1;\n"}
         newContent={"const a = 2;\n"}
-        status="已应用"
+        status="已保留修改"
       />,
     );
     expect(container.querySelectorAll('svg[fill="currentColor"]')).toHaveLength(0);
@@ -33,7 +33,7 @@ describe("DiffBlock", () => {
         filePath="src/store/tasks.ts"
         oldContent={before.join("\n")}
         newContent={after.join("\n")}
-        status="已应用"
+        status="已保留修改"
       />,
     );
     expect(container.querySelector(".diff-block-filename")?.textContent).toBe("tasks.ts");
@@ -45,8 +45,8 @@ describe("DiffBlock", () => {
   });
 
   it("状态是一行文字；除了切换视图和复制，没有别的按钮", () => {
-    render(<DiffBlock filePath="a.ts" oldContent="a" newContent="b" status="已应用" />);
-    expect(screen.getByText("已应用")).toBeTruthy();
+    render(<DiffBlock filePath="a.ts" oldContent="a" newContent="b" status="已保留修改" />);
+    expect(screen.getByText("已保留修改")).toBeTruthy();
     expect(screen.getAllByRole("button").map((b) => b.getAttribute("aria-label"))).toEqual([
       "统一视图",
       "分栏视图",

@@ -15,7 +15,7 @@ interface DiffBlockProps {
   /** null：改之前的内容没有留下来，没法显示差异 */
   oldContent: string | null;
   newContent: string;
-  status: "正在写入…" | "已应用";
+  status: "正在写入…" | "已写入工作区（待审阅）" | "已写入工作区" | "已保留修改" | "已还原修改";
   maxHeight?: number;
 }
 
@@ -94,7 +94,7 @@ export const DiffBlock: React.FC<DiffBlockProps> = memo(
         )}
 
         <div className="diff-block-status">
-          {status === "已应用" && <McIcons.Check size={13} />}
+          {status === "已保留修改" && <McIcons.Check size={13} />}
           <span>{status}</span>
         </div>
       </div>

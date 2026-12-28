@@ -23,6 +23,7 @@ interface ToolConfirmCardProps {
   confirm: ToolConfirm;
   title: string;
   allowLabel: string;
+  rejectLabel?: string;
   /** 点了允许、真正放行之前再核对一次；返回 false 表示要做的事变了，卡片留着重新问 */
   recheck?: () => Promise<boolean>;
   children?: React.ReactNode;
@@ -32,6 +33,7 @@ export const ToolConfirmCard: React.FC<ToolConfirmCardProps> = ({
   confirm,
   title,
   allowLabel,
+  rejectLabel = "拒绝",
   recheck,
   children,
 }) => {
@@ -87,7 +89,7 @@ export const ToolConfirmCard: React.FC<ToolConfirmCardProps> = ({
       {/* 用鼠标点按钮时不拿走焦点：正在编辑器里打字的人点完可以接着打 */}
       <div className="tool-confirm-actions" onMouseDown={(e) => e.preventDefault()}>
         <button type="button" className="mc-button" onClick={() => decide(confirm.onReject)}>
-          拒绝
+          {rejectLabel}
         </button>
         <button type="button" className="mc-button mc-button--primary" onClick={() => void allow()}>
           {allowLabel}

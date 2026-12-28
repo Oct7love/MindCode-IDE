@@ -103,6 +103,19 @@ describe.each([
     );
   });
 
+  it("重试仅发一次原问题，不重复提交失败的正文或当前草稿", async () => {
+    const hook = setup(tools);
+    await send(hook, "重发原问题");
+    await act(async () => {
+      streams[0].cb.onToken("错误前的半句");
+      streams[0].cb.onError("网络断开");
+    });
+    const id = last("A").id;
+    act(() => hook.result.current.handleRetry!(id));
+    await waitFor(() => expect(streams).toHaveLength(2));
+    expect(streams[1].messages.filter((m) => m.content === "重发原问题")).toHaveLength(1);
+    expect(streams[1].messages.some((m) => m.content.includes("错误前的半句"))).toBe(false);
+  });
   it("中途报错时保留前文并单独记录错误", async () => {
     const hook = setup(tools);
     await send(hook, "你好");

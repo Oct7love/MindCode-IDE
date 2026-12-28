@@ -6,6 +6,7 @@ import { iconGlyphs } from "../styles/css-helpers";
 
 const service = vi.hoisted(() => ({
   getCheckpoints: vi.fn(),
+  subscribeCheckpoints: vi.fn(),
   rollback: vi.fn(),
   confirmCheckpoint: vi.fn(),
 }));
@@ -45,7 +46,7 @@ describe("PendingChanges", () => {
     vi.unstubAllGlobals();
   });
 
-  it("没有待确认的修改时不渲染", async () => {
+  it("没有待审阅的修改时不渲染", async () => {
     service.getCheckpoints.mockReturnValue([]);
     await renderCard();
     expect(screen.queryByTestId("pending-changes")).toBeNull();
@@ -54,7 +55,7 @@ describe("PendingChanges", () => {
   it("列出每个文件、相对目录和增删行数", async () => {
     await renderCard();
     const card = screen.getByTestId("pending-changes");
-    expect(card.textContent).toContain("2 个文件待确认");
+    expect(card.textContent).toContain("2 个文件待审阅");
     const rows = within(card).getAllByRole("listitem");
     expect(rows).toHaveLength(2);
     expect(rows[0].textContent).toContain("index.ts");
@@ -74,7 +75,7 @@ describe("PendingChanges", () => {
   it("接受某个文件只确认那一个检查点", async () => {
     await renderCard();
     const row = within(screen.getByTestId("pending-changes")).getAllByRole("listitem")[0];
-    fireEvent.click(within(row).getByRole("button", { name: /接受/ }));
+    fireEvent.click(within(row).getByRole("button", { name: /保留/ }));
     expect(service.confirmCheckpoint).toHaveBeenCalledTimes(1);
     expect(service.confirmCheckpoint).toHaveBeenCalledWith("cp1");
   });
@@ -84,7 +85,7 @@ describe("PendingChanges", () => {
     await renderCard();
     const row = within(screen.getByTestId("pending-changes")).getAllByRole("listitem")[0];
     await act(async () => {
-      fireEvent.click(within(row).getByRole("button", { name: /撤销/ }));
+      fireEvent.click(within(row).getByRole("button", { name: /还原/ }));
     });
     expect(service.rollback).toHaveBeenCalledWith("cp1");
     const after = within(screen.getByTestId("pending-changes")).getAllByRole("listitem")[0];
@@ -92,16 +93,16 @@ describe("PendingChanges", () => {
     expect(within(after).getByRole("alert").textContent).toContain("回滚写入失败");
   });
 
-  it("全部撤销逐个文件写回原内容，全部接受逐个确认", async () => {
+  it("还原修改逐个文件写回原内容，保留修改逐个确认", async () => {
     await renderCard();
     const card = screen.getByTestId("pending-changes");
-    const accept = within(card).getByRole("button", { name: "全部接受" });
+    const accept = within(card).getByRole("button", { name: "保留修改" });
     expect(accept.classList.contains("mc-button--primary")).toBe(true);
     await act(async () => {
-      fireEvent.click(within(card).getByRole("button", { name: "全部撤销" }));
+      fireEvent.click(within(card).getByRole("button", { name: "还原修改" }));
     });
     expect(service.rollback.mock.calls.map((c) => c[0])).toEqual(["cp1", "cp2"]);
-    fireEvent.click(within(card).getByRole("button", { name: "全部接受" }));
+    fireEvent.click(within(card).getByRole("button", { name: "保留修改" }));
     expect(service.confirmCheckpoint.mock.calls.map((c) => c[0])).toEqual(["cp1", "cp2"]);
   });
 
@@ -112,12 +113,12 @@ describe("PendingChanges", () => {
     ]);
     await renderCard();
     const card = screen.getByTestId("pending-changes");
-    expect(card.textContent).toContain("1 个文件待确认");
+    expect(card.textContent).toContain("1 个文件待审阅");
     const rows = within(card).getAllByRole("listitem");
     expect(rows).toHaveLength(1);
     expect(within(rows[0]).getByTestId("change-added").textContent).toBe("+2");
     await act(async () => {
-      fireEvent.click(within(rows[0]).getByRole("button", { name: /撤销/ }));
+      fireEvent.click(within(rows[0]).getByRole("button", { name: /还原/ }));
     });
     // 只写回最早的那份；后来的检查点作废，不再拿它覆盖一次
     expect(service.rollback.mock.calls.map((c) => c[0])).toEqual(["early"]);

@@ -20,8 +20,6 @@ interface EmptyStateProps {
 interface Suggestion {
   Icon: React.FC<McIconProps>;
   prompt: string;
-  /** 要读项目里的文件才答得了，没打开文件夹时不显示 */
-  needsProject?: boolean;
 }
 
 interface Guide {
@@ -34,27 +32,27 @@ interface Guide {
 const GUIDES: Record<AIMode, Guide> = {
   chat: {
     lead: "想了解这个项目的什么？",
-    leadWithoutProject: "想问点什么？",
+    leadWithoutProject: "想聊点什么？",
     suggestions: [
-      { Icon: McIcons.File, prompt: "解释当前文件在做什么", needsProject: true },
+      { Icon: McIcons.File, prompt: "解释当前文件在做什么" },
       { Icon: McIcons.Search, prompt: "找出这段代码里可能的问题" },
-      { Icon: McIcons.Folder, prompt: "这个项目的入口在哪里", needsProject: true },
+      { Icon: McIcons.Folder, prompt: "这个项目的入口在哪里" },
     ],
   },
   agent: {
     lead: "交给 Agent 做什么？",
     leadWithoutProject: "先打开一个文件夹，Agent 才能读写代码",
     suggestions: [
-      { Icon: McIcons.Check, prompt: "给当前文件补上单元测试", needsProject: true },
-      { Icon: McIcons.Bug, prompt: "按报错信息定位并修复问题", needsProject: true },
-      { Icon: McIcons.Pencil, prompt: "把这个函数重构得更易读", needsProject: true },
+      { Icon: McIcons.Check, prompt: "给当前文件补上单元测试" },
+      { Icon: McIcons.Bug, prompt: "按报错信息定位并修复问题" },
+      { Icon: McIcons.Pencil, prompt: "把这个函数重构得更易读" },
     ],
   },
   plan: {
     lead: "要规划哪件事？",
     suggestions: [
       { Icon: McIcons.ListChecks, prompt: "为这个功能拆出实施步骤" },
-      { Icon: McIcons.Diff, prompt: "评估这次改动会影响哪些文件", needsProject: true },
+      { Icon: McIcons.Diff, prompt: "评估这次改动会影响哪些文件" },
     ],
   },
   debug: {
@@ -69,7 +67,12 @@ const GUIDES: Record<AIMode, Guide> = {
 export const EmptyState: React.FC<EmptyStateProps> = memo(({ mode, hasWorkspace, onPick }) => {
   const guide = GUIDES[mode] ?? GUIDES.chat;
   const lead = hasWorkspace ? guide.lead : (guide.leadWithoutProject ?? guide.lead);
-  const suggestions = guide.suggestions.filter((s) => hasWorkspace || !s.needsProject);
+  const suggestions = hasWorkspace
+    ? guide.suggestions
+    : [
+        { Icon: McIcons.Folder, prompt: "帮我设计一个项目目录结构" },
+        { Icon: McIcons.Warning, prompt: "解释一段报错信息" },
+      ];
   return (
     <div className="ai-empty">
       <div className="ai-empty-head">

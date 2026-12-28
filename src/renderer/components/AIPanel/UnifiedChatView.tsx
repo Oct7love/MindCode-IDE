@@ -62,6 +62,7 @@ export const UnifiedChatView: React.FC<UnifiedChatViewProps> = memo(({ isResizin
   // 核心引擎
   const {
     handleSend: engineSend,
+    handleRetry,
     handleStop,
     isLoading,
     streamingText,
@@ -94,6 +95,7 @@ export const UnifiedChatView: React.FC<UnifiedChatViewProps> = memo(({ isResizin
       attachments.clear();
     },
     onStop: handleStop,
+    canMention: hasWorkspace,
     onPickerOpen: () => setPickerPos(pickerAnchor()),
     isLoading,
     // 排队的消息不带图片：生成中附了图片时回车不排队，图片和文字都留在输入框里
@@ -192,6 +194,7 @@ export const UnifiedChatView: React.FC<UnifiedChatViewProps> = memo(({ isResizin
                 msg.isStreaming && useThinkingUIMode ? thinkingUIStartTime : undefined
               }
               onCopy={(content) => copy(content, "消息已复制")}
+              onRetry={!isLoading && idx === displayMessages.length - 2 ? handleRetry : undefined}
               onCopyTool={handleCopyTool}
               onCopySuccess={(format) => copy(msg.content, `${format} 已复制`)}
             />
@@ -219,6 +222,7 @@ export const UnifiedChatView: React.FC<UnifiedChatViewProps> = memo(({ isResizin
       </div>
 
       <ChatComposer
+        hasWorkspace={hasWorkspace}
         input={input}
         textareaRef={textareaRef}
         onInputChange={handleInputChange}
@@ -241,7 +245,7 @@ export const UnifiedChatView: React.FC<UnifiedChatViewProps> = memo(({ isResizin
       />
 
       <ContextPicker
-        isOpen={showPicker}
+        isOpen={showPicker && hasWorkspace}
         onClose={closePicker}
         position={pickerPos}
         inputRef={textareaRef}

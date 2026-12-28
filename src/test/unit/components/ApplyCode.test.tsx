@@ -60,7 +60,7 @@ describe("应用代码块", () => {
     expect(writeFile).not.toHaveBeenCalled();
     // 还没决定，按钮上不能写成正在应用
     expect(screen.getByRole<HTMLButtonElement>("button", { name: "等待确认" }).disabled).toBe(true);
-    fireEvent.click(screen.getByRole("button", { name: "允许写入" }));
+    fireEvent.click(screen.getByRole("button", { name: "写入文件" }));
     await waitFor(() => expect(disk["/ws/src/a.ts"]).toBe("const x = 1;"));
     const [checkpoint] = agentToolService.getCheckpoints();
     expect(checkpoint).toMatchObject({ filePath: "/ws/src/a.ts", originalContent: "一\n二\n三\n" });
@@ -70,7 +70,7 @@ describe("应用代码块", () => {
     const container = show("```ts\nconst x = 1;\n```\n");
     fireEvent.click(screen.getByRole("button", { name: "应用" }));
     await card("请求写入文件");
-    fireEvent.click(screen.getByRole("button", { name: "拒绝" }));
+    fireEvent.click(screen.getByRole("button", { name: "取消" }));
     expect(await screen.findByRole("button", { name: "应用" })).toBeTruthy();
     expect(screen.queryByRole("group", { name: "请求写入文件" })).toBeNull();
     expect(container.textContent).not.toContain("已应用");
@@ -86,7 +86,7 @@ describe("应用代码块", () => {
     await screen.findByText("更新的", { selector: ".diff-text" });
     expect(screen.getAllByRole("group", { name: "请求写入文件" })).toHaveLength(1);
     await card("请求写入文件");
-    fireEvent.click(screen.getByRole("button", { name: "允许写入" }));
+    fireEvent.click(screen.getByRole("button", { name: "写入文件" }));
     await waitFor(() => expect(disk["/ws/src/b.ts"]).toBe("更新的"));
   });
 

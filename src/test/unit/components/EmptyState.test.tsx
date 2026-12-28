@@ -38,7 +38,7 @@ describe("EmptyState", () => {
       cleanup();
     }
     expect(leads).toEqual([
-      "想问点什么？",
+      "想聊点什么？",
       "先打开一个文件夹，Agent 才能读写代码",
       "要规划哪件事？",
       "哪里出了问题？",

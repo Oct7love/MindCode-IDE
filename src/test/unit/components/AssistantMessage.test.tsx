@@ -106,15 +106,14 @@ describe("AssistantMessage", () => {
     expect(screen.queryByRole("button", { name: "重新生成" })).toBeNull();
     cleanup();
     const onRetry = vi.fn();
-    const { container } = render(
+    render(
       <AssistantMessage
         message={message({ content: "错误: 请求失败" })}
         isLast
         onRetry={onRetry}
       />,
     );
-    hover(container);
-    fireEvent.click(screen.getByRole("button", { name: "重新生成" }));
+    fireEvent.click(screen.getByRole("button", { name: "重试" }));
     expect(onRetry).toHaveBeenCalledWith("a1");
   });
 
@@ -162,7 +161,7 @@ describe("AssistantMessage", () => {
   it("被中断的回复：正文里去掉 [已停止] 标记，另起一行说明", () => {
     const container = renderMessage({ content: "写到一半\n\n[已停止]" });
     expect(screen.getByTestId("md").textContent?.trim()).toBe("写到一半");
-    expect(container.querySelector(".message-interrupted")?.textContent).toBe("已停止");
+    expect(container.querySelector(".message-interrupted")?.textContent).toBe("已手动停止生成");
   });
 
   it("计划卡片保留 .message-plan，用图标不用字形，超过 4 项时说明还有几项", () => {

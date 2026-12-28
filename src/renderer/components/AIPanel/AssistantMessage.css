@@ -91,9 +91,19 @@
   overflow-wrap: anywhere;
 }
 
+.message-retry {
+  display: flex;
+  margin: var(--mc-space-2) 0 0 auto;
+}
+.message-error-body {
+  flex: 1;
+}
 .message-interrupted {
-  color: var(--mc-text-muted);
-  font-size: var(--mc-fs-xs);
+  display: flex;
+  gap: var(--mc-space-1);
+  align-items: center;
+  color: var(--mc-text-secondary);
+  font-size: var(--mc-fs-sm);
 }
 
 /* 流式输出时末尾的光标 */

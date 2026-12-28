@@ -386,6 +386,16 @@ export const AssistantMessage: React.FC<AssistantMessageProps> = memo(
                       {failure.reason}
                     </p>
                     {failure.source && <p className="message-error-source">{failure.source}</p>}
+                    {onRetry && !isGenerating && (
+                      <button
+                        type="button"
+                        className="mc-button message-retry"
+                        onClick={() => onRetry(message.id)}
+                      >
+                        <McIcons.Refresh size={12} />
+                        重试
+                      </button>
+                    )}
                   </div>
                 </div>
               )}
@@ -399,7 +409,10 @@ export const AssistantMessage: React.FC<AssistantMessageProps> = memo(
                 </div>
               )}
               {wasInterrupted && !stoppedAtStep && (
-                <div className="message-interrupted">已停止</div>
+                <div className="message-interrupted">
+                  <McIcons.Stop size={14} />
+                  已手动停止生成
+                </div>
               )}
             </>
           )}
@@ -412,7 +425,7 @@ export const AssistantMessage: React.FC<AssistantMessageProps> = memo(
               onCopyError={handleCopyError}
               onRetry={
                 // 没有接重试处理时不显示这个按钮：点了没有反应的入口不该出现
-                onRetry && (hasError || wasInterrupted) ? () => onRetry(message.id) : undefined
+                onRetry && !hasError && wasInterrupted ? () => onRetry(message.id) : undefined
               }
               position="inline"
               showCopyMenu={true}

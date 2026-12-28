@@ -104,9 +104,9 @@ describe("写文件", () => {
     expect(container.querySelector(".unified-messages")?.contains(asking)).toBe(true);
     expect(container.querySelector(".unified-loading-wrapper")).toBeNull();
     expect(writeFile).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole("button", { name: "允许写入" }));
+    fireEvent.click(screen.getByRole("button", { name: "写入文件" }));
     await waitFor(() => expect(writeFile).toHaveBeenCalledWith("/ws/src/a.ts", "new\n"));
-    expect(await screen.findByText("已应用")).toBeTruthy();
+    expect(await screen.findByText("已写入工作区（待审阅）")).toBeTruthy();
     expect(screen.queryByRole("group", { name: "请求写入文件" })).toBeNull();
   });
 
@@ -115,7 +115,7 @@ describe("写文件", () => {
     await send("改一下");
     await askToWrite();
     await screen.findByRole("group", { name: "请求写入文件" });
-    fireEvent.click(screen.getByRole("button", { name: "拒绝" }));
+    fireEvent.click(screen.getByRole("button", { name: "取消" }));
     await waitFor(() => expect(requests).toHaveLength(2));
     expect(requests[1].messages.at(-1)).toMatchObject({ role: "tool" });
     expect(requests[1].messages.at(-1)?.content).toContain("用户取消");
@@ -144,7 +144,7 @@ describe("运行命令", () => {
     await waitFor(() => expect(execute).toHaveBeenCalledWith("npm install zod", "/ws"));
     await card("请求写入文件");
     expect(writeFile).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole("button", { name: "允许写入" }));
+    fireEvent.click(screen.getByRole("button", { name: "写入文件" }));
     await waitFor(() => expect(writeFile).toHaveBeenCalledTimes(1));
   });
 });

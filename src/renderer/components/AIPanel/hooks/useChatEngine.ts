@@ -609,7 +609,7 @@ ${activeFile ? `- 当前文件：${activeFile.path}` : ""}
 2. 读取关键文件：package.json / README / 入口文件
 3. 用 workspace_search 精确定位相关代码
 4. 修改前先 readFile 确认当前内容
-5. 写入后验证变更正确性
+5. 写入后验证变更正确性，已有文件写入后仍待用户审阅，不要声称用户已保留修改
 6. 每步操作都简要说明意图
 
 **安全规则：**
@@ -767,8 +767,14 @@ ${thinkingProtocol}`;
   }, [mode, workspaceRoot]);
 
   // 发送消息核心逻辑（支持图片）
+  // 仅在内存保留最后一次引用的原文，重试不读取输入框的新草稿或新附件。
+  const retryContext = useRef<{
+    id: string;
+    items: typeof contexts;
+    root: typeof workspaceRoot;
+  } | null>(null);
   const handleSend = useCallback(
-    async (input: string, images?: ImageAttachment[]) => {
+    async (input: string, images?: ImageAttachment[], retryId?: string) => {
       if (!input.trim() && (!images || images.length === 0)) return;
       const userContent = input.trim();
 
@@ -785,25 +791,37 @@ ${thinkingProtocol}`;
       if (!conversationId) return;
       const run = startRun(conversationId);
 
+      const history = getCurrentConversation()?.messages ?? [];
+      const prior = history.at(-2);
+      const refs = retryId
+        ? retryContext.current?.id === prior?.id
+          ? (retryContext.current?.items ?? [])
+          : (prior?.contexts ?? [])
+        : contexts;
       let finalContent = userContent;
-      if (contexts.length > 0) {
+      if (refs.length > 0) {
         finalContent =
-          contexts
+          refs
             .map((c) => `[${c.type}: ${c.label}]\n${c.data.content || c.data.path}`)
             .join("\n\n") + `\n\n用户: ${userContent}`;
       }
 
       // 历史要在加进这次的消息之前取：这次的消息最后单独附上，否则会发两遍
-      const messages = getCurrentConversation()?.messages ?? [];
+      const messages = retryId ? history.slice(0, -2) : history;
 
       // 添加用户消息（包含图片）
       addMessage({
         role: "user",
         content: userContent || "(图片)",
         mode,
-        contexts: contextRefs(contexts),
+        contexts: contextRefs(refs),
         images: images && images.length > 0 ? images : undefined,
       });
+      retryContext.current = {
+        id: getCurrentConversation()?.messages.at(-1)?.id ?? "",
+        items: refs,
+        root: workspaceRoot,
+      };
       setLoading(true);
       setStreamingText("");
 
@@ -953,6 +971,11 @@ ${thinkingProtocol}`;
               mode: nextMsg.mode,
               contexts: contextRefs(nextMsg.contexts),
             });
+            retryContext.current = {
+              id: getCurrentConversation()?.messages.at(-1)?.id ?? "",
+              items: nextMsg.contexts,
+              root: workspaceRoot,
+            };
             setLoading(true);
             setStreamingText("");
 
@@ -1223,6 +1246,7 @@ ${thinkingProtocol}`;
     [
       model,
       mode,
+      workspaceRoot,
       isLoading,
       contexts,
       getSystemPrompt,
@@ -1276,8 +1300,23 @@ ${thinkingProtocol}`;
     if (runRef.current?.usesTools) handleStop();
   }, [workspaceRoot, handleStop]);
 
+  const handleRetry = (id: string): void => {
+    const current = useAIStore.getState();
+    const history = current.getCurrentConversation()?.messages;
+    const previous = history?.at(-2);
+    if (current.isLoading || history?.at(-1)?.id !== id || previous?.role !== "user") return;
+
+    void handleSend(
+      previous.images?.length && previous.content === "(图片)" ? "" : previous.content,
+      previous.images,
+      id,
+    );
+  };
+
   return {
     handleSend,
+    handleRetry:
+      retryContext.current && retryContext.current.root !== workspaceRoot ? undefined : handleRetry,
     handleStop,
     isLoading,
     streamingText,

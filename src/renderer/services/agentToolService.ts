@@ -67,6 +67,7 @@ export interface CheckpointEntry {
   id: string;
   filePath: string;
   originalContent: string;
+  writtenContent?: string;
   /** 原来的编码；读的时候没说就是 UTF-8 */
   encoding?: EncodingId;
   lossless?: boolean;
@@ -106,6 +107,18 @@ export class AgentToolService {
   private auditLog: ToolCallRecord[] = [];
   private getActiveFile: (() => { path: string; content: string } | null) | null = null;
 
+  private readonly reviewListeners = new Set<
+    (ids: string[], action: "written" | "kept" | "restored") => void
+  >();
+  subscribeCheckpoints(
+    listener: (ids: string[], action: "written" | "kept" | "restored") => void,
+  ): () => void {
+    this.reviewListeners.add(listener);
+    return () => {
+      this.reviewListeners.delete(listener);
+    };
+  }
+
   /** 更新上下文 */
   setContext(opts: {
     workspaceRoot: string | null;
@@ -129,18 +142,14 @@ export class AgentToolService {
     }
 
     // 2. 检查点（写入操作前备份）
-    let checkpointId: string | undefined;
-    if (name === "workspace_writeFile") {
-      const path = argString(args, "path");
-      if (path) checkpointId = await this.createCheckpoint(path);
-    }
+    const path = name === "workspace_writeFile" ? argString(args, "path") : "";
+    const checkpoint = path ? await this.createCheckpoint(path) : undefined;
 
     // 3. 执行工具（带重试）
     let result: ToolResult;
     let attempts = 0;
     while (attempts <= MAX_RETRY_COUNT) {
       try {
-        const checkpoint = checkpointId ? this.checkpoints.get(checkpointId) : undefined;
         result = await this.executeHandler(name, args, checkpoint);
         break;
       } catch (e: unknown) {
@@ -164,6 +173,14 @@ export class AgentToolService {
     // 4. 截断大结果
     result = this.truncateResult(result!);
 
+    // 只有成功写入后才出现待审阅项，避免把正在写入或失败的文件列为可还原。
+    const checkpointId = result.success ? checkpoint?.id : undefined;
+    if (checkpoint && checkpointId) {
+      const oldest = this.checkpoints.keys().next().value;
+      if (this.checkpoints.size >= 50 && oldest) this.confirmCheckpoint(oldest);
+      this.checkpoints.set(checkpointId, checkpoint);
+      this.reviewListeners.forEach((notify) => notify([checkpointId], "written"));
+    }
     // 5. 审计日志
     this.logAndReturn(name, args, startTime, result, checkpointId);
     return checkpointId ? { ...result, checkpointId } : result;
@@ -178,9 +195,25 @@ export class AgentToolService {
 
     try {
       const { filePath, originalContent, encoding } = checkpoint;
+      const ordered = [...this.checkpoints.values()];
+      const related = ordered
+        .slice(ordered.indexOf(checkpoint))
+        .filter((cp) => cp.filePath === filePath);
+      const latest = related.at(-1);
+      const now = await window.mindcode?.fs?.readFile?.(filePath, latest?.encoding);
+      if (
+        !now?.success ||
+        now.lossless === false ||
+        now.data !== latest?.writtenContent ||
+        (latest?.encoding && now.encoding && now.encoding !== latest.encoding)
+      ) {
+        return { success: false, error: "文件在写入后又有变化，未还原。请先检查磁盘上的内容。" };
+      }
       const result = await this.put(filePath, originalContent, encoding);
       if (result.success) {
-        this.checkpoints.delete(checkpointId);
+        const ids = related.map((cp) => cp.id);
+        ids.forEach((id) => this.checkpoints.delete(id));
+        this.reviewListeners.forEach((notify) => notify(ids, "restored"));
         return { success: true, data: { rolledBack: checkpoint.filePath } };
       }
       return { success: false, error: "回滚写入失败" };
@@ -200,7 +233,8 @@ export class AgentToolService {
 
   /** 确认检查点（清除备份） */
   confirmCheckpoint(checkpointId: string): void {
-    this.checkpoints.delete(checkpointId);
+    if (this.checkpoints.delete(checkpointId))
+      this.reviewListeners.forEach((notify) => notify([checkpointId], "kept"));
   }
 
   /** 获取审计日志 */
@@ -224,26 +258,20 @@ export class AgentToolService {
     return resolveWorkspacePath(p, this.workspaceRoot);
   }
 
-  private async createCheckpoint(path: string): Promise<string | undefined> {
+  private async createCheckpoint(path: string): Promise<CheckpointEntry | undefined> {
     try {
       const fullPath = this.resolvePath(path);
       const existing = await window.mindcode?.fs?.readFile?.(fullPath);
       if (existing?.success && existing.data !== undefined) {
-        // 上限保护：超过 50 个检查点时淘汰最旧的
-        if (this.checkpoints.size >= 50) {
-          const oldest = this.checkpoints.keys().next().value;
-          if (oldest) this.checkpoints.delete(oldest);
-        }
         const id = `cp_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
-        this.checkpoints.set(id, {
+        return {
           id,
           filePath: fullPath,
           originalContent: existing.data,
           encoding: existing.encoding,
           lossless: existing.lossless,
           timestamp: Date.now(),
-        });
-        return id;
+        };
       }
     } catch {
       // 新文件，无需检查点
@@ -301,7 +329,6 @@ export class AgentToolService {
     const { originalContent, encoding } = original;
     // 有读不出来的字符，说明编码认错了，手里的“原内容”已经残缺：写进去会毁掉文件，撤销也还原不了。一个字节都不能写
     if (original.lossless === false || originalContent.includes(UNREADABLE)) {
-      this.checkpoints.delete(original.id);
       return {
         success: false,
         error:
@@ -309,13 +336,18 @@ export class AgentToolService {
       };
     }
     const text = withLineEndingsOf(originalContent, content);
+    original.writtenContent = text;
     const result = await this.put(path, text, encoding);
     // GBK 这类编码存不下所有字符，存不下的会悄悄变成问号：读回来对一遍，对不上就恢复原样
     if (result.success && encoding && !encoding.startsWith("utf")) {
       const written = await window.mindcode?.fs?.readFile?.(path, encoding);
       if (written?.data !== text) {
         const restored = await this.put(path, originalContent, encoding);
-        if (restored.success) this.checkpoints.delete(original.id);
+        if (!restored.success)
+          return {
+            success: false,
+            error: "原编码无法保存新内容，恢复原文件失败，请立即核对磁盘文件。",
+          };
         return {
           success: false,
           error: `没有写入：这个文件是 ${encoding.toUpperCase()} 编码，新内容里有它存不下的字符`,

@@ -95,6 +95,22 @@ describe("编码跟着原来的文件", () => {
   });
 });
 
+it("写入后又有人改过磁盘内容，拒绝用旧备份覆盖", async () => {
+  disk[FILE] = { data: "before" };
+  const result = await write("after");
+  disk[FILE] = { data: "manual" };
+  expect(await agentToolService.rollback(result.checkpointId!)).toMatchObject({ success: false });
+  expect(disk[FILE].data).toBe("manual");
+  expect(agentToolService.getCheckpoints()).toHaveLength(1);
+});
+it("同一文件多次写入后一次还原到最早版本", async () => {
+  disk[FILE] = { data: "v1" };
+  const first = await write("v2");
+  await write("v3");
+  expect(await agentToolService.rollback(first.checkpointId!)).toMatchObject({ success: true });
+  expect(disk[FILE].data).toBe("v1");
+  expect(agentToolService.getCheckpoints()).toEqual([]);
+});
 describe("新文件", () => {
   it("所在的文件夹还没有时先建好再写", async () => {
     expect(await write("x\n", "src/new/deep/b.ts")).toMatchObject({ success: true });

@@ -11,10 +11,11 @@ interface ComposerStateOptions {
   isLoading: boolean;
   /** 现在按回车能不能发送（默认能）。为 false 时回车不发送，也不清空输入 */
   canSend?: boolean;
+  canMention?: boolean;
 }
 
 export function useComposerState(options: ComposerStateOptions) {
-  const { onSend, onStop, onPickerOpen, isLoading, canSend = true } = options;
+  const { onSend, onStop, onPickerOpen, isLoading, canSend = true, canMention = true } = options;
   const [input, setInput] = useState("");
   const [showPicker, setShowPicker] = useState(false);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
@@ -42,10 +43,11 @@ export function useComposerState(options: ComposerStateOptions) {
       }
       // Escape 停止
       if (e.key === "Escape" && isLoading) {
+        e.preventDefault();
         onStop();
       }
       // @ 触发上下文选择器
-      if (e.key === "@" && !showPicker) {
+      if (canMention && e.key === "@" && !showPicker) {
         const rect = textareaRef.current?.getBoundingClientRect();
         if (rect) {
           onPickerOpen({ x: rect.left, y: rect.top - 330 });
@@ -53,7 +55,7 @@ export function useComposerState(options: ComposerStateOptions) {
         setTimeout(() => setShowPicker(true), 50);
       }
     },
-    [input, isLoading, canSend, showPicker, onSend, onStop, onPickerOpen],
+    [input, isLoading, canSend, canMention, showPicker, onSend, onStop, onPickerOpen],
   );
 
   // 输入变化处理
@@ -62,7 +64,7 @@ export function useComposerState(options: ComposerStateOptions) {
       const value = e.target.value;
       setInput(value);
       // @ 触发上下文选择器
-      if (value.endsWith("@") && !showPicker) {
+      if (canMention && value.endsWith("@") && !showPicker) {
         const rect = textareaRef.current?.getBoundingClientRect();
         if (rect) {
           onPickerOpen({ x: rect.left, y: rect.top - 330 });
@@ -70,7 +72,7 @@ export function useComposerState(options: ComposerStateOptions) {
         setShowPicker(true);
       }
     },
-    [showPicker, onPickerOpen],
+    [showPicker, canMention, onPickerOpen],
   );
 
   // 发送处理

@@ -110,6 +110,14 @@ export const WriteFileToolBlock: React.FC<WriteFileToolBlockProps> = memo(
       status !== "pending",
       checkpointId,
     );
+    const [review, setReview] = useState<"kept" | "restored" | null>(null);
+    useEffect(
+      () =>
+        agentToolService.subscribeCheckpoints?.((ids, action) => {
+          if (checkpointId && ids.includes(checkpointId) && action !== "written") setReview(action);
+        }),
+      [checkpointId],
+    );
     const oldContent = before.kind === "text" ? before.text : "";
     const lines = useMemo(() => diffLines(oldContent, newContent), [oldContent, newContent]);
 
@@ -154,9 +162,15 @@ export const WriteFileToolBlock: React.FC<WriteFileToolBlockProps> = memo(
         <ToolConfirmCard
           confirm={confirm}
           title={isNew ? "请求创建文件" : "请求写入文件"}
-          allowLabel="允许写入"
+          allowLabel="写入文件"
+          rejectLabel="取消"
           recheck={recheck}
         >
+          <p className="tool-confirm-note">
+            {isNew
+              ? "尚未创建文件。写入后将直接保存到磁盘。"
+              : "尚未修改磁盘。写入工作区后可审阅或还原。"}
+          </p>
           <div className="tool-confirm-file">
             <div className="tool-confirm-file-bar" title={filePath}>
               <McIcons.File size={13} />
@@ -193,7 +207,17 @@ export const WriteFileToolBlock: React.FC<WriteFileToolBlockProps> = memo(
         filePath={dir ? `${dir}/${name}` : name}
         oldContent={before.kind === "unknown" ? null : oldContent}
         newContent={newContent}
-        status={status === "running" ? "正在写入…" : "已应用"}
+        status={
+          status === "running"
+            ? "正在写入…"
+            : review === "restored"
+              ? "已还原修改"
+              : review === "kept"
+                ? "已保留修改"
+                : before.kind === "text"
+                  ? "已写入工作区（待审阅）"
+                  : "已写入工作区"
+        }
       />
     );
   },

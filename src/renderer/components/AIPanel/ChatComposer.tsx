@@ -21,6 +21,7 @@ import type { ImageAttachments } from "./hooks/useImageAttachments";
 import "./ChatComposer.css";
 
 interface ChatComposerProps {
+  hasWorkspace?: boolean;
   input: string;
   textareaRef: React.RefObject<HTMLTextAreaElement>;
   onInputChange: (e: React.ChangeEvent<HTMLTextAreaElement>) => void;
@@ -59,6 +60,7 @@ export const ChatComposer: React.FC<ChatComposerProps> = memo(
   ({
     input,
     textareaRef,
+    hasWorkspace = true,
     onInputChange,
     onKeyDown,
     onSend,
@@ -142,40 +144,44 @@ export const ChatComposer: React.FC<ChatComposerProps> = memo(
           onDragLeave={() => setDragging(false)}
           onDrop={handleDrop}
         >
-          <div className="ai-composer-top">
-            <button
-              type="button"
-              className="ai-composer-at"
-              data-testid="composer-context"
-              title="添加上下文 (@)"
-              aria-label="添加上下文"
-              // 选择器靠“在它外面按下鼠标”来关闭；这里拦住，否则会先被关掉、再被这次点击重新打开
-              onMouseDown={(e) => e.stopPropagation()}
-              onClick={(e) => {
-                e.stopPropagation();
-                onOpenPicker();
-              }}
-            >
-              <McIcons.At size={13} />
-            </button>
-            {contexts.map((ctx) => (
-              <ContextChip key={ctx.id} item={ctx} onRemove={() => onRemoveContext(ctx.id)} />
-            ))}
-            {images.map((image) => (
-              <div key={image.id} className="ai-composer-img">
-                <ImagePreview src={image.data} blobUrl={image.blobUrl} alt={image.name} />
+          {(hasWorkspace || contexts.length > 0 || images.length > 0) && (
+            <div className="ai-composer-top">
+              {hasWorkspace && (
                 <button
                   type="button"
-                  className="ai-composer-img-rm"
-                  title="移除图片"
-                  aria-label={`移除图片 ${image.name ?? ""}`.trim()}
-                  onClick={() => removeImage(image.id)}
+                  className="ai-composer-at"
+                  data-testid="composer-context"
+                  title="添加上下文 (@)"
+                  aria-label="添加上下文"
+                  // 选择器靠“在它外面按下鼠标”来关闭；这里拦住，否则会先被关掉、再被这次点击重新打开
+                  onMouseDown={(e) => e.stopPropagation()}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onOpenPicker();
+                  }}
                 >
-                  <McIcons.Close size={10} />
+                  <McIcons.At size={13} />
                 </button>
-              </div>
-            ))}
-          </div>
+              )}
+              {contexts.map((ctx) => (
+                <ContextChip key={ctx.id} item={ctx} onRemove={() => onRemoveContext(ctx.id)} />
+              ))}
+              {images.map((image) => (
+                <div key={image.id} className="ai-composer-img">
+                  <ImagePreview src={image.data} blobUrl={image.blobUrl} alt={image.name} />
+                  <button
+                    type="button"
+                    className="ai-composer-img-rm"
+                    title="移除图片"
+                    aria-label={`移除图片 ${image.name ?? ""}`.trim()}
+                    onClick={() => removeImage(image.id)}
+                  >
+                    <McIcons.Close size={10} />
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
 
           {isLoading && images.length > 0 && (
             <div className="ai-composer-notice" role="status">
@@ -190,7 +196,13 @@ export const ChatComposer: React.FC<ChatComposerProps> = memo(
               onChange={onInputChange}
               onKeyDown={handleKeyDown}
               onPaste={handlePaste}
-              placeholder={isLoading ? "继续输入，回复结束后发送" : "问点什么，@ 引用文件"}
+              placeholder={
+                isLoading
+                  ? "继续输入，回复结束后发送"
+                  : hasWorkspace
+                    ? "问点什么，@ 引用文件"
+                    : "问点什么…"
+              }
               aria-label="给 AI 的消息"
               rows={1}
             />

@@ -86,11 +86,11 @@ describe("写文件前的确认", () => {
   it("两个按钮各自回调；允许是主按钮", async () => {
     render(write());
     await card("请求写入文件");
-    const allow = screen.getByRole("button", { name: "允许写入" });
+    const allow = screen.getByRole("button", { name: "写入文件" });
     expect(allow.classList.contains("mc-button--primary")).toBe(true);
     fireEvent.click(allow);
     await waitFor(() => expect(onAllow).toHaveBeenCalledTimes(1));
-    fireEvent.click(screen.getByRole("button", { name: "拒绝" }));
+    fireEvent.click(screen.getByRole("button", { name: "取消" }));
     expect(onReject).toHaveBeenCalledTimes(1);
     expect(fs.writeFile).not.toHaveBeenCalled();
   });
@@ -122,7 +122,7 @@ describe("写文件前的确认", () => {
     rerender(write({ confirm: undefined, status: "running" }));
     expect(screen.getByText("正在写入…")).toBeTruthy();
     rerender(write({ confirm: undefined, status: "success" }));
-    expect(screen.getByText("已应用")).toBeTruthy();
+    expect(screen.getByText("已写入工作区（待审阅）")).toBeTruthy();
     expect(container.querySelector(".diff-stat")?.textContent).toBe("+1-1");
     expect(fs.readFile).toHaveBeenCalledTimes(1);
   });
@@ -359,16 +359,16 @@ describe("看清楚了才能放行", () => {
     const root = await card("请求写入文件");
     expect(root.textContent).not.toContain("刚加的一行");
     fs.readFile.mockResolvedValue({ success: true, data: "a\nb\nc\n刚加的一行\n" });
-    fireEvent.click(screen.getByRole("button", { name: "允许写入" }));
+    fireEvent.click(screen.getByRole("button", { name: "写入文件" }));
     expect(await screen.findByText("刚加的一行")).toBeTruthy();
     expect(screen.getByText(/刚刚被改过/)).toBeTruthy();
     expect(onAllow).not.toHaveBeenCalled();
     // 差异换过以后同样要留出看的时间
-    fireEvent.click(screen.getByRole("button", { name: "允许写入" }));
+    fireEvent.click(screen.getByRole("button", { name: "写入文件" }));
     await Promise.resolve();
     expect(onAllow).not.toHaveBeenCalled();
     settle();
-    fireEvent.click(screen.getByRole("button", { name: "允许写入" }));
+    fireEvent.click(screen.getByRole("button", { name: "写入文件" }));
     await waitFor(() => expect(onAllow).toHaveBeenCalledTimes(1));
   });
 
@@ -377,7 +377,7 @@ describe("看清楚了才能放行", () => {
     await card("请求写入文件");
     let answer: (value: unknown) => void = () => undefined;
     fs.readFile.mockImplementation(() => new Promise((resolve) => (answer = resolve)));
-    fireEvent.click(screen.getByRole("button", { name: "允许写入" }));
+    fireEvent.click(screen.getByRole("button", { name: "写入文件" }));
     view.unmount();
     await act(async () => answer({ success: true, data: "a\nb\nc\n" }));
     expect(onAllow).not.toHaveBeenCalled();
