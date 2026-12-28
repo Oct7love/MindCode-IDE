@@ -18,12 +18,11 @@ test("工作区索引、TSX、设置、文件编码和 Git 放弃更改", async 
   // 真实代码都会引用依赖和 Node 全局变量，编辑器读不到它们的类型，也不能标成错误。
   writeFileSync(
     join(workspace, "App.tsx"),
-    'import { useState } from "react";\nexport function View() { useState(Buffer.from("a")); return <main />; }',
+    'import { useState } from "react";\nexport function View() { useState(Buffer.from("你好，世界")); return <main />; }',
   );
   writeFileSync(join(workspace, "Broken.tsx"), "export const broken = <div><span></div>;");
   writeFileSync(text, gbk);
   git("add", "intro.txt");
-  writeFileSync(text, Buffer.concat([gbk, Buffer.from("old")]));
   const { app, page } = await launchApp(profile);
   page.setDefaultTimeout(8000);
   const mod = process.platform === "darwin" ? "Meta" : "Control";
@@ -32,6 +31,7 @@ test("工作区索引、TSX、设置、文件编码和 Git 放弃更改", async 
     await page.reload();
     await page.getByTestId("tree-node-App.tsx").click();
     await expect(page.locator(".view-lines")).toContainText("View");
+    await expect(page.locator(".view-lines .unicode-highlight")).toHaveCount(0);
     await expect(page.locator(".status-index")).toContainText("已索引 2 个文件", {
       timeout: 15000,
     });
@@ -63,6 +63,9 @@ test("工作区索引、TSX、设置、文件编码和 Git 放弃更改", async 
     await page.getByTestId("tree-node-intro.txt").click();
     const picker = page.getByRole("button", { name: /选择文件编码/ });
     await expect(picker).toHaveText("GBK");
+    await page.getByTestId("activity-git").click();
+    await expect(page.locator('.git-file-item[title="intro.txt"]')).toHaveCount(1);
+    await expect(page.getByRole("button", { name: "放弃更改 intro.txt" })).toHaveCount(0);
     await page.locator(".view-lines").click();
     // 从行首检查 Tab 宽度，行中按 Tab 只会补齐到下一个制表位。
     await page.keyboard.press("Home");
@@ -74,9 +77,10 @@ test("工作区索引、TSX、设置、文件编码和 Git 放弃更改", async 
     await page.keyboard.press(mod + "+s");
     await expect
       .poll(() => readFileSync(text).toString("hex"))
-      .toBe(Buffer.concat([gbk, Buffer.from("oldA")]).toString("hex"));
+      .toBe(Buffer.concat([gbk, Buffer.from("A")]).toString("hex"));
+    // Git 面板一直开着，保存后应自行出现未暂存的更改。
+    await expect(page.getByRole("button", { name: "放弃更改 intro.txt" })).toHaveCount(1);
     await page.getByTestId("editor-tab-App.tsx").click();
-    await page.getByTestId("activity-git").click();
     await page
       .getByRole("group", { name: "更改", exact: true })
       .locator('.git-file-item[title="intro.txt"]')
@@ -141,6 +145,31 @@ test("工作区索引、TSX、设置、文件编码和 Git 放弃更改", async 
     );
     await page.waitForTimeout(3500);
     await expect(page.locator(".status-index")).toHaveCount(0);
+  } finally {
+    await closeApp(app);
+    rmSync(workspace, { force: true, recursive: true });
+    rmSync(profile, { force: true, recursive: true });
+  }
+});
+
+test("本地审查的一键修复同步更新工作树和暂存区", async () => {
+  const workspace = mkdtempSync(join(tmpdir(), "mindcode-review-"));
+  const profile = mkdtempSync(join(tmpdir(), "mindcode-profile-"));
+  const file = join(workspace, "review.js");
+  execFileSync("git", ["init", "-q"], { cwd: workspace });
+  writeFileSync(file, "var count = 1;\n");
+  execFileSync("git", ["add", "review.js"], { cwd: workspace });
+  const { app, page } = await launchApp(profile);
+  try {
+    await page.evaluate((root) => localStorage.setItem("mindcode.workspace", root), workspace);
+    await page.reload();
+    await page.getByTestId("activity-git").click();
+    await page.getByRole("button", { name: "本地审查" }).click();
+    await page.getByRole("button", { name: "修复", exact: true }).click();
+    await expect
+      .poll(() => execFileSync("git", ["show", ":review.js"], { cwd: workspace, encoding: "utf8" }))
+      .toBe("const count = 1;\n");
+    expect(readFileSync(file, "utf8")).toBe("const count = 1;\n");
   } finally {
     await closeApp(app);
     rmSync(workspace, { force: true, recursive: true });

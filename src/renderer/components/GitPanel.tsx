@@ -1,7 +1,7 @@
 /**
  * 源代码管理面板（侧栏）：分支、提交区、暂存与未暂存的文件、本地审查结果。
  */
-import React, { useState, useEffect, useCallback } from "react";
+import React, { useState, useEffect } from "react";
 import {
   reviewStagedFiles,
   fixIssue,
@@ -12,7 +12,7 @@ import { getRawErrorMessage } from "../../shared/utils/errors";
 import { DEFAULT_FAST_MODEL } from "@shared/models/catalog";
 import { refreshAfterDiscard } from "../services/externalFileGuard";
 import { useEditorSettings } from "../stores/useEditorSettings";
-import { requestGitRefresh } from "../hooks/useGitStatus";
+import { REFRESH_EVENT, requestGitRefresh } from "../hooks/useGitStatus";
 import { decorationForStatus } from "./fileTree/gitDecorations";
 import { McIcons } from "./McIcons";
 import "./GitPanel.css";
@@ -126,9 +126,11 @@ export const GitPanel: React.FC<GitPanelProps> = ({ workspacePath }) => {
   const [showReview, setShowReview] = useState(false);
   const [generatingMessage, setGeneratingMessage] = useState(false);
 
-  // 刷新 Git 状态。silent：操作之后的刷新不切到“加载中”，面板不闪
-  const refreshStatus = useCallback(
-    async (silent = false) => {
+  // 和文件树、状态栏订阅同一个保存通知。只接受当前工作区最后一次刷新的结果。
+  useEffect(() => {
+    let refreshId = 0;
+    const refreshStatus = async (silent = false): Promise<void> => {
+      const id = ++refreshId;
       if (!workspacePath || !window.mindcode?.git) {
         setLoading(false);
         return;
@@ -138,6 +140,7 @@ export const GitPanel: React.FC<GitPanelProps> = ({ workspacePath }) => {
       try {
         // 检查是否是 Git 仓库
         const repoResult = await window.mindcode.git.isRepo(workspacePath);
+        if (id !== refreshId) return;
         if (!repoResult.success || !repoResult.data) {
           setIsRepo(false);
           setLoading(false);
@@ -147,12 +150,14 @@ export const GitPanel: React.FC<GitPanelProps> = ({ workspacePath }) => {
 
         // 获取当前分支
         const branchResult = await window.mindcode.git.currentBranch(workspacePath);
+        if (id !== refreshId) return;
         if (branchResult.success && branchResult.data) {
           setBranch(branchResult.data);
         }
 
         // 获取文件状态
         const statusResult = await window.mindcode.git.status(workspacePath);
+        if (id !== refreshId) return;
         if (statusResult.success && statusResult.data) {
           const staged = statusResult.data.filter((f) => f.staged);
           const unstaged = statusResult.data
@@ -162,18 +167,23 @@ export const GitPanel: React.FC<GitPanelProps> = ({ workspacePath }) => {
           setChangedFiles(unstaged as GitFile[]);
         }
       } catch (err) {
+        if (id !== refreshId) return;
         console.error("[GitPanel] Git status error:", err);
         setIsRepo(false);
       }
       setLoading(false);
-    },
-    [workspacePath],
-  );
+    };
 
-  // 初始加载
-  useEffect(() => {
-    refreshStatus();
-  }, [refreshStatus]);
+    void refreshStatus();
+    const refresh = (): void => {
+      void refreshStatus(true);
+    };
+    window.addEventListener(REFRESH_EVENT, refresh);
+    return () => {
+      ++refreshId;
+      window.removeEventListener(REFRESH_EVENT, refresh);
+    };
+  }, [workspacePath]);
 
   /** 执行一次会改变仓库状态的操作：失败时显示原因；之后刷新本面板，并通知文件树与状态栏 */
   const runOp = async (label: string, op: () => Promise<OpResult | undefined>): Promise<void> => {
@@ -184,7 +194,6 @@ export const GitPanel: React.FC<GitPanelProps> = ({ workspacePath }) => {
     } catch (err: unknown) {
       setOpError(`${label}失败：${getRawErrorMessage(err) || "未知错误"}`);
     }
-    await refreshStatus(true);
     requestGitRefresh();
   };
 
@@ -262,7 +271,6 @@ export const GitPanel: React.FC<GitPanelProps> = ({ workspacePath }) => {
       const result = await window.mindcode.git.commit(workspacePath, commitMessage.trim());
       if (result.success) {
         setCommitMessage("");
-        await refreshStatus(true);
         requestGitRefresh();
       } else {
         console.error("[Git] Commit failed:", result.error);
@@ -375,7 +383,6 @@ ${diffSummary.slice(0, 3000)}`;
             }
           : null,
       );
-      await refreshStatus(true);
       requestGitRefresh();
     }
   };
@@ -407,7 +414,6 @@ ${diffSummary.slice(0, 3000)}`;
             onClick={async () => {
               if (window.mindcode?.terminal) {
                 await window.mindcode.terminal.execute("git init", workspacePath);
-                refreshStatus();
                 requestGitRefresh();
               }
             }}
@@ -437,7 +443,6 @@ ${diffSummary.slice(0, 3000)}`;
           aria-label="刷新"
           title="刷新"
           onClick={() => {
-            void refreshStatus();
             requestGitRefresh();
           }}
         >

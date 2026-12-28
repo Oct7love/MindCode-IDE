@@ -141,7 +141,8 @@
 }
 
 .git-file-name {
-  flex-shrink: 0;
+  flex-shrink: 1;
+  min-width: 0;
   max-width: 70%;
   overflow: hidden;
   font-size: var(--mc-fs-base);
@@ -159,18 +160,20 @@
   white-space: nowrap;
 }
 
-/* 行内操作：悬停或键盘聚焦到这一行时出现。平时宽度为 0，不占目录的位置，但键盘仍然能聚焦到 */
+/* 为操作预留固定宽度，避免指针刚移入时按钮换位，长文件名让出空间。 */
 .git-file-actions {
   flex-shrink: 0;
   display: flex;
-  width: 0;
+  opacity: 0;
+  pointer-events: none;
   margin-left: auto;
   overflow: hidden;
 }
 
 .git-file-item:hover .git-file-actions,
 .git-file-item:focus-within .git-file-actions {
-  width: auto;
+  opacity: 1;
+  pointer-events: auto;
 }
 
 .git-status {

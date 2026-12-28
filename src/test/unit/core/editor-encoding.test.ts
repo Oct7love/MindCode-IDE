@@ -22,6 +22,21 @@ describe("文件编码", () => {
       lossless: true,
     });
   });
+  it.each([
+    ["shiftjis", "const name = 'こんにちは世界';\r\n"],
+    ["shiftjis", "日本語"],
+    ["shiftjis", "テスト用のファイルです"],
+    ["gbk", "简体中文，测试保存"],
+    ["gb18030", "中文😀"],
+  ] as const)("自动识别 %s 并保留原始字节：%s", (encoding, content) => {
+    writeFileWithEncoding(path, content, encoding);
+    const before = readFileSync(path);
+    const file = readFileWithEncoding(path);
+    expect(file).toEqual({ encoding, content, lossless: true });
+    writeFileWithEncoding(path, file.content, file.encoding);
+    expect(readFileSync(path)).toEqual(before);
+  });
+
   it("英文文件头超过 4096 字节仍识别 GBK，不能编码的字符不会改动原文件", () => {
     const prefix = "a".repeat(8192);
     const bytes = Buffer.concat([Buffer.from(prefix), Buffer.from([0xd6, 0xd0, 0xce, 0xc4])]);

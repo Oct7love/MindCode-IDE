@@ -367,6 +367,8 @@ export const CodeEditor = forwardRef<CodeEditorHandle, CodeEditorProps>(function
     const editor = monaco.editor.create(containerRef.current, {
       model: file ? createFileModel(file) : null,
       theme: "mindcode-dark",
+      // 中文逗号是正常标点，只豁免这个字符，保留其余易混淆字符和不可见字符提示。
+      unicodeHighlight: { allowedCharacters: { "，": true } },
       readOnly,
       minimap: {
         // 开不开由 syncMinimap 按宽度决定

@@ -38,6 +38,21 @@ function toIconvEncoding(id: string): string {
   return map[id] || id;
 }
 
+// Shift JIS 一级汉字和 GBK 扩展字重叠。只有全部非 ASCII 字符都在
+// 这一段、且有多个汉字时才偏向日文，单字等歧义场景保留手动重开选项。
+function looksLikeJisKanji(buffer: Buffer): boolean {
+  let count = 0;
+  for (let i = 0; i < buffer.length; i++) {
+    if (buffer[i] < 0x80) continue;
+    if (i + 1 >= buffer.length) return false;
+    const pair = buffer.readUInt16BE(i);
+    if (pair < 0x889f || pair > 0x9872) return false;
+    count++;
+    i++;
+  }
+  return count >= 2;
+}
+
 // 检测文件编码（简单版 - BOM 检测 + 启发式）
 export function detectEncoding(buffer: Buffer): EncodingId {
   // 检查 BOM
@@ -47,8 +62,16 @@ export function detectEncoding(buffer: Buffer): EncodingId {
 
   // 使用完整内容，避免长 ASCII 文件头掩盖后面的中文。
   if (isUtf8(buffer)) return "utf8";
-  if (roundTrips(buffer, "gbk")) return "gbk";
-  if (roundTrips(buffer, "gb18030")) return "gb18030";
+  const gbk = roundTrips(buffer, "gbk");
+  if (!gbk && roundTrips(buffer, "gb18030")) return "gb18030";
+  // 只采信全角假名，GBK 中文很容易被误解为半角片假名。
+  const japanese = decode(buffer, "shiftjis");
+  if (
+    (!gbk || /[ぁ-ゖァ-ヺー]{2}/u.test(japanese) || looksLikeJisKanji(buffer)) &&
+    /[ぁ-ゖァ-ヺ一-龯]/u.test(japanese) &&
+    encode(japanese, "shiftjis").equals(buffer)
+  )
+    return "shiftjis";
   // 无 BOM 的历史编码没有唯一答案；不能无损还原的文件留给用户手动重开。
   return "gbk";
 }

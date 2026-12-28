@@ -25,7 +25,7 @@ export const NO_GIT: GitSummary = {
 };
 
 const REFRESH_INTERVAL_MS = 5000;
-const REFRESH_EVENT = "mindcode:git-refresh";
+export const REFRESH_EVENT = "mindcode:git-refresh";
 
 /** 文件保存、文件树刷新等操作之后调用，让 Git 状态立即更新而不是等下一次轮询 */
 export function requestGitRefresh(): void {
