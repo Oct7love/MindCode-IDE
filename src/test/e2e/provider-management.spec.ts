@@ -216,6 +216,13 @@ test("四种模式分别记忆来源，Agent 过滤不支持工具的中转模�
         ).toBe(true);
         await choices.last().scrollIntoViewIfNeeded();
         await expect(choices.last()).toBeInViewport({ ratio: 0.99 });
+        // 即使在高分屏上，也要确保最后一项和滚动区底边之间有可见余量。
+        expect(
+          await choices.last().evaluate((row) => {
+            const viewport = row.closest('[role="listbox"]')!;
+            return viewport.getBoundingClientRect().bottom - row.getBoundingClientRect().bottom;
+          }),
+        ).toBeGreaterThanOrEqual(1);
       }
       await page.getByRole("option", { name: label + " · " + provider, exact: true }).click();
       await expect(picker.locator(".ai-selected-provider")).toHaveText(provider);

@@ -196,6 +196,11 @@
   min-height: 40px;
   scroll-snap-align: end;
 }
+/* 分组行高可能是小数，滚到底时给像素取整留余量，吸附位置也要一起上移。 */
+.ai-model-dropdown [role="group"]:last-child [role="option"]:last-child {
+  margin-bottom: var(--mc-space-0-5);
+  scroll-margin-bottom: var(--mc-space-0-5);
+}
 .ai-model-option-name,
 .ai-model-option-desc {
   line-height: 1.25;
