@@ -74,6 +74,15 @@ export const UnifiedChatView: React.FC<UnifiedChatViewProps> = memo(({ isResizin
     }
     if (rows.length && !options.length) return "请启用供应商并勾选模型";
     if (needTool) return "Agent 需要支持工具的模型";
+    if (current?.family === "deepseek" && current.toolCapable && !current.vision) {
+      const flash = options.find(
+        (m) => m.providerId === current.providerId && m.family === "deepseek" && m.vision,
+      );
+      const suggestion = flash ? "切换到 " + flash.name : "选择支持图片的模型";
+      return images.length
+        ? "当前模型不支持图片，请移除图片或" + suggestion
+        : "当前模型不支持图片，读图可" + suggestion;
+    }
     if (current && !current.vision && images.length) return "请移除图片或切换到支持图片的模型";
     if (current && !current.toolCapable && mode !== "chat") return "当前模型仅支持文字对话";
     return "";

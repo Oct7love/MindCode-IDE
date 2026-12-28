@@ -172,7 +172,7 @@ describe("工具调用的能力检查", () => {
     parameters: { type: "object" as const, properties: {}, required: [] },
   };
 
-  it("带工具的请求落到不支持工具的模型：不调用供应商，报 unsupported", async () => {
+  it("带工具的请求落到未实现工具接口的适配器：不调用供应商，报 unsupported", async () => {
     const onError = vi.fn();
     await client.chatStream(
       { model: "gpt-6.3-astra", messages, tools: [tool] },

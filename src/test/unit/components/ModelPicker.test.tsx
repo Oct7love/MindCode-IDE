@@ -26,13 +26,8 @@ describe("ModelPicker 的模型清单", () => {
     );
   });
 
-  it("Agent 模式的白名单里没有 GPT", () => {
-    expect(TOOL_CAPABLE_MODELS).toEqual([
-      "claude-fable-5-2",
-      "claude-opus-5-6",
-      "claude-sonnet-5-6",
-      "claude-haiku-5-5",
-    ]);
+  it("四家内置型号均可用于 Agent", () => {
+    expect(TOOL_CAPABLE_MODELS).toEqual(MODEL_CATALOG.map((m) => m.id));
   });
 });
 
@@ -53,7 +48,7 @@ describe("ModelPicker 下拉框", () => {
       <ModelPicker
         model="anthropic::v1::claude-sonnet-5-6"
         onModelChange={vi.fn()}
-        whitelist={choices.filter((m) => m.toolCapable).map((m) => m.id)}
+        whitelist={choices.filter((m) => m.family === "claude").map((m) => m.id)}
       />,
     );
     fireEvent.click(screen.getByRole("button", { expanded: false }));
@@ -119,7 +114,7 @@ describe("ModelPicker 的外观", () => {
       <ModelPicker
         model="anthropic::v1::claude-sonnet-5-6"
         onModelChange={vi.fn()}
-        whitelist={choices.filter((m) => m.toolCapable).map((m) => m.id)}
+        whitelist={choices.filter((m) => m.family === "claude").map((m) => m.id)}
       />,
     );
     fireEvent.click(screen.getByRole("button", { expanded: false }));

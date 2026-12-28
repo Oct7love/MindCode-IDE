@@ -362,10 +362,15 @@ export class LLMClient extends EventEmitter {
             },
           };
           const provider = this.create(model);
-          const p =
-            tools && provider.chatWithTools
-              ? provider.chatWithTools(request.messages, tools, wrappedCallbacks)
-              : provider.chatStream(request.messages, wrappedCallbacks);
+          if (tools && !provider.chatWithTools) {
+            wrappedCallbacks.onError(
+              namedError(LLM_ERROR_NAMES.unsupported, "该接口未接入工具调用"),
+            );
+            return;
+          }
+          const p = tools
+            ? provider.chatWithTools!(request.messages, tools, wrappedCallbacks)
+            : provider.chatStream(request.messages, wrappedCallbacks);
           p.catch((e: Error) => wrappedCallbacks.onError(e));
         }),
     );
@@ -407,7 +412,7 @@ const ERROR_REASONS: Record<Exclude<LLMErrorType, "cancelled" | "unknown" | "no_
   timeout: "请求超时",
   network: "网络连接失败或中途断开，请检查网络、代理和接口地址",
   refusal: "模型拒绝回答这个请求",
-  unsupported: "这个模型暂不支持 Agent 工具调用，请换用 Claude 型号",
+  unsupported: "这个模型暂不支持 Agent 工具调用，请重新选择模型",
 };
 
 /** 把已知的 Key 和形如 sk-... 的片段打码，供应商的报错原文里可能带着它们 */

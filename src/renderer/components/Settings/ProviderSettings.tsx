@@ -380,7 +380,10 @@ function ProviderDetails({
                 (base
                   ? "请求地址 " +
                     base +
-                    (draft.format === "anthropic" ? "/v1/messages" : "/chat/completions")
+                    (draft.format === "anthropic" ? "/v1/messages" : "/chat/completions") +
+                    (draft.format === "openai"
+                      ? "。GPT 和 DeepSeek 使用工具时还需要 /responses"
+                      : "")
                   : "仅本机可使用 HTTP，请按服务商说明填写基础地址")}
             </span>
           </>

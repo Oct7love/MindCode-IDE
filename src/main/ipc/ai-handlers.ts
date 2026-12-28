@@ -63,8 +63,10 @@ aiPipeline.setMaxConcurrent(AI_MAX_CONCURRENT);
 
 function getProviderForModel(ref: string): AIProvider {
   const { option, apiKey, provider } = providers().resolve(ref);
-  const Client = provider.format === "anthropic" ? ClaudeProvider : OpenAIProvider;
-  return new Client({ apiKey, baseUrl: provider.baseUrl, model: option.model });
+  const config = { apiKey, baseUrl: provider.baseUrl, model: option.model };
+  return provider.format === "anthropic"
+    ? new ClaudeProvider(config)
+    : new OpenAIProvider(config, ref);
 }
 const client = new LLMClient(new Map(), {
   create: getProviderForModel,

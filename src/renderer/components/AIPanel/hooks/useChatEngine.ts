@@ -1054,7 +1054,7 @@ ${thinkingProtocol}`;
                     receive(run, token, showReply);
                   },
                   onToolCall: (calls) => {
-                    log.debug("收到工具调用:", calls);
+                    log.debug("收到工具调用数:", calls.length);
                     toolCalls = calls;
                   },
                   onComplete: () => {

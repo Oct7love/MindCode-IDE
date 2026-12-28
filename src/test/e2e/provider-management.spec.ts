@@ -1,10 +1,21 @@
+import { createServer } from "node:http";
+import { once } from "node:events";
 import { test, expect, type Locator, type Page } from "@playwright/test";
-import { mkdtempSync, rmSync, readFileSync, readdirSync } from "fs";
+import { writeFileSync, mkdtempSync, rmSync, readFileSync, readdirSync } from "fs";
 import { tmpdir } from "os";
 import { join } from "path";
 import { launchApp, closeApp } from "./helpers";
 
 import { initialProvider, type ProviderDraft } from "../../shared/models/providers";
+
+const png = {
+  name: "demo.png",
+  mimeType: "image/png",
+  buffer: Buffer.from(
+    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=",
+    "base64",
+  ),
+};
 
 interface Setup {
   page: Page;
@@ -188,8 +199,8 @@ test("四种模式分别记忆来源，Agent 过滤不支持工具的中转模�
       await picker.click();
       const choices = page.getByRole("option");
       if (name === "Agent") {
-        await expect(choices).toHaveCount(8);
-        await expect(page.getByRole("option", { name: /工作中转站|OpenAI/ })).toHaveCount(0);
+        await expect(choices).toHaveCount(12);
+        await expect(page.getByRole("option", { name: /工作中转站/ })).toHaveCount(0);
       } else if (name === "Ask") {
         const list = page.getByRole("listbox", { name: "模型" });
         expect(await list.evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(true);
@@ -257,7 +268,7 @@ test("三组十个模型在桌面和抽屉中均完整显示，底栏不遮挡�
     await expect(picker).toBeHidden();
   }));
 
-test("四家官方账号分别添加、选择并恢复，Agent 仅列出已接入工具的 Claude", async () =>
+test("四家官方账号分别添加、选择并恢复，Agent 可用四家，图片切换时保留草稿", async () =>
   inApp(async ({ page, size, picker, btn }) => {
     await size(1440);
     await picker.click();
@@ -291,6 +302,125 @@ test("四家官方账号分别添加、选择并恢复，Agent 仅列出已接�
     await page.locator(".ai-mode-trigger").click();
     await page.getByRole("menuitemradio", { name: "Agent" }).click();
     await picker.click();
-    await expect(page.getByRole("option")).toHaveCount(4);
+    await expect(page.getByRole("option")).toHaveCount(14);
     await expect(page.getByRole("option", { name: /Claude/ })).toHaveCount(4);
+    const choose = async (name: RegExp): Promise<void> => {
+      await page.getByRole("option", { name }).click();
+    };
+    await choose(/Gemini 4 Carbon/);
+    const attach = page.getByTestId("composer-attach");
+    await expect(attach).toBeEnabled();
+    await page.locator(".ai-composer-actions input[type=file]").setInputFiles(png);
+    const preview = page.locator(".ai-composer-img");
+    await expect(preview).toBeVisible();
+    const draft = page.locator(".ai-composer-input textarea");
+    await draft.fill("解释图片中的代码");
+    await picker.click();
+    await choose(/DeepSeek V4 Pro/);
+    await expect(attach).toBeDisabled();
+    await expect(page.locator(".ai-composer-send")).toBeDisabled();
+    await expect(page.locator(".ai-composer-notice")).toContainText("Flash");
+    await draft.press("Enter");
+    await expect(draft).toHaveValue("解释图片中的代码");
+    for (const model of [/DeepSeek V4.1 Flash/, /GPT-6.3 Astra/]) {
+      await picker.click();
+      await choose(model);
+      await expect(attach).toBeEnabled();
+      await expect(preview).toBeVisible();
+      await expect(page.locator(".ai-composer-send")).toBeEnabled();
+    }
   }));
+
+test("带图 Agent 通过真实 SDK 回传本地目录结果和供应商上下文", async () => {
+  test.setTimeout(60000);
+  const root = mkdtempSync(join(tmpdir(), "mindcode-agent-"));
+  writeFileSync(join(root, "demo.txt"), "fixture");
+  const requests: { url: string; raw: string }[] = [];
+  const server = createServer(async (req, res) => {
+    let raw = "";
+    for await (const chunk of req) raw += chunk;
+    requests.push({ url: req.url!, raw });
+    const { model } = JSON.parse(raw);
+    const second = requests.length % 2 === 0;
+    const reply = "模拟验证完成 " + model;
+    const fn = { name: "workspace_listDir", arguments: JSON.stringify({ path: "." }) };
+    res.writeHead(200, { "Content-Type": "text/event-stream" });
+    function emit(body: unknown): void {
+      res.write("data: " + JSON.stringify(body) + "\n\n");
+    }
+    if (req.url === "/chat/completions") {
+      const delta = second
+        ? { content: reply }
+        : {
+            tool_calls: [
+              {
+                index: 0,
+                id: "call-1",
+                type: "function",
+                function: fn,
+                extra_content: { google: { thought_signature: "test-signature" } },
+              },
+            ],
+          };
+      emit({ choices: [{ delta, finish_reason: second ? "stop" : "tool_calls" }] });
+      res.end("data: [DONE]\n\n");
+    } else {
+      const output = second
+        ? [{ type: "message", content: [{ type: "output_text", text: reply }] }]
+        : [
+            model.startsWith("deepseek")
+              ? { type: "reasoning", content: [{ type: "reasoning_text", text: "test-context" }] }
+              : { type: "reasoning", id: "rs_1", summary: [], encrypted_content: "test-context" },
+            { type: "function_call", call_id: "call-1", ...fn },
+          ];
+      if (second) emit({ type: "response.output_text.delta", delta: reply });
+      emit({ type: "response.completed", response: { status: "completed", output } });
+      res.end();
+    }
+  });
+  try {
+    server.listen(0, "127.0.0.1");
+    await once(server, "listening");
+    const addr = server.address();
+    if (!addr || typeof addr === "string") throw Error("测试服务器未启动");
+    const baseUrl = "http://127.0.0.1:" + addr.port;
+    await inApp(async ({ page, picker, size }) => {
+      await size(1440);
+      await page.evaluate((path) => localStorage.setItem("mindcode.workspace", path), root);
+      const ids = ["gpt-6.3-astra", "deepseek-flash", "gemini-4-carbon"];
+      await seed(page, [
+        { ...relay, format: "openai", baseUrl, models: ids.map((id) => ({ id, enabled: true })) },
+      ]);
+      await expect(page.getByTestId("tree-node-demo.txt")).toBeVisible();
+      await page.locator(".ai-mode-trigger").click();
+      await page.getByRole("menuitemradio", { name: "Agent" }).click();
+      for (const [i, id] of ids.entries()) {
+        await picker.click();
+        await page.getByRole("option").nth(i).click();
+        await page.locator(".ai-composer-actions input[type=file]").setInputFiles(png);
+        await expect(page.locator(".ai-composer-img")).toBeVisible();
+        const draft = page.locator(".ai-composer-input textarea");
+        await draft.fill("请对照图片列出项目文件");
+        await draft.press("Enter");
+        await expect(page.getByText("模拟验证完成 " + id, { exact: false }).last()).toBeVisible({
+          timeout: 8000,
+        });
+        expect(requests).toHaveLength((i + 1) * 2);
+        const [first, last] = requests.slice(-2);
+        const gemini = id.startsWith("gemini");
+        expect(first.url).toBe(gemini ? "/chat/completions" : "/responses");
+        expect(first.raw).toContain("data:image/png;base64," + png.buffer.toString("base64"));
+        expect(first.raw).toContain("workspace_listDir");
+        expect(last.raw).toContain("demo.txt");
+        expect(last.raw).toContain("data:image/png;base64," + png.buffer.toString("base64"));
+        expect(await page.locator("body").innerText()).not.toMatch(/test-context|test-signature/);
+        expect(last.raw).toContain("call-1");
+        expect(last.raw).toContain(gemini ? "test-signature" : "test-context");
+      }
+    });
+  } finally {
+    server.close();
+    server.closeAllConnections();
+    rmSync(root, { recursive: true, force: true });
+  }
+});

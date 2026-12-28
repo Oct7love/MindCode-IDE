@@ -4,9 +4,10 @@
  */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { create } = vi.hoisted(() => ({ create: vi.fn() }));
+const { create, responses } = vi.hoisted(() => ({ create: vi.fn(), responses: vi.fn() }));
 vi.mock("openai", () => ({
   default: class FakeOpenAI {
+    responses = { create: responses };
     chat = { completions: { create } };
   },
 }));
@@ -35,6 +36,7 @@ let provider: OpenAIProvider;
 
 beforeEach(() => {
   create.mockReset();
+  responses.mockReset();
   provider = new OpenAIProvider({ apiKey: "test-key", model: "gpt-6.2-sol" });
 });
 
@@ -53,15 +55,30 @@ describe("OpenAIProvider 请求参数", () => {
     expectAllowedParams(create.mock.calls[0][0] as Record<string, unknown>);
   });
 
-  it("带工具的流式请求同样", async () => {
-    create.mockResolvedValue(oneChunk());
+  it("GPT 带工具时使用无状态 Responses API", async () => {
+    responses.mockResolvedValue([
+      {
+        type: "response.completed",
+        response: {
+          output: [{ type: "message", content: [{ type: "output_text", text: "你好" }] }],
+        },
+      },
+    ]);
+    const onComplete = vi.fn();
     await provider.chatWithTools(messages, [tool], {
       onToken: vi.fn(),
       onToolCall: vi.fn(),
-      onComplete: vi.fn(),
+      onComplete,
       onError: vi.fn(),
     });
-    expectAllowedParams(create.mock.calls[0][0] as Record<string, unknown>);
+    expect(responses.mock.calls[0][0]).toMatchObject({
+      model: "gpt-6.2-sol",
+      max_output_tokens: 32000,
+      store: false,
+      tools: [{ name: tool.name, strict: false }],
+    });
+    expect(create).not.toHaveBeenCalled();
+    expect(onComplete).toHaveBeenCalledWith("你好");
   });
 });
 
@@ -153,3 +170,172 @@ it.each(["deepseek-flash", "gemini-4-carbon"])(
     }
   },
 );
+
+const withImage: ChatMessage[] = [
+  {
+    role: "user",
+    content: "请读图",
+    images: [
+      { mimeType: "image/png", data: "eA==" },
+      { mimeType: "image/jpeg", data: "data:image/jpeg;base64,eQ==" },
+    ],
+  },
+];
+function callbacks(): Record<
+  "onToken" | "onToolCall" | "onComplete" | "onError",
+  ReturnType<typeof vi.fn>
+> {
+  return { onToken: vi.fn(), onToolCall: vi.fn(), onComplete: vi.fn(), onError: vi.fn() };
+}
+it.each(["gpt-6.2-sol", "deepseek-flash", "gemini-4-carbon"])(
+  "%s 普通及流式对话保留多张图片",
+  async (model) => {
+    const p = new OpenAIProvider({ apiKey: "test", model });
+    create
+      .mockResolvedValueOnce({ choices: [{ message: { content: "ok" } }] })
+      .mockResolvedValueOnce(oneChunk());
+    await p.chat(withImage);
+    await p.chatStream(withImage, callbacks());
+    expect(create).toHaveBeenCalledTimes(2);
+    for (const [params] of create.mock.calls)
+      expect(params.messages[0].content).toEqual([
+        { type: "text", text: "请读图" },
+        { type: "image_url", image_url: { url: "data:image/png;base64,eA==" } },
+        { type: "image_url", image_url: { url: "data:image/jpeg;base64,eQ==" } },
+      ]);
+  },
+);
+
+it("DeepSeek Pro 禁止带图，纯文本工具仍可用", async () => {
+  const p = new OpenAIProvider({ apiKey: "test", model: "deepseek-v4-pro" });
+  const cb = callbacks();
+  await expect(p.chat(withImage)).rejects.toThrow(/图片/);
+  await p.chatWithTools(withImage, [tool], cb);
+  expect(cb.onError).toHaveBeenCalledTimes(1);
+  expect(create).not.toHaveBeenCalled();
+  expect(responses).not.toHaveBeenCalled();
+  responses.mockResolvedValue([
+    {
+      type: "response.completed",
+      response: { output: [{ type: "message", content: [{ type: "output_text", text: "ok" }] }] },
+    },
+  ]);
+  await p.chatWithTools(messages, [tool], cb);
+  expect(cb.onComplete).toHaveBeenCalledWith("ok");
+});
+
+const validCall = { type: "function_call", call_id: "c1", name: "read_file", arguments: "{}" };
+it.each([
+  [{ type: "response.output_item.done", item: validCall }],
+  [{ type: "response.incomplete", response: { output: [validCall] } }],
+  [
+    {
+      type: "response.completed",
+      response: { output: [validCall, { ...validCall, call_id: "c2", arguments: "{" }] },
+    },
+  ],
+  [{ type: "response.completed", response: { output: [validCall, validCall] } }],
+  [{ type: "response.completed", response: { output: [{ ...validCall, name: "not_allowed" }] } }],
+  [{ type: "response.completed", response: { output: [{ ...validCall, status: "incomplete" }] } }],
+])("截断、重复、非法或工具参数解析失败时整批不执行 %#", async (event) => {
+  responses.mockResolvedValue([event]);
+  const cb = callbacks();
+  await provider.chatWithTools(messages, [tool], cb);
+  expect(cb.onToolCall).not.toHaveBeenCalled();
+  expect(cb.onComplete).not.toHaveBeenCalled();
+  expect(cb.onError).toHaveBeenCalledOnce();
+});
+
+it("并行工具只在完成后触发一次，上下文不跨账号，最终回答后释放", async () => {
+  const items = [
+    { type: "reasoning", encrypted_content: "opaque-test" },
+    validCall,
+    { ...validCall, call_id: "c2" },
+  ];
+  responses.mockResolvedValueOnce([
+    { type: "response.output_item.done", item: validCall },
+    { type: "response.completed", response: { output: items } },
+  ]);
+  const cb = callbacks();
+  await provider.chatWithTools(messages, [tool], cb);
+  expect(cb.onToolCall).toHaveBeenCalledOnce();
+  const calls = cb.onToolCall.mock.calls[0][0];
+  expect(calls).toHaveLength(2);
+  expect(JSON.stringify(calls)).not.toContain("opaque-test");
+  const next: ChatMessage[] = [
+    ...messages,
+    { role: "assistant", toolCalls: calls, content: "" },
+    { role: "tool", toolCallId: "c1", content: "1" },
+    { role: "tool", toolCallId: "c2", content: "2" },
+  ];
+  const other = new OpenAIProvider({ apiKey: "test", model: "gpt-6.2-sol" }, "other-account");
+  const rejected = callbacks();
+  await other.chatWithTools(next, [tool], rejected);
+  expect(rejected.onError).toHaveBeenCalledOnce();
+  expect(responses).toHaveBeenCalledTimes(1);
+  responses.mockResolvedValueOnce([
+    {
+      type: "response.completed",
+      response: { output: [{ type: "message", content: [{ type: "output_text", text: "done" }] }] },
+    },
+  ]);
+  await provider.chatWithTools(next, [tool], cb);
+  expect(responses.mock.calls[1][0].input).toEqual([
+    ...messages,
+    ...items,
+    { type: "function_call_output", call_id: "c1", output: "1" },
+    { type: "function_call_output", call_id: "c2", output: "2" },
+  ]);
+  await provider.chatWithTools(next, [tool], rejected);
+  expect(rejected.onError).toHaveBeenCalledTimes(2);
+  expect(responses).toHaveBeenCalledTimes(2);
+});
+
+it("Gemini 组装跨分片参数，保留签名但不显示，拒绝无结束标记的调用", async () => {
+  const p = new OpenAIProvider({ apiKey: "test", model: "gemini-4-carbon" });
+  const extra_content = { google: { thought_signature: "test-signature" } };
+  const parts = [
+    {
+      choices: [
+        {
+          delta: {
+            tool_calls: [
+              {
+                index: 0,
+                id: "c1",
+                extra_content,
+                function: { name: "read_file", arguments: '{"path":' },
+              },
+            ],
+          },
+        },
+      ],
+    },
+    {
+      choices: [{ delta: { tool_calls: [{ index: 0, function: { arguments: '"demo.txt"}' } }] } }],
+    },
+  ];
+  create
+    .mockResolvedValueOnce(parts)
+    .mockResolvedValueOnce([...parts, { choices: [{ delta: {}, finish_reason: "tool_calls" }] }])
+    .mockResolvedValueOnce([{ choices: [{ delta: { content: "ok" }, finish_reason: "stop" }] }]);
+  const cb = callbacks();
+  await p.chatWithTools(messages, [tool], cb);
+  expect(cb.onToolCall).not.toHaveBeenCalled();
+  expect(cb.onError).toHaveBeenCalledOnce();
+  await p.chatWithTools(messages, [tool], cb);
+  const calls = cb.onToolCall.mock.calls[0][0];
+  expect(calls[0].arguments).toEqual({ path: "demo.txt" });
+  expect(JSON.stringify(calls)).not.toContain("test-signature");
+  await p.chatWithTools(
+    [
+      ...messages,
+      { role: "assistant", content: "", toolCalls: calls },
+      { role: "tool", content: "ok", toolCallId: "c1" },
+    ],
+    [tool],
+    cb,
+  );
+  expect(create.mock.calls[2][0].messages[1].tool_calls[0].extra_content).toEqual(extra_content);
+  expect(cb.onComplete).toHaveBeenLastCalledWith("ok");
+});

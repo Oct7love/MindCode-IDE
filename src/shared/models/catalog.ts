@@ -7,7 +7,7 @@
  * https://developers.openai.com/api/docs/models
  * https://api-docs.deepseek.com/quick_start/pricing
  * https://aistudio.google.com/docs/models
- * capabilities 仅表示 MindCode 已接通的功能。OpenAI 兼容通道暂时仅用于文字对话。
+ * capabilities 仅表示 MindCode 已接通的功能。中转站还须匹配所选协议。
  */
 
 export type ModelFamily = "claude" | "gpt" | "deepseek" | "gemini";
@@ -24,21 +24,20 @@ export interface CatalogModel {
   capabilities: { tools: boolean; vision: boolean };
 }
 
-const CLAUDE = { tools: true, vision: true } as const;
-const TEXT_ONLY = { tools: false, vision: false } as const;
+const MULTIMODAL = { tools: true, vision: true } as const;
 
 // Gemini 取同步请求的默认输出上限，不使用长输出扩展。
 const GEMINI = {
   family: "gemini",
   contextWindow: 1_048_576,
   maxOutput: 65_536,
-  capabilities: TEXT_ONLY,
+  capabilities: MULTIMODAL,
 } as const;
 const DEEPSEEK = {
   family: "deepseek",
   contextWindow: 1_000_000,
   maxOutput: 384_000,
-  capabilities: TEXT_ONLY,
+  capabilities: MULTIMODAL,
 } as const;
 
 export const MODEL_CATALOG: readonly CatalogModel[] = [
@@ -49,7 +48,7 @@ export const MODEL_CATALOG: readonly CatalogModel[] = [
     desc: "深度推理与长时间多步任务",
     contextWindow: 1_000_000,
     maxOutput: 128_000,
-    capabilities: CLAUDE,
+    capabilities: MULTIMODAL,
   },
   {
     id: "claude-opus-5-6",
@@ -58,7 +57,7 @@ export const MODEL_CATALOG: readonly CatalogModel[] = [
     desc: "复杂编码与长任务",
     contextWindow: 1_000_000,
     maxOutput: 128_000,
-    capabilities: CLAUDE,
+    capabilities: MULTIMODAL,
   },
   {
     id: "claude-sonnet-5-6",
@@ -67,7 +66,7 @@ export const MODEL_CATALOG: readonly CatalogModel[] = [
     desc: "日常编码，速度与能力均衡",
     contextWindow: 1_000_000,
     maxOutput: 128_000,
-    capabilities: CLAUDE,
+    capabilities: MULTIMODAL,
   },
   {
     id: "claude-haiku-5-5",
@@ -76,7 +75,7 @@ export const MODEL_CATALOG: readonly CatalogModel[] = [
     desc: "最快、最省",
     contextWindow: 1_000_000,
     maxOutput: 128_000,
-    capabilities: CLAUDE,
+    capabilities: MULTIMODAL,
   },
   {
     id: "gpt-6.3-astra",
@@ -85,7 +84,7 @@ export const MODEL_CATALOG: readonly CatalogModel[] = [
     desc: "OpenAI 旗舰，复杂推理与编码",
     contextWindow: 1_050_000,
     maxOutput: 128_000,
-    capabilities: TEXT_ONLY,
+    capabilities: MULTIMODAL,
   },
   {
     id: "gpt-6.2-sol",
@@ -94,7 +93,7 @@ export const MODEL_CATALOG: readonly CatalogModel[] = [
     desc: "智能与成本均衡",
     contextWindow: 1_050_000,
     maxOutput: 128_000,
-    capabilities: TEXT_ONLY,
+    capabilities: MULTIMODAL,
   },
   {
     id: "gpt-6.1-terra",
@@ -103,7 +102,7 @@ export const MODEL_CATALOG: readonly CatalogModel[] = [
     desc: "快速推理与写作",
     contextWindow: 1_050_000,
     maxOutput: 128_000,
-    capabilities: TEXT_ONLY,
+    capabilities: MULTIMODAL,
   },
   {
     id: "gpt-6-luna",
@@ -112,9 +111,15 @@ export const MODEL_CATALOG: readonly CatalogModel[] = [
     desc: "低价、大批量",
     contextWindow: 1_050_000,
     maxOutput: 128_000,
-    capabilities: TEXT_ONLY,
+    capabilities: MULTIMODAL,
   },
-  { ...DEEPSEEK, id: "deepseek-v4-pro", label: "DeepSeek V4 Pro", desc: "复杂推理与编码" },
+  {
+    ...DEEPSEEK,
+    id: "deepseek-v4-pro",
+    label: "DeepSeek V4 Pro",
+    desc: "支持 Agent，不支持图片",
+    capabilities: { tools: true, vision: false },
+  },
   { ...DEEPSEEK, id: "deepseek-flash", label: "DeepSeek V4.1 Flash", desc: "快速对话与日常编码" },
   { ...GEMINI, id: "gemini-4-carbon", label: "Gemini 4 Carbon", desc: "复杂工程与推理" },
   { ...GEMINI, id: "gemini-4-neon", label: "Gemini 4 Neon", desc: "快速处理复杂任务" },
@@ -131,7 +136,7 @@ const legacyModels: readonly CatalogModel[] = [
     desc: "旧版，保留已有选择",
     contextWindow: 1_000_000,
     maxOutput: 128_000,
-    capabilities: CLAUDE,
+    capabilities: MULTIMODAL,
   },
   {
     id: "claude-sonnet-5-5",
@@ -140,7 +145,7 @@ const legacyModels: readonly CatalogModel[] = [
     desc: "旧版，保留已有选择",
     contextWindow: 1_000_000,
     maxOutput: 128_000,
-    capabilities: CLAUDE,
+    capabilities: MULTIMODAL,
   },
 ];
 export const PREVIOUS_MODELS: ReadonlyMap<string, string> = new Map([

@@ -34,7 +34,7 @@ import { choices, rows } from "../providerFixture";
 import { providerOptions } from "../../../shared/models/providers";
 import { reconcile } from "../../../renderer/stores/useProviderStore";
 describe("按模式选择供应商", () => {
-  it("仅配置 GPT 时聊天使用 GPT，Agent 等待配置", () => {
+  it("仅配置 GPT 时聊天和 Agent 使用 GPT", () => {
     const selection = reconcile(
       choices.filter((m) => m.family === "gpt"),
       {},
@@ -42,12 +42,12 @@ describe("按模式选择供应商", () => {
     expect(selection.chat).toBe("openai::v1::" + DEFAULT_GPT_MODEL);
     expect(selection.plan).toBe(selection.chat);
     expect(selection.debug).toBe(selection.chat);
-    expect(selection.agent).toBe("");
+    expect(selection.agent).toBe(selection.chat);
   });
-  it("有多个来源时等待选择，Agent 只预选唯一支持工具的来源", () => {
+  it("有多个可用来源时，聊天和 Agent 分别等待选择", () => {
     const selection = reconcile(choices, {});
     expect(selection.chat).toBe("");
-    expect(selection.agent).toBe("anthropic::v1::" + DEFAULT_CHAT_MODEL);
+    expect(selection.agent).toBe("");
   });
   it("来源失效后保留不可用标记，不能按相同型号自动换供应商", () => {
     const other = providerOptions([{ ...rows[0], id: "other" }]);

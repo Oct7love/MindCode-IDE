@@ -1,7 +1,10 @@
+import { randomUUID } from "node:crypto";
 import OpenAI from "openai";
 import type { ChatCompletionMessageParam } from "openai/resources/chat/completions";
 import { BaseAIProvider } from "./base";
-import { MODEL_CATALOG } from "../../../shared/models/catalog";
+import { MODEL_CATALOG, getModel } from "../../../shared/models/catalog";
+import { streamResponses } from "./responses";
+import { imageUrls, previousRound, rememberRound, finishRounds, parseCalls } from "./tool-rounds";
 import { familyFor } from "../../../shared/models/providers";
 import { replyEndError } from "./reply-end";
 import type {
@@ -11,7 +14,6 @@ import type {
   AIProviderConfig,
   ToolSchema,
   ToolCallbacks,
-  ToolCallInfo,
 } from "@shared/types/ai";
 
 /** 把 Chat Completions 的结束信息翻译给统一的结束检查（见 reply-end.ts） */
@@ -36,6 +38,49 @@ class DirectOpenAI extends OpenAI {
     request.redirect = "error";
   }
 }
+function chatMessages(messages: ChatMessage[], target?: string): ChatCompletionMessageParam[] {
+  const result: ChatCompletionMessageParam[] = [];
+  for (const m of messages) {
+    if (m.role === "tool") {
+      if (!target) continue;
+      if (!m.toolCallId) throw new Error("工具结果缺少 ID");
+      result.push({ role: "tool", content: m.content, tool_call_id: m.toolCallId });
+    } else if (m.role === "assistant" && target && m.toolCalls?.length) {
+      const prev = previousRound(target, m);
+      result.push(
+        prev?.protocol === "chat"
+          ? prev.message
+          : {
+              role: "assistant",
+              content: m.content || null,
+              tool_calls: m.toolCalls.map((c) => ({
+                id: c.id,
+                type: "function",
+                function: { name: c.name, arguments: JSON.stringify(c.arguments) },
+              })),
+            },
+      );
+    } else if (m.images?.length) {
+      result.push({
+        role: "user",
+        content: [
+          { type: "text", text: m.content },
+          ...imageUrls(m).map((url) => ({ type: "image_url" as const, image_url: { url } })),
+        ],
+      });
+    } else result.push({ role: m.role, content: m.content });
+  }
+  return result;
+}
+
+type GoogleExtra = { google?: { thought_signature?: string } };
+interface GeminiCall {
+  id: string;
+  type: "function";
+  function: { name: string; arguments: string };
+  extra_content?: GoogleExtra;
+}
+
 export class OpenAIProvider extends BaseAIProvider {
   name = "openai" as const;
   displayName = "OpenAI";
@@ -47,14 +92,27 @@ export class OpenAIProvider extends BaseAIProvider {
     outputPrice: 0,
   }));
   private client: OpenAI;
+  private readonly instanceId = randomUUID();
 
-  constructor(config: AIProviderConfig) {
+  constructor(
+    config: AIProviderConfig,
+    private readonly routeId?: string,
+  ) {
     super(config);
     this.client = new DirectOpenAI({
       maxRetries: 0,
       apiKey: config.apiKey,
       baseURL: config.baseUrl,
     });
+  }
+
+  private validateImages(messages: ChatMessage[]): void {
+    const entry = getModel(this.getModel());
+    if (
+      messages.some((m) => m.images?.length) &&
+      (entry?.family === "claude" || !entry?.capabilities.vision)
+    )
+      throw new Error("当前模型不支持图片输入");
   }
 
   private outputLimit(): { max_tokens: number } | { max_completion_tokens: number } {
@@ -65,15 +123,11 @@ export class OpenAIProvider extends BaseAIProvider {
   }
 
   async chat(messages: ChatMessage[]): Promise<string> {
+    this.validateImages(messages);
     const response = await this.client.chat.completions.create({
       model: this.getModel(),
       ...this.outputLimit(),
-      messages: messages
-        .filter((m) => m.role !== "tool")
-        .map((m) => ({
-          role: m.role as "system" | "user" | "assistant",
-          content: m.content,
-        })) as ChatCompletionMessageParam[],
+      messages: chatMessages(messages),
     });
     const choice = response.choices[0];
     const text = choice?.message?.content || "";
@@ -89,17 +143,13 @@ export class OpenAIProvider extends BaseAIProvider {
   async chatStream(messages: ChatMessage[], callbacks: StreamCallbacks): Promise<void> {
     let fullText = "";
     try {
+      this.validateImages(messages);
       const stream = await this.client.chat.completions.create(
         {
           model: this.getModel(),
           ...this.outputLimit(),
           stream: true,
-          messages: messages
-            .filter((m) => m.role !== "tool")
-            .map((m) => ({
-              role: m.role as "system" | "user" | "assistant",
-              content: m.content,
-            })) as ChatCompletionMessageParam[],
+          messages: chatMessages(messages),
         },
         { signal: callbacks.signal },
       );
@@ -131,85 +181,106 @@ export class OpenAIProvider extends BaseAIProvider {
     tools: ToolSchema[],
     callbacks: ToolCallbacks,
   ): Promise<void> {
-    // 支持工具调用
-    let fullText = "";
-    const toolCalls: ToolCallInfo[] = [];
+    const model = this.getModel();
+    const target = JSON.stringify([this.routeId ?? this.instanceId, this.config.baseUrl, model]);
+    let continuing = false;
     try {
-      const openaiTools = tools.map((t) => ({
-        type: "function" as const,
-        function: { name: t.name, description: t.description, parameters: t.parameters },
-      }));
-      const openaiMsgs: Array<{
-        role: string;
-        content: string | null;
-        tool_call_id?: string;
-        tool_calls?: Array<{
-          id: string;
-          type: "function";
-          function: { name: string; arguments: string };
-        }>;
-      }> = [];
-      for (const m of messages) {
-        // 保持消息顺序
-        if (m.role === "tool") {
-          openaiMsgs.push({ role: "tool", tool_call_id: m.toolCallId, content: m.content });
-        } else if (m.toolCalls?.length) {
-          openaiMsgs.push({
-            role: "assistant",
-            content: m.content || null,
-            tool_calls: m.toolCalls.map((tc) => ({
-              id: tc.id,
-              type: "function" as const,
-              function: { name: tc.name, arguments: JSON.stringify(tc.arguments) },
-            })),
-          });
-        } else {
-          openaiMsgs.push({ role: m.role, content: m.content });
-        }
-      }
-      const stream = await this.client.chat.completions.create(
-        {
-          model: this.getModel(),
-          ...this.outputLimit(),
-          stream: true,
-          messages: openaiMsgs as ChatCompletionMessageParam[],
-          tools: openaiTools,
-        },
-        { signal: callbacks.signal },
-      );
-      const toolCallMap = new Map<number, { id: string; name: string; args: string }>();
-      for await (const chunk of stream) {
-        const delta = chunk.choices[0]?.delta;
-        if (delta?.content) {
-          fullText += delta.content;
-          callbacks.onToken(delta.content);
-        }
-        if (delta?.tool_calls) {
-          for (const tc of delta.tool_calls) {
-            if (!toolCallMap.has(tc.index))
-              toolCallMap.set(tc.index, {
-                id: tc.id || "",
-                name: tc.function?.name || "",
-                args: "",
-              });
-            const existing = toolCallMap.get(tc.index)!;
-            if (tc.id) existing.id = tc.id;
-            if (tc.function?.name) existing.name = tc.function.name;
-            if (tc.function?.arguments) existing.args += tc.function.arguments;
-          }
-        }
-      }
-      for (const [, tc] of toolCallMap) {
-        try {
-          toolCalls.push({ id: tc.id, name: tc.name, arguments: JSON.parse(tc.args || "{}") });
-        } catch {
-          /* JSON 解析忽略不完整数据 */
-        }
-      }
-      if (toolCalls.length > 0 && callbacks.onToolCall) callbacks.onToolCall(toolCalls);
-      callbacks.onComplete(fullText);
+      this.validateImages(messages);
+      const family = familyFor(model);
+      if (family === "gpt" || family === "deepseek") {
+        continuing = await streamResponses(
+          this.client,
+          model,
+          target,
+          this.getMaxTokens(),
+          messages,
+          tools,
+          callbacks,
+        );
+      } else if (family === "gemini") {
+        continuing = await this.geminiTools(messages, tools, callbacks, target);
+      } else throw new Error("此接口不支持当前模型的工具调用");
     } catch (error) {
       callbacks.onError(error as Error);
+    } finally {
+      if (!continuing) finishRounds(target, messages);
     }
+  }
+
+  private async geminiTools(
+    messages: ChatMessage[],
+    tools: ToolSchema[],
+    cb: ToolCallbacks,
+    target: string,
+  ): Promise<boolean> {
+    const stream = await this.client.chat.completions.create(
+      {
+        model: this.getModel(),
+        ...this.outputLimit(),
+        stream: true,
+        messages: chatMessages(messages, target),
+        tools: tools.map((t) => ({
+          type: "function",
+          function: { name: t.name, description: t.description, parameters: t.parameters },
+        })),
+      },
+      { signal: cb.signal },
+    );
+    const parts = new Map<number, GeminiCall>();
+    let text = "",
+      refusal = "",
+      finish: string | null | undefined;
+    let extra: GoogleExtra | undefined;
+    for await (const chunk of stream) {
+      const choice = chunk.choices[0];
+      if (!choice) continue;
+      const delta = choice.delta;
+      if (delta?.content) {
+        text += delta.content;
+        cb.onToken(delta.content);
+      }
+      if (delta?.refusal) refusal += delta.refusal;
+      if (choice.finish_reason) finish = choice.finish_reason;
+      // Google 的兼容接口可能在消息或具体函数调用上携带签名，按原位置回传。
+      extra = (delta as { extra_content?: GoogleExtra })?.extra_content ?? extra;
+      for (const fragment of delta?.tool_calls ?? []) {
+        const part: GeminiCall = parts.get(fragment.index) ?? {
+          id: "",
+          type: "function",
+          function: { name: "", arguments: "" },
+        };
+        if (fragment.id) part.id = fragment.id;
+        if (fragment.function?.name) part.function.name = fragment.function.name;
+        part.function.arguments += fragment.function?.arguments ?? "";
+        const signature = (fragment as { extra_content?: GoogleExtra }).extra_content;
+        if (signature) part.extra_content = signature;
+        parts.set(fragment.index, part);
+      }
+    }
+    cb.signal?.throwIfAborted();
+    const error = openaiEndError({ finishReason: finish, refusal, hasText: !!text });
+    if (error) throw error;
+    if (refusal || (finish !== "stop" && finish !== "tool_calls"))
+      throw new Error("模型响应未完成");
+    const tool_calls = [...parts].sort(([a], [b]) => a - b).map(([, part]) => part);
+    if (!parts.size && (finish === "tool_calls" || !text)) throw new Error("工具调用或正文缺失");
+    const calls = parseCalls(
+      tool_calls.map((c) => ({ id: c.id, name: c.function.name, args: c.function.arguments })),
+      tools,
+    );
+    if (calls.length) {
+      rememberRound(target, calls, {
+        protocol: "chat",
+        message: {
+          role: "assistant",
+          content: text || null,
+          tool_calls,
+          ...(extra ? { extra_content: extra } : {}),
+        },
+      });
+      cb.onToolCall(calls);
+    }
+    cb.onComplete(text);
+    return !!calls.length;
   }
 }

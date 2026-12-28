@@ -226,7 +226,7 @@ describe("官方模型目录更新", () => {
     expect(s.resolve(option.id)).toMatchObject({
       apiKey: draft.apiKey,
       provider: { baseUrl },
-      option: { family: kind, toolCapable: false, vision: false },
+      option: { family: kind, toolCapable: true, vision: true },
     });
     expect(
       providerOptions([{ ...row, kind: "relay", format: "anthropic" }]).every(

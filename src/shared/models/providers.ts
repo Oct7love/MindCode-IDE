@@ -107,6 +107,10 @@ export function providerOptions(rows: ProviderView[]): ModelOption[] {
           const entry = getModel(id);
           const family = entry?.family ?? familyFor(id)!;
           const nativeClaude = family === "claude" && p.format === "anthropic";
+          // 仅已知型号且协议匹配时开放。未知中转型号保持原有能力。
+          const compatible = family !== "claude" && p.format === "openai" ? entry : undefined;
+          const toolCapable = nativeClaude || !!compatible?.capabilities.tools;
+          const vision = nativeClaude || !!compatible?.capabilities.vision;
           return {
             id: [p.id, p.revision, id].join("::"),
             model: id,
@@ -114,10 +118,10 @@ export function providerOptions(rows: ProviderView[]): ModelOption[] {
             providerId: p.id,
             host: new URL(p.baseUrl).host,
             name: entry?.label ?? id,
-            desc: nativeClaude ? (entry?.desc ?? "支持工具和图片") : "仅文字对话",
+            desc: toolCapable ? (entry?.desc ?? "支持工具和图片") : "仅文字对话",
             family,
-            toolCapable: nativeClaude,
-            vision: nativeClaude,
+            toolCapable,
+            vision,
           };
         }),
     );

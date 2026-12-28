@@ -25,6 +25,8 @@ export interface ToolSchema {
 }
 
 export interface ToolCallInfo {
+  /** 本轮供应商上下文的临时引用，原始响应仅留在主进程。 */
+  roundId?: string;
   id: string;
   name: string;
   arguments: Record<string, unknown>;

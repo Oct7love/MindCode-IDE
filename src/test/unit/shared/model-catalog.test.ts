@@ -65,10 +65,11 @@ describe("模型目录", () => {
     expect(familyOf("claude-opus-4-6")).toBeUndefined();
   });
 
-  it("当前只有 Claude 能用工具和图片", () => {
-    expect(modelsWith("tools").every((id) => familyOf(id) === "claude")).toBe(true);
-    expect(modelsWith("tools")).toHaveLength(4);
-    expect(modelsWith("vision")).toEqual(modelsWith("tools"));
+  it("内置模型均可调用工具，只有 DeepSeek Pro 不支持图片", () => {
+    expect(modelsWith("tools")).toEqual(MODEL_CATALOG.map((m) => m.id));
+    expect(modelsWith("vision")).toEqual(
+      modelsWith("tools").filter((id) => id !== "deepseek-v4-pro"),
+    );
   });
 
   it("行内补全在第一期关闭", () => {
