@@ -22,6 +22,7 @@ import "./ChatComposer.css";
 
 interface ChatComposerProps {
   hasWorkspace?: boolean;
+  blocked?: boolean;
   input: string;
   textareaRef: React.RefObject<HTMLTextAreaElement>;
   onInputChange: (e: React.ChangeEvent<HTMLTextAreaElement>) => void;
@@ -75,6 +76,7 @@ export const ChatComposer: React.FC<ChatComposerProps> = memo(
     model,
     onModelChange,
     modelWhitelist,
+    blocked,
     queueCount,
     onClearQueue,
     isResizing,
@@ -82,7 +84,7 @@ export const ChatComposer: React.FC<ChatComposerProps> = memo(
     const fileInputRef = useRef<HTMLInputElement>(null);
     const [dragging, setDragging] = useState(false);
     const { images, supportsVision, addFiles, removeImage, undo } = attachments;
-    const canSend = input.trim().length > 0 || images.length > 0;
+    const canSend = !blocked && (input.trim().length > 0 || images.length > 0);
 
     useEffect(() => {
       const focus = (): void => textareaRef.current?.focus();

@@ -23,7 +23,6 @@ MindCode 0.1.0 正在开发中，可用 Node.js 20 在本地运行。下文说�
 git clone https://github.com/Oct7love/MindCode-IDE.git
 cd MindCode-IDE
 npm install
-cp .env.example .env   # 按需填入 MINDCODE_*_API_KEY，不要改源码
 ```
 
 ### 启动
@@ -148,16 +147,12 @@ export const LANGUAGE_SERVERS = {
 
 ### AI 密钥配置
 
-**禁止**把 API Key 写进 `src/core/ai/config.ts` 或任何源码。`config.ts` 只从环境变量读取。
+启动后打开 **设置 → 供应商 → 添加供应商**，选择 Anthropic 官方、OpenAI 官方或中转站，填写 API Key 并勾选模型。中转站可选 Anthropic 或 OpenAI 格式，远程地址须使用 HTTPS，本机回环地址支持 HTTP。可以手动填写模型 ID，也可以主动获取列表。测试连接只读取模型清单，无法验证对话权限。
 
-```bash
-cp .env.example .env
-# 编辑 .env，至少配置一个：
-# MINDCODE_CLAUDE_API_KEY=
-# MINDCODE_OPENAI_API_KEY=
-```
+在 AI 面板按供应商选模型。Ask、Plan、Agent、Debug 分别记住选择。Git 生成提交说明和行内编辑使用 Ask 的选择。GPT 及 OpenAI 格式的中转模型当前仅支持文字。停用或删除当前来源后需要重新选择。
 
-`.env` 已被 `.gitignore` 忽略。默认 Base URL 是各厂商官方端点；中转必须显式设置对应的 `MINDCODE_*_BASE_URL`。
+密钥通过系统密钥存储加密，配置保存在应用用户数据目录。首次有配置且供应商列表为空时，应用会一次性导入启动环境或应用目录 `.env` 中的 `MINDCODE_CLAUDE_API_KEY`、`MINDCODE_OPENAI_API_KEY` 和对应的 `*_BASE_URL`。导入不会修改原文件。此后请在设置中更新，项目里的文件不会覆盖供应商。系统加密不可用时无法保存新密钥，尚未导入的环境配置临时只读。
+
 若不慎提交密钥：立即吊销，并参见 `docs/refactor/04_SECRET_REMEDIATION_PLAN.md`。
 
 ---
@@ -216,7 +211,6 @@ MIT License
 ## 🚀 立即开始
 
 ```bash
-cp .env.example .env
 npm install
 npm run dev
 ```

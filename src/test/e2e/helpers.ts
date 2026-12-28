@@ -6,6 +6,7 @@
 import { _electron as electron, type ElectronApplication, type Page } from "@playwright/test";
 import path from "path";
 import fs from "fs";
+import os from "os";
 
 /** 启动 MindCode Electron 应用（需先 npm run build） */
 export async function launchApp(
@@ -19,15 +20,22 @@ export async function launchApp(
   // GitHub Linux runner 的 Chromium sandbox 不可用；仅 CI 追加，不改变发行版启动参数。
   const ciArgs = process.env.CI === "true" ? ["--no-sandbox"] : [];
 
+  // 缺省也隔离用户目录，避免 UI 测试导入或更新真实供应商配置。
+  const temp = profile ? undefined : fs.mkdtempSync(path.join(os.tmpdir(), "mindcode-e2e-"));
   const app = await electron.launch({
-    args: [mainEntry, ...ciArgs, ...(profile ? ["--user-data-dir=" + profile] : [])],
+    args: [mainEntry, ...ciArgs, "--user-data-dir=" + (profile ?? temp)],
     env: {
       ...process.env,
       NODE_ENV: "production",
       E2E_TEST: "true",
+      // 不从启动环境或应用 .env 导入开发者的真实凭据。
+      MINDCODE_CLAUDE_API_KEY: "",
+      MINDCODE_OPENAI_API_KEY: "",
     },
   });
 
+  if (temp)
+    app.once("close", () => fs.rmSync(temp, { recursive: true, force: true, maxRetries: 3 }));
   // 等待第一个 BrowserWindow 创建
   const page = await app.firstWindow();
 

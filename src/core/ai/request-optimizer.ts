@@ -1,35 +1,5 @@
-// AI 请求优化器 - 连接预热、请求去重、响应缓存
+// AI 请求优化器 - 请求去重、响应缓存
 import { requestPipeline } from "../performance";
-import { DEFAULT_BASE_URLS } from "./config";
-import { logger } from "../logger";
-
-const log = logger.child("AI");
-
-// ==================== 连接预热 ====================
-const warmupEndpoints: Record<string, string> = {
-  claude: DEFAULT_BASE_URLS.claude,
-  openai: DEFAULT_BASE_URLS.openai,
-};
-
-let warmedUp = false;
-
-export async function warmupConnections(): Promise<void> {
-  // 预热 TCP 连接 (DNS + TLS)
-  if (warmedUp) return;
-  warmedUp = true;
-  const start = Date.now();
-  await Promise.allSettled(
-    Object.entries(warmupEndpoints).map(async ([_name, url]) => {
-      try {
-        await fetch(url, { method: "HEAD", signal: AbortSignal.timeout(2000) });
-      } catch {
-        /* 忽略错误，只需建立连接 */
-      }
-    }),
-  );
-  log.info(`连接预热完成: ${Date.now() - start}ms`);
-}
-
 // ==================== 请求去重 ====================
 export async function dedupeRequest<T>(key: string, fn: () => Promise<T>): Promise<T> {
   return requestPipeline.dedupe(key, fn);
@@ -140,9 +110,3 @@ export class ResponseCache {
 // ==================== 全局实例 ====================
 export const firstTokenOptimizer = new FirstTokenOptimizer();
 export const responseCache = new ResponseCache();
-
-// 初始化时预热连接
-if (typeof window === "undefined") {
-  // 仅在 Node.js (主进程) 中运行
-  setTimeout(warmupConnections, 500);
-}

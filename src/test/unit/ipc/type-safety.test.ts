@@ -115,8 +115,8 @@ describe("IPC 类型安全", () => {
 
   describe("Channel 常量表", () => {
     // M2 设计文档记的是 96 / 10 / 35；2026-12 “出错不换模型”移除了 ai-stream-fallback，推送通道变为 34
-    it("三张常量表数量（96 / 10 / 34）", () => {
-      expect(INVOKE_CHANNELS).toHaveLength(96);
+    it("三张常量表数量（100 / 10 / 34）", () => {
+      expect(INVOKE_CHANNELS).toHaveLength(100);
       expect(SEND_CHANNELS).toHaveLength(10);
       expect(EVENT_CHANNELS).toHaveLength(34);
     });

@@ -2,7 +2,7 @@
  * useChatEngine - AI 对话核心引擎
  * 提取自 UnifiedChatView，负责 API 调用、工具执行、消息队列处理
  * 支持 Thinking UI 模式（Cursor 风格）
- * 支持智能模型路由（自动选择 Haiku/Sonnet/Opus）
+ * 发送、排队与重试都使用各自选定的目标
  */
 import { useCallback, useRef, useEffect } from "react";
 import { contextRefs } from "../contextRefs";
@@ -20,7 +20,8 @@ import type {
 } from "../../../stores";
 import { useAIStore } from "../../../stores";
 import { useFileStore } from "../../../stores";
-import { MODELS, TOOL_CAPABLE_MODELS } from "../ModelPicker";
+import { optionFor, useProviderStore } from "../../../stores/useProviderStore";
+import { MODELS } from "../ModelPicker";
 import {
   THINKING_UI_SYSTEM_PROMPT,
   buildThinkingUserPrompt,
@@ -37,7 +38,7 @@ const log = createNamedLogger("ChatEngine");
 
 /** 模型的上下文窗口大小（token 数），来自模型目录 */
 function getContextWindow(model: string): number {
-  return getModel(model)?.contextWindow ?? 200000;
+  return getModel(optionFor(model)?.model ?? model)?.contextWindow ?? 200000;
 }
 
 // 模式工具权限映射 - 对标 Cursor 的模式差异化设计
@@ -88,7 +89,7 @@ const VISION_CAPABLE_MODELS = modelsWith("vision");
 
 function userRequest(model: string, content: string, images?: ImageAttachment[]): ChatMessage {
   if (!images?.length) return { role: "user", content };
-  if (!VISION_CAPABLE_MODELS.includes(model)) {
+  if (!(optionFor(model)?.vision ?? VISION_CAPABLE_MODELS.includes(model))) {
     return { role: "user", content: "[当前模型不支持图片识别，图片已忽略]\n\n" + content };
   }
   return {
@@ -157,8 +158,10 @@ const toChatHistory = (
 
 // 生成模型身份信息后缀
 export const getModelInfoSuffix = (modelId: string, modelName: string): string => {
+  const selected = optionFor(modelId);
+  modelId = selected?.model ?? modelId;
   const family = familyOf(modelId);
-  const provider = family ? PROVIDER_LABELS[family] : "未知";
+  const provider = selected?.provider ?? (family ? PROVIDER_LABELS[family] : "未知");
   return `\n\n---\n**模型信息**\n- 显示名称: ${modelName}\n- 实际模型: \`${modelId}\`\n- 服务商: ${provider}`;
 };
 
@@ -215,8 +218,8 @@ function withThinking(run: Run, thinking: string): Pick<Message, "thinkingConten
 
 export function useChatEngine(options: ChatEngineOptions) {
   const {
-    mode,
-    model,
+    mode: currentMode,
+    model: currentModel,
     getCurrentConversation,
     addMessage,
     isLoading,
@@ -287,6 +290,7 @@ export function useChatEngine(options: ChatEngineOptions) {
             content: next.content || "(图片)",
             images: next.images,
             mode: next.mode,
+            target: next.target,
             contexts: contextRefs(next.contexts),
           },
           run.conversationId,
@@ -552,41 +556,43 @@ export function useChatEngine(options: ChatEngineOptions) {
   }, []);
 
   // 生成系统提示词 - 带可见推理协议
-  const getSystemPrompt = useCallback(() => {
-    const activeFile = getActiveFile();
-    const modelInfo = MODELS.find((m) => m.id === model) || MODELS[0];
+  const getSystemPrompt = useCallback(
+    (mode: AIMode, model: string) => {
+      const activeFile = getActiveFile();
+      const modelInfo = optionFor(model) ?? MODELS.find((m) => m.id === model) ?? MODELS[0];
 
-    // 上下文信息
-    const context = workspaceRoot
-      ? `[工作区: ${workspaceRoot}${activeFile ? `, 当前文件: ${activeFile.path}` : ""}]`
-      : "[未打开工作区]";
+      // 上下文信息
+      const context = workspaceRoot
+        ? `[工作区: ${workspaceRoot}${activeFile ? `, 当前文件: ${activeFile.path}` : ""}]`
+        : "[未打开工作区]";
 
-    // 身份信息
-    const identityNote = `(你是 ${modelInfo.name}，由 ${modelInfo.provider} 开发。仅在被问到时才说明身份。)`;
+      // 身份信息
+      const identityNote = `(你是 ${modelInfo.name}，由 ${modelInfo.family === "claude" ? "Anthropic" : "OpenAI"} 开发。仅在被问到时才说明身份。)`;
 
-    // 可见推理协议（Claude 型号不带，见 thinkingProtocol.ts）
-    const thinkingProtocol = thinkingProtocolFor(model);
+      // 可见推理协议（Claude 型号不带，见 thinkingProtocol.ts）
+      const thinkingProtocol = modelInfo.family === "claude" ? "" : thinkingProtocolFor(model);
 
-    // 工具使用指南
-    const toolGuide = workspaceRoot
-      ? `
+      // 工具使用指南
+      const toolGuide =
+        workspaceRoot && modelInfo.toolCapable
+          ? `
 **工具使用策略：**
 - 阅读项目时：先 listDir 了解结构，再递归读取关键目录（src/, core/, main/）
 - 理解代码时：读取入口文件、配置文件、README、主要模块
 - 搜索代码时：用 workspace_search 快速定位关键词
 - 大文件：使用 startLine/endLine 参数分段读取
 - 每次工具调用后分析结果，决定是否需要更多信息`
-      : "";
+          : "";
 
-    // 根据模式返回系统提示词
-    switch (mode) {
-      case "chat":
-        return `编程助手。${context} ${identityNote}
+      // 根据模式返回系统提示词
+      switch (mode) {
+        case "chat":
+          return `编程助手。${context} ${identityNote}
 ${thinkingProtocol}
 直接简洁回答，不自我介绍。${toolGuide}`;
 
-      case "plan":
-        return `项目架构师。${context} ${identityNote}
+        case "plan":
+          return `项目架构师。${context} ${identityNote}
 ${thinkingProtocol}
 分析需求，输出 JSON 计划：
 \`\`\`json
@@ -594,12 +600,12 @@ ${thinkingProtocol}
 \`\`\`
 ${toolGuide}`;
 
-      case "agent": {
-        // Agent 模式：自动生成项目结构摘要
-        let projectContext = "";
-        if (workspaceRoot) {
-          const wsName = workspaceRoot.split(/[/\\]/).pop() || "";
-          projectContext = `
+        case "agent": {
+          // Agent 模式：自动生成项目结构摘要
+          let projectContext = "";
+          if (workspaceRoot) {
+            const wsName = workspaceRoot.split(/[/\\]/).pop() || "";
+            projectContext = `
 **项目信息：**
 - 工作区：${wsName} (${workspaceRoot})
 ${activeFile ? `- 当前文件：${activeFile.path}` : ""}
@@ -616,22 +622,24 @@ ${activeFile ? `- 当前文件：${activeFile.path}` : ""}
 - 修改前自动创建检查点（可回滚）
 - 禁止修改 node_modules / .git / .env
 - 大文件使用 startLine/endLine 分段读取`;
-        }
-        return `你是 MindCode 自主编程代理。${identityNote}
+          }
+          return `你是 MindCode 自主编程代理。${identityNote}
 ${thinkingProtocol}
 ${workspaceRoot ? `你可以读写文件、搜索代码、执行终端命令。${projectContext}${toolGuide}` : "请先打开一个工作区文件夹。"}`;
-      }
+        }
 
-      case "debug":
-        return `调试专家。${context} ${identityNote}
+        case "debug":
+          return `调试专家。${context} ${identityNote}
 ${thinkingProtocol}
 分析错误根因，给出修复方案。${workspaceRoot ? `可查看源码和 git diff。${toolGuide}` : ""}`;
 
-      default:
-        return `助手。${context} ${identityNote}
+        default:
+          return `助手。${context} ${identityNote}
 ${thinkingProtocol}`;
-    }
-  }, [mode, model, workspaceRoot, getActiveFile]);
+      }
+    },
+    [workspaceRoot, getActiveFile],
+  );
 
   // 获取 Thinking UI 模式的系统提示词（返回严格 JSON）
   const getThinkingUISystemPrompt = useCallback(() => {
@@ -640,9 +648,9 @@ ${thinkingProtocol}`;
 
   // 构建 Thinking UI 模式的用户消息
   const buildThinkingUIUserMessage = useCallback(
-    (userRequest: string) => {
+    (userRequest: string, model: string) => {
       const activeFile = getActiveFile();
-      const modelInfo = MODELS.find((m) => m.id === model) || MODELS[0];
+      const modelInfo = optionFor(model) ?? MODELS.find((m) => m.id === model) ?? MODELS[0];
 
       return buildThinkingUserPrompt({
         model: modelInfo.name,
@@ -656,115 +664,118 @@ ${thinkingProtocol}`;
         toolResults: "",
       });
     },
-    [model, getActiveFile],
+    [getActiveFile],
   );
 
   // 获取工具定义 - 根据模式和工作区状态过滤可用工具
-  const getTools = useCallback(() => {
-    // 没有工作区时，不提供文件系统相关的工具
-    if (!workspaceRoot) {
-      log.info("无工作区，不提供工具");
-      return [];
-    }
+  const getTools = useCallback(
+    (mode: AIMode) => {
+      // 没有工作区时，不提供文件系统相关的工具
+      if (!workspaceRoot) {
+        log.info("无工作区，不提供工具");
+        return [];
+      }
 
-    const allTools = [
-      {
-        name: "workspace_listDir",
-        description: "列出目录内容，了解项目结构",
-        parameters: {
-          type: "object" as const,
-          properties: { path: { type: "string", description: "目录路径" } },
-          required: ["path"],
-        },
-      },
-      {
-        name: "workspace_readFile",
-        description: "读取文件内容，支持指定行范围",
-        parameters: {
-          type: "object" as const,
-          properties: {
-            path: { type: "string", description: "文件路径" },
-            startLine: { type: "number", description: "起始行" },
-            endLine: { type: "number", description: "结束行" },
+      const allTools = [
+        {
+          name: "workspace_listDir",
+          description: "列出目录内容，了解项目结构",
+          parameters: {
+            type: "object" as const,
+            properties: { path: { type: "string", description: "目录路径" } },
+            required: ["path"],
           },
-          required: ["path"],
         },
-      },
-      {
-        name: "workspace_writeFile",
-        description: "写入文件（需用户确认）",
-        parameters: {
-          type: "object" as const,
-          properties: {
-            path: { type: "string", description: "文件路径" },
-            content: { type: "string", description: "文件内容" },
+        {
+          name: "workspace_readFile",
+          description: "读取文件内容，支持指定行范围",
+          parameters: {
+            type: "object" as const,
+            properties: {
+              path: { type: "string", description: "文件路径" },
+              startLine: { type: "number", description: "起始行" },
+              endLine: { type: "number", description: "结束行" },
+            },
+            required: ["path"],
           },
-          required: ["path", "content"],
         },
-      },
-      {
-        name: "workspace_search",
-        description: "在项目中搜索代码（文本匹配）",
-        parameters: {
-          type: "object" as const,
-          properties: {
-            query: { type: "string", description: "搜索关键词" },
-            maxResults: { type: "number", description: "最大结果数" },
+        {
+          name: "workspace_writeFile",
+          description: "写入文件（需用户确认）",
+          parameters: {
+            type: "object" as const,
+            properties: {
+              path: { type: "string", description: "文件路径" },
+              content: { type: "string", description: "文件内容" },
+            },
+            required: ["path", "content"],
           },
-          required: ["query"],
         },
-      },
-      {
-        name: "codebase_semantic",
-        description: "语义搜索代码库（@codebase），使用向量嵌入找到语义相关的代码",
-        parameters: {
-          type: "object" as const,
-          properties: {
-            query: { type: "string", description: "自然语言查询" },
-            topK: { type: "number", description: "返回结果数" },
+        {
+          name: "workspace_search",
+          description: "在项目中搜索代码（文本匹配）",
+          parameters: {
+            type: "object" as const,
+            properties: {
+              query: { type: "string", description: "搜索关键词" },
+              maxResults: { type: "number", description: "最大结果数" },
+            },
+            required: ["query"],
           },
-          required: ["query"],
         },
-      },
-      {
-        name: "editor_getActiveFile",
-        description: "获取当前编辑器打开的文件",
-        parameters: { type: "object" as const, properties: {} },
-      },
-      {
-        name: "terminal_execute",
-        description: "执行终端命令（需用户确认）",
-        parameters: {
-          type: "object" as const,
-          properties: {
-            command: { type: "string", description: "要执行的命令" },
-            cwd: { type: "string", description: "工作目录" },
+        {
+          name: "codebase_semantic",
+          description: "语义搜索代码库（@codebase），使用向量嵌入找到语义相关的代码",
+          parameters: {
+            type: "object" as const,
+            properties: {
+              query: { type: "string", description: "自然语言查询" },
+              topK: { type: "number", description: "返回结果数" },
+            },
+            required: ["query"],
           },
-          required: ["command"],
         },
-      },
-      {
-        name: "git_status",
-        description: "获取 Git 状态",
-        parameters: { type: "object" as const, properties: {} },
-      },
-      {
-        name: "git_diff",
-        description: "获取 Git 差异",
-        parameters: {
-          type: "object" as const,
-          properties: {
-            path: { type: "string", description: "文件路径" },
-            staged: { type: "boolean", description: "是否暂存区" },
+        {
+          name: "editor_getActiveFile",
+          description: "获取当前编辑器打开的文件",
+          parameters: { type: "object" as const, properties: {} },
+        },
+        {
+          name: "terminal_execute",
+          description: "执行终端命令（需用户确认）",
+          parameters: {
+            type: "object" as const,
+            properties: {
+              command: { type: "string", description: "要执行的命令" },
+              cwd: { type: "string", description: "工作目录" },
+            },
+            required: ["command"],
           },
-          required: ["path"],
         },
-      },
-    ];
-    // 根据当前模式过滤工具
-    const allowedTools = MODE_TOOLS[mode] || [];
-    return allTools.filter((t) => allowedTools.includes(t.name));
-  }, [mode, workspaceRoot]);
+        {
+          name: "git_status",
+          description: "获取 Git 状态",
+          parameters: { type: "object" as const, properties: {} },
+        },
+        {
+          name: "git_diff",
+          description: "获取 Git 差异",
+          parameters: {
+            type: "object" as const,
+            properties: {
+              path: { type: "string", description: "文件路径" },
+              staged: { type: "boolean", description: "是否暂存区" },
+            },
+            required: ["path"],
+          },
+        },
+      ];
+      // 根据当前模式过滤工具
+      const allowedTools = MODE_TOOLS[mode] || [];
+      return allTools.filter((t) => allowedTools.includes(t.name));
+    },
+    [workspaceRoot],
+  );
 
   // 发送消息核心逻辑（支持图片）
   // 仅在内存保留最后一次引用的原文，重试不读取输入框的新草稿或新附件。
@@ -774,7 +785,23 @@ ${thinkingProtocol}`;
     root: typeof workspaceRoot;
   } | null>(null);
   const handleSend = useCallback(
-    async (input: string, images?: ImageAttachment[], retryId?: string) => {
+    async function send(
+      input: string,
+      images?: ImageAttachment[],
+      retryId?: string,
+      queued?: { target: string; mode: AIMode; contexts: typeof contexts },
+    ): Promise<boolean | undefined> {
+      const previous = retryId ? getCurrentConversation()?.messages.at(-2) : undefined;
+      const model = queued?.target ?? previous?.target ?? currentModel;
+      const mode = queued?.mode ?? previous?.mode ?? currentMode;
+      const selected = optionFor(model);
+      if (
+        useProviderStore.getState().loaded &&
+        (!selected ||
+          (mode === "agent" && !selected.toolCapable) ||
+          (images?.length && !selected.vision))
+      )
+        return false;
       if (!input.trim() && (!images || images.length === 0)) return;
       const userContent = input.trim();
 
@@ -782,7 +809,7 @@ ${thinkingProtocol}`;
       const askingModelIdentity = isModelIdentityQuestion(userContent);
 
       // 排队时同时保留图片附件。
-      if (isLoading) {
+      if (isLoading && !queued) {
         enqueueMessage(userContent, [...contexts], mode, images);
         return true; // 返回 true 表示已入队
       }
@@ -797,7 +824,7 @@ ${thinkingProtocol}`;
         ? retryContext.current?.id === prior?.id
           ? (retryContext.current?.items ?? [])
           : (prior?.contexts ?? [])
-        : contexts;
+        : (queued?.contexts ?? contexts);
       let finalContent = userContent;
       if (refs.length > 0) {
         finalContent =
@@ -813,6 +840,7 @@ ${thinkingProtocol}`;
       addMessage({
         role: "user",
         content: userContent || "(图片)",
+        target: model,
         mode,
         contexts: contextRefs(refs),
         images: images && images.length > 0 ? images : undefined,
@@ -825,11 +853,11 @@ ${thinkingProtocol}`;
       setLoading(true);
       setStreamingText("");
 
-      let systemPrompt = getSystemPrompt();
-      const modelInfo = MODELS.find((m) => m.id === model) || MODELS[0];
-      const tools = getTools();
+      let systemPrompt = getSystemPrompt(mode, model);
+      const modelInfo = optionFor(model) ?? MODELS.find((m) => m.id === model) ?? MODELS[0];
+      const tools = getTools(mode);
       // 是否会使用工具（基于用户选择的主模型）
-      const willUseTools = tools.length > 0 && TOOL_CAPABLE_MODELS.includes(model);
+      const willUseTools = tools.length > 0 && !!modelInfo.toolCapable;
       run.usesTools = willUseTools;
 
       // @codebase 上下文注入 — 自动收集相关代码
@@ -905,8 +933,7 @@ ${thinkingProtocol}`;
       ];
 
       // 所有模式都可以使用工具（工具已按 MODE_TOOLS 过滤），只要模型支持
-      // 注意：这里用 effectiveModel 检查，因为路由后的模型也需要支持工具
-      const useTools = willUseTools && TOOL_CAPABLE_MODELS.includes(effectiveModel);
+      const useTools = willUseTools;
       log.debug("模式:", mode, ", 可用工具数:", tools.length, ", 使用工具:", useTools);
 
       /** 写进这次发送所属的对话；已经作废就什么都不写 */
@@ -960,60 +987,19 @@ ${thinkingProtocol}`;
           setTimeout(() => {
             // 等待期间切走了对话（队列已留在原对话），或者用户又发了新的
             if (!isVisible(finished)) return;
-            const nextMsg = dequeueMessage();
-            if (!nextMsg) return;
-            const queued = startRun(finished.conversationId);
-            const earlier = getCurrentConversation()?.messages ?? [];
-            addMessage({
-              role: "user",
-              content: nextMsg.content || "(图片)",
-              images: nextMsg.images,
-              mode: nextMsg.mode,
-              contexts: contextRefs(nextMsg.contexts),
-            });
-            retryContext.current = {
-              id: getCurrentConversation()?.messages.at(-1)?.id ?? "",
-              items: nextMsg.contexts,
-              root: workspaceRoot,
-            };
-            setLoading(true);
-            setStreamingText("");
-
-            const newSystemPrompt = getSystemPrompt();
-            // 队列消息也需要检测是否是身份问题
-            const queueAskingIdentity = isModelIdentityQuestion(nextMsg.content);
-            const newChatHistory = toChatHistory(earlier, queueAskingIdentity);
-            let queueFinalContent = nextMsg.content;
-            if (nextMsg.contexts.length > 0) {
-              queueFinalContent =
-                nextMsg.contexts
-                  .map((c) => `[${c.type}: ${c.label}]\n${c.data.content || c.data.path}`)
-                  .join("\n\n") + `\n\n用户: ${nextMsg.content}`;
+            const next = useAIStore.getState().messageQueue[0];
+            if (!next) return;
+            if (useProviderStore.getState().loaded && !optionFor(next.target)) {
+              parkQueue(finished);
+              addMessage({
+                role: "assistant",
+                content: "排队消息尚未发送，原供应商不可用。请重新选择模型后发送。",
+                isError: true,
+              });
+              return;
             }
-            const queueApiMessages: ChatMessage[] = [
-              { role: "system", content: newSystemPrompt },
-              ...newChatHistory,
-              userRequest(effectiveModel, queueFinalContent, nextMsg.images),
-            ];
-
-            addMessage({ role: "assistant", content: "", mode: nextMsg.mode, isError: false });
-            resetThinkingState();
-            // 队列消息也使用智能路由后的模型
-            const cleanup = window.mindcode?.ai?.chatStream?.(effectiveModel, queueApiMessages, {
-              onToken: (token: string) => receive(queued, token, showReply),
-              onComplete: (fullText: string) => {
-                if (!accepts(queued)) return;
-                const { text, thinking } = splitThinking(fullText);
-                write(queued, text, withThinking(queued, thinking));
-                finish(queued, resetStream);
-              },
-              onError: (error: string) => {
-                if (!accepts(queued)) return;
-                fail(queued, error);
-                finish(queued, resetStream);
-              },
-            });
-            queued.cancel = cleanup || null;
+            dequeueMessage();
+            void send(next.content, next.images, undefined, next);
           }, 300);
         }
       };
@@ -1024,7 +1010,10 @@ ${thinkingProtocol}`;
           finish(run, resetStream);
           return false;
         }
-        addMessage({ role: "assistant", content: "", mode, isError: false }, run.conversationId);
+        addMessage(
+          { role: "assistant", content: "", mode, target: model, isError: false },
+          run.conversationId,
+        );
         let iterations = 0;
         let answered = false;
 
@@ -1175,7 +1164,10 @@ ${thinkingProtocol}`;
         finish(run, () => setStreamingText(""));
       } else if (useThinkingUIMode) {
         // === Thinking UI 模式：使用结构化 JSON 输出 ===
-        addMessage({ role: "assistant", content: "", mode, isError: false }, run.conversationId);
+        addMessage(
+          { role: "assistant", content: "", mode, target: model, isError: false },
+          run.conversationId,
+        );
         resetThinkingUI();
         setThinkingUIStartTime(Date.now());
 
@@ -1183,7 +1175,7 @@ ${thinkingProtocol}`;
         const thinkingUIMessages = [
           { role: "system" as const, content: getThinkingUISystemPrompt() },
           ...chatHistory,
-          userRequest(effectiveModel, buildThinkingUIUserMessage(finalContent), images),
+          userRequest(effectiveModel, buildThinkingUIUserMessage(finalContent, model), images),
         ];
 
         const cleanup = window.mindcode?.ai?.chatStream?.(effectiveModel, thinkingUIMessages, {
@@ -1213,7 +1205,10 @@ ${thinkingProtocol}`;
         run.cancel = cleanup || null;
       } else {
         // === 传统模式：使用 <thinking> 标签 ===
-        addMessage({ role: "assistant", content: "", mode, isError: false }, run.conversationId);
+        addMessage(
+          { role: "assistant", content: "", mode, target: model, isError: false },
+          run.conversationId,
+        );
         resetThinkingState();
         const cleanup = window.mindcode?.ai?.chatStream?.(effectiveModel, apiMessages, {
           onToken: (token: string) => receive(run, token, showReply),
@@ -1244,8 +1239,8 @@ ${thinkingProtocol}`;
       return false;
     },
     [
-      model,
-      mode,
+      currentModel,
+      currentMode,
       workspaceRoot,
       isLoading,
       contexts,

@@ -34,6 +34,7 @@ interface InlineEditWidgetProps {
   onClose: () => void;
   onApply: (newCode: string) => void;
   /** 发出请求，返回取消它的函数 */
+  source?: string;
   onAsk: (prompt: string, callbacks: AskCallbacks) => () => void;
 }
 
@@ -76,6 +77,7 @@ export const InlineEditWidget: React.FC<InlineEditWidgetProps> = ({
   onClose,
   onApply,
   onAsk,
+  source,
 }) => {
   const [request, setRequest] = useState("");
   const [phase, setPhase] = useState<Phase>({ kind: "input" });
@@ -235,6 +237,11 @@ export const InlineEditWidget: React.FC<InlineEditWidgetProps> = ({
         </div>
       )}
 
+      {source && !busy && code === null && (
+        <div className="inline-edit-source" style={{ overflowWrap: "anywhere" }}>
+          Ask · {source}
+        </div>
+      )}
       <div className="inline-edit-bar">
         <span className="inline-edit-hints">
           {phase.kind === "input" &&

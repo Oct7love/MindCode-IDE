@@ -23,6 +23,17 @@ const { listeners, chatStream, fakeProviderModule } = vi.hoisted(() => {
   };
 });
 
+vi.mock("../../../main/ipc/provider-handlers", () => ({
+  registerProviders: vi.fn(),
+  providers: () => ({
+    resolve: (model: string) => ({
+      option: { model },
+      apiKey: "fake",
+      provider: { format: "anthropic" },
+    }),
+    describe: (model: string) => ({ model, provider: "测试供应商" }),
+  }),
+}));
 vi.mock("electron", () => ({
   ipcMain: {
     on: (channel: string, fn: (...args: unknown[]) => unknown) => {
@@ -76,7 +87,7 @@ describe("ai-chat-stream 的报错", () => {
     await new Promise((r) => setTimeout(r, 30));
 
     const errors = sentErrors();
-    expect(errors.length).toBeGreaterThan(0);
+    expect(errors).toHaveLength(1);
     for (const e of errors) {
       expect(e.error).toContain("网络连接失败");
       expect(e.errorType).toBe("network");

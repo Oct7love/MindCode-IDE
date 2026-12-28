@@ -676,3 +676,40 @@ it("按停止后立刻发新消息：旧请求不会复活或覆盖新回复", a
   expect(messagesOf("A").map((m) => m.content)).not.toContain("旧的完整回复");
   expect(useAIStore.getState().isLoading).toBe(false);
 });
+
+describe("排队和重试时的供应商", () => {
+  it("回车入队时固定来源和模式，切换后重试仍沿用原请求目标", async () => {
+    const { useFixtureProviders, choices } = await import("../providerFixture");
+    const { useProviderStore } = await import("../../../renderer/stores/useProviderStore");
+    const state = useAIStore.getState();
+    const targets: string[] = [];
+    Object.assign(window.mindcode.ai, {
+      chatStream: (target: string, msgs: ChatMessage[], cb: Callbacks): (() => void) => {
+        targets.push(target);
+        return open(cb, msgs);
+      },
+    });
+    useFixtureProviders();
+    const hook = setup(false);
+    try {
+      await send(hook, "问题一");
+      act(() => {
+        useAIStore.getState().setMode("plan");
+        useAIStore.getState().setModel(choices[4].id);
+      });
+      act(() => void hook.result.current.handleSend("问题二"));
+      act(() => useAIStore.getState().setMode("chat"));
+      await act(async () => streams[0].cb.onComplete("第一条"));
+      await waitFor(() => expect(streams).toHaveLength(2));
+      expect(last("A").mode).toBe("plan");
+      await act(async () => streams[1].cb.onError("网络错误"));
+      act(() => hook.result.current.handleRetry!(last("A").id));
+      await waitFor(() => expect(streams).toHaveLength(3));
+      expect(targets).toEqual([choices[2].id, choices[4].id, choices[4].id]);
+    } finally {
+      hook.unmount();
+      useProviderStore.setState(useProviderStore.getInitialState());
+      useAIStore.setState(state);
+    }
+  });
+});

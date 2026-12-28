@@ -204,7 +204,14 @@
  * 文本输入、数字输入与下拉框的默认外观。:where() 让这几条规则的优先级为 0：
  * 组件用自己的一个类就能改掉底色和边框（例如终端和命令面板的输入行没有边框），不需要 !important。
  */
-:where(input[type="text"], input[type="search"], input[type="number"], select, textarea) {
+:where(
+  input[type="text"],
+  input[type="password"],
+  input[type="search"],
+  input[type="number"],
+  select,
+  textarea
+) {
   background: var(--mc-bg-input);
   border: 1px solid var(--mc-border-default);
   border-radius: var(--mc-radius-md);
@@ -218,6 +225,7 @@
    焦点光环由 main.css 的全局 :focus-visible 提供，这里只把边框换成焦点色 */
 :where(
   input[type="text"]:focus-visible,
+  input[type="password"]:focus-visible,
   input[type="search"]:focus-visible,
   input[type="number"]:focus-visible,
   select:focus-visible,

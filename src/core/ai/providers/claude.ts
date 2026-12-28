@@ -113,7 +113,7 @@ export class ClaudeProvider extends BaseAIProvider {
       const lib = isHttps ? https : http;
 
       const options = {
-        hostname: url.hostname,
+        hostname: url.hostname.replace(/^\[|\]$/g, ""),
         port: url.port || (isHttps ? 443 : 80),
         path: url.pathname,
         method: "POST",

@@ -29,6 +29,12 @@ function openaiEndError(end: {
   });
 }
 
+// SDK 的底层 fetch 默认跟随跳转。带密钥的请求只能访问已保存的目标。
+class DirectOpenAI extends OpenAI {
+  protected override async prepareRequest(request: { redirect?: string }): Promise<void> {
+    request.redirect = "error";
+  }
+}
 export class OpenAIProvider extends BaseAIProvider {
   name = "openai" as const;
   displayName = "OpenAI";
@@ -43,7 +49,11 @@ export class OpenAIProvider extends BaseAIProvider {
 
   constructor(config: AIProviderConfig) {
     super(config);
-    this.client = new OpenAI({ apiKey: config.apiKey, baseURL: config.baseUrl });
+    this.client = new DirectOpenAI({
+      maxRetries: 0,
+      apiKey: config.apiKey,
+      baseURL: config.baseUrl,
+    });
   }
 
   async chat(messages: ChatMessage[]): Promise<string> {

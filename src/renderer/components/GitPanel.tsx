@@ -9,7 +9,7 @@ import {
   type ReviewIssue,
 } from "../services/codeReviewService";
 import { getRawErrorMessage } from "../../shared/utils/errors";
-import { DEFAULT_FAST_MODEL } from "@shared/models/catalog";
+import { useAskTarget } from "../stores/useProviderStore";
 import { refreshAfterDiscard } from "../services/externalFileGuard";
 import { useEditorSettings } from "../stores/useEditorSettings";
 import { REFRESH_EVENT, requestGitRefresh } from "../hooks/useGitStatus";
@@ -312,9 +312,10 @@ export const GitPanel: React.FC<GitPanelProps> = ({ workspacePath }) => {
     }
   };
 
-  // AI 生成提交信息（独家功能）
+  const ask = useAskTarget();
   const generateCommitMessage = async () => {
     if (!workspacePath || stagedFiles.length === 0 || !window.mindcode?.ai?.chat) return;
+    if (!ask) return setOpError("请先在 Ask 模式选择模型和供应商");
     setGeneratingMessage(true);
     setOpError(null);
     try {
@@ -342,9 +343,7 @@ export const GitPanel: React.FC<GitPanelProps> = ({ workspacePath }) => {
 Diff:
 ${diffSummary.slice(0, 3000)}`;
 
-      const result = await window.mindcode.ai.chat(DEFAULT_FAST_MODEL, [
-        { role: "user", content: prompt },
-      ]);
+      const result = await window.mindcode.ai.chat(ask.id, [{ role: "user", content: prompt }]);
       if (result?.success && result.data) {
         const msg = result.data
           .trim()
@@ -472,13 +471,28 @@ ${diffSummary.slice(0, 3000)}`;
             type="button"
             className="mc-icon-button git-generate"
             aria-label="用 AI 生成提交说明"
-            title={nothingStaged ? "先暂存要提交的更改" : "用 AI 生成提交说明"}
+            title={
+              nothingStaged
+                ? "先暂存要提交的更改"
+                : ask
+                  ? "使用 " + ask.provider + " · " + ask.name + " 生成提交说明"
+                  : "请先在 Ask 选择模型"
+            }
             onClick={generateCommitMessage}
             disabled={generatingMessage || nothingStaged}
           >
             <McIcons.Sparkle size={14} />
           </button>
         </div>
+        {!nothingStaged && (
+          <div
+            className="settings-item-desc"
+            style={{ overflowWrap: "anywhere" }}
+            title={ask?.host}
+          >
+            {ask ? "Ask · " + ask.provider + " · " + ask.name : "AI 生成前请在 Ask 选择模型"}
+          </div>
+        )}
         <div className="git-commit-actions">
           <button
             type="button"

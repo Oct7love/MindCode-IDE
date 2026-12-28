@@ -28,6 +28,7 @@ import { startPeriodicCleanup } from "./services/bugFixes";
 import { blockUnloadIfUnsaved } from "./services/unsavedChanges";
 import { SearchPanel } from "./components/SearchPanel";
 import { FileConflictBanner } from "./components/FileConflictBanner";
+import { MANAGE_PROVIDERS, useProviderStore } from "./stores/useProviderStore";
 import { SettingsView } from "./components/SettingsView";
 
 // Layout Components
@@ -82,6 +83,7 @@ const App: React.FC = () => {
   const layout = usePanelLayout(workspace.workspaceRoot);
   const aiBusy = useAIStore((state) => state.isLoading);
   // 设置不进入文件列表。打开时清空活动文件，避免保存、编码和 AI 引用误操作后台文件。
+  const [providerJump, jump] = useState<{ id?: string }>();
   const [settingsOpen, setSettingsOpen] = useState(false);
   const settingsActive = settingsOpen && !editor.activeFileId;
   const previousFile = useRef<string | null>(null);
@@ -92,6 +94,8 @@ const App: React.FC = () => {
     setSettingsOpen(true);
   }, []);
   const closeSettings = useCallback((): void => {
+    if (!canLeaveProvider()) return;
+    jump(undefined);
     setSettingsOpen(false);
     const store = useFileStore.getState();
     if (!store.activeFileId)
@@ -115,6 +119,19 @@ const App: React.FC = () => {
     setTab("files");
   }, [workspace.workspaceRoot]);
   const { aiDrawer, aiVisible, setShowAI } = layout;
+  useEffect(() => {
+    void useProviderStore.getState().refresh();
+  }, []);
+  useEffect(() => {
+    const open = (event: Event): void => {
+      if (!canLeaveProvider()) return;
+      if (aiDrawer) setShowAI(false);
+      openSettings();
+      jump({ id: (event as CustomEvent<string>).detail });
+    };
+    window.addEventListener(MANAGE_PROVIDERS, open);
+    return () => window.removeEventListener(MANAGE_PROVIDERS, open);
+  }, [aiDrawer, setShowAI, openSettings]);
   useEffect(() => {
     if (!aiDrawer || !aiVisible) return;
     requestAIInputFocus();
@@ -669,7 +686,16 @@ const App: React.FC = () => {
               role="tabpanel"
               aria-label="设置"
             >
-              <SettingsView workspacePath={workspace.workspaceRoot} />
+              <SettingsView
+                workspacePath={workspace.workspaceRoot}
+                active={settingsActive}
+                jump={providerJump}
+                onReturn={() => {
+                  closeSettings();
+                  setShowAI(true);
+                  requestAIInputFocus();
+                }}
+              />
             </div>
           )}
           <div
@@ -884,3 +910,10 @@ const App: React.FC = () => {
 };
 
 export default App;
+
+function canLeaveProvider(): boolean {
+  return (
+    !document.querySelector("[data-provider-dirty=true]") ||
+    window.confirm("放弃尚未保存的供应商修改？")
+  );
+}

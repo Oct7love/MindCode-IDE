@@ -6,7 +6,7 @@
 import React, { useState, useRef, useEffect, useCallback } from "react";
 import * as monaco from "monaco-editor";
 import "./InlineChatWidget.css";
-import { DEFAULT_CHAT_MODEL } from "@shared/models/catalog";
+import { useAskTarget } from "../stores/useProviderStore";
 
 interface InlineChatWidgetProps {
   editor: monaco.editor.IStandaloneCodeEditor;
@@ -80,9 +80,10 @@ export const InlineChatWidget: React.FC<InlineChatWidgetProps> = ({
     return lines.join("\n");
   }, [editor, position]);
 
+  const ask = useAskTarget();
   // 发送消息
   const handleSend = useCallback(async () => {
-    if (!input.trim() || isStreaming) return;
+    if (!ask || !input.trim() || isStreaming) return;
     const userMsg = input.trim();
     setInput("");
     setMessages((prev) => [...prev, { role: "user", content: userMsg }]);
@@ -108,7 +109,7 @@ ${contextCode}
     ];
 
     if (window.mindcode?.ai?.chatStream) {
-      window.mindcode.ai.chatStream(DEFAULT_CHAT_MODEL, allMessages, {
+      window.mindcode.ai.chatStream(ask.id, allMessages, {
         onToken: (token) => setStreamingContent((prev) => prev + token),
         onComplete: (result) => {
           setMessages((prev) => [...prev, { role: "assistant", content: result }]);
@@ -124,7 +125,7 @@ ${contextCode}
       setMessages((prev) => [...prev, { role: "assistant", content: "AI 服务不可用" }]);
       setIsStreaming(false);
     }
-  }, [input, isStreaming, messages, position, getContextCode]);
+  }, [ask, input, isStreaming, messages, position, getContextCode]);
 
   // 从消息中提取代码
   const extractCode = (content: string): string | null => {
@@ -203,12 +204,13 @@ ${contextCode}
         <button
           className="inline-chat-send"
           onClick={handleSend}
-          disabled={!input.trim() || isStreaming}
+          disabled={!ask || !input.trim() || isStreaming}
         >
           {isStreaming ? "..." : "发送"}
         </button>
       </div>
       <div className="inline-chat-hints">
+        {ask ? ask.provider + " · " + ask.name : "请先在 Ask 选择模型"}
         <kbd>Enter</kbd> 发送 <kbd>Shift+Enter</kbd> 换行 <kbd>Esc</kbd> 关闭
       </div>
     </div>

@@ -49,7 +49,9 @@ const card = async (name: string): Promise<HTMLElement> => {
   return found;
 };
 
+import { useFixtureProviders } from "../providerFixture";
 beforeEach(() => {
+  useFixtureProviders();
   vi.useFakeTimers({ toFake: ["performance"] });
   requests = [];
   writeFile.mockReset().mockResolvedValue({ success: true });

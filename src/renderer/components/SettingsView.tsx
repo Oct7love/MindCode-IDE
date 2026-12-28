@@ -12,6 +12,9 @@ import {
   isInlineCompletionAvailable,
 } from "../../shared/models/catalog";
 import "./SettingsView.css";
+import { ProviderSettings, ProviderSummary } from "./Settings/ProviderSettings";
+import { useProviderStore } from "../stores/useProviderStore";
+import type { ProviderView } from "@shared/models/providers";
 
 interface SettingItem {
   id: string;
@@ -27,6 +30,7 @@ interface SettingItem {
 const CATEGORY_LABELS: Record<string, string> = {
   AI: "AI",
   Editor: "编辑器",
+  Providers: "供应商",
   Indexing: "索引",
   Git: "Git",
 };
@@ -122,7 +126,28 @@ function visibleItems(): SettingItem[] {
     : ITEMS.filter((item) => !item.id.startsWith("completion."));
 }
 
-export const SettingsView: React.FC<{ workspacePath?: string | null }> = () => {
+export const SettingsView: React.FC<{
+  workspacePath?: string | null;
+  active?: boolean;
+  jump?: { id?: string };
+  onReturn?: () => void;
+}> = ({ active = true, jump, onReturn }) => {
+  const rows = useProviderStore((s) => s.rows);
+  const last = React.useRef("");
+  const top = React.useRef(0);
+  const [edit, onEdit] = useState<ProviderView | "new">();
+  const [handled, consume] = useState<typeof jump>();
+  useEffect(() => {
+    if (jump && jump !== handled) {
+      consume(jump);
+      setActiveCat("Providers");
+      setFilter("");
+      const row = rows.find((r) => r.id === jump.id);
+      last.current = row?.id ?? "";
+      top.current = 0;
+      onEdit(row && !row.readOnly ? row : undefined);
+    }
+  }, [jump, handled, rows]);
   const preferences = useEditorSettings();
   const [items, setItems] = useState<SettingItem[]>(visibleItems);
   const [filter, setFilter] = useState("");
@@ -150,6 +175,22 @@ export const SettingsView: React.FC<{ workspacePath?: string | null }> = () => {
   }, []);
 
   const cats = Array.from(new Set(items.map((s) => s.cat)));
+  cats.splice(1, 0, "Providers");
+  const showSummary = filter
+    ? ("供应商 API Key 中转站 Claude GPT OpenAI Anthropic " + rows.map((r) => r.name).join(" "))
+        .toLowerCase()
+        .includes(filter.toLowerCase())
+    : !activeCat;
+  const providerView = (
+    <ProviderSettings
+      position={{ last, top }}
+      edit={edit}
+      onEdit={onEdit}
+      active={active}
+      onReturn={jump ? onReturn : undefined}
+    />
+  );
+  if (edit) return <div className="settings-view">{providerView}</div>;
   const shown = items.filter((s) => {
     if (filter)
       return (s.label + " " + s.desc + " " + s.id).toLowerCase().includes(filter.toLowerCase());
@@ -195,7 +236,18 @@ export const SettingsView: React.FC<{ workspacePath?: string | null }> = () => {
       </div>
 
       <div className="settings-list">
-        {shown.length === 0 && <div className="settings-empty">没有匹配的设置</div>}
+        {activeCat === "Providers" && providerView}
+        {showSummary && (
+          <ProviderSummary
+            open={() => {
+              setFilter("");
+              setActiveCat("Providers");
+            }}
+          />
+        )}
+        {!showSummary && activeCat !== "Providers" && shown.length === 0 && (
+          <div className="settings-empty">没有匹配的设置</div>
+        )}
         {shown.map((s) => (
           <div key={s.id} className="settings-item">
             <div className="settings-item-head">

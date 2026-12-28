@@ -3,6 +3,7 @@
  * 粘贴、拖入、点附件按钮三条路径都走 addFiles；模型不支持图片时三条路径给出同一句提示。
  */
 import { useCallback, useRef, useState } from "react";
+import { optionFor } from "../../../stores/useProviderStore";
 import { modelsWith } from "@shared/models/catalog";
 import type { ImageAttachment } from "../../../stores";
 
@@ -29,7 +30,7 @@ export function useImageAttachments(model: string): ImageAttachments {
   const imagesRef = useRef<ImageAttachment[]>(images);
   imagesRef.current = images;
 
-  const supportsVision = VISION_MODELS.includes(model);
+  const supportsVision = optionFor(model)?.vision ?? VISION_MODELS.includes(model);
 
   const remember = useCallback((): void => {
     historyRef.current = [...historyRef.current.slice(-MAX_HISTORY + 1), imagesRef.current];

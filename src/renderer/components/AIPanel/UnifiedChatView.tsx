@@ -11,7 +11,7 @@ import { EmptyState } from "./EmptyState";
 import { ContextPicker } from "./ContextPicker";
 import { ChatComposer } from "./ChatComposer";
 import { UserMessageBlock } from "./UserMessageBlock";
-import { TOOL_CAPABLE_MODELS } from "./ModelPicker";
+import { useProviderStore, manageProviders, optionFor } from "../../stores/useProviderStore";
 import { McIcons } from "../McIcons";
 import { TypingIndicator } from "./TypingIndicator";
 import { useCopyFeedback } from "./CopyFeedback";
@@ -55,6 +55,29 @@ export const UnifiedChatView: React.FC<UnifiedChatViewProps> = memo(({ isResizin
   } | null>(null);
   const attachments = useImageAttachments(model);
   const { images } = attachments;
+  const { rows, options, loaded, error } = useProviderStore();
+  const current = options.find((m) => m.id === model);
+  const tools = options.filter((m) => m.toolCapable);
+  const needTool = mode === "agent" && !tools.length && options.length > 0;
+  const blocked =
+    !current ||
+    (mode === "agent" && !current.toolCapable) ||
+    (!current.vision && images.length > 0);
+  const hint =
+    error ||
+    (loaded && rows.length && !options.length
+      ? "请启用供应商并勾选模型"
+      : needTool
+        ? "Agent 需要支持工具的模型"
+        : !loaded
+          ? ""
+          : !current && model.includes("::")
+            ? "原供应商已变更，请重新选择模型"
+            : current && !current.vision && images.length
+              ? "请移除图片或切换到支持图片的模型"
+              : current && !current.toolCapable && mode !== "chat"
+                ? "当前模型仅支持文字对话"
+                : "");
 
   const conversation = getCurrentConversation();
   const messages = conversation?.messages || [];
@@ -99,17 +122,17 @@ export const UnifiedChatView: React.FC<UnifiedChatViewProps> = memo(({ isResizin
     onPickerOpen: () => setPickerPos(pickerAnchor()),
     isLoading,
     // 排队的消息不带图片：生成中附了图片时回车不排队，图片和文字都留在输入框里
-    canSend: !(isLoading && images.length > 0),
+    canSend: !blocked && !(isLoading && images.length > 0),
   });
 
   // 包装发送函数，支持只有图片的发送
   const handleSend = useCallback(() => {
-    if (input.trim() || images.length > 0) {
+    if (!blocked && (input.trim() || images.length > 0)) {
       engineSend(input, images);
       setInput("");
       attachments.clear();
     }
-  }, [input, images, engineSend, setInput, attachments]);
+  }, [input, images, engineSend, setInput, attachments, blocked]);
 
   // 点 @ 按钮：选择器浮在输入框上方（和键入 @ 时的位置一致），不占用面板里的位置
   const togglePicker = useCallback((): void => {
@@ -194,7 +217,16 @@ export const UnifiedChatView: React.FC<UnifiedChatViewProps> = memo(({ isResizin
                 msg.isStreaming && useThinkingUIMode ? thinkingUIStartTime : undefined
               }
               onCopy={(content) => copy(content, "消息已复制")}
-              onRetry={!isLoading && idx === displayMessages.length - 2 ? handleRetry : undefined}
+              onRetry={
+                !isLoading &&
+                idx === displayMessages.length - 2 &&
+                (!loaded || !!optionFor(displayMessages[idx]?.target ?? ""))
+                  ? handleRetry
+                  : undefined
+              }
+              onConfigure={() =>
+                manageProviders(optionFor(displayMessages[idx]?.target ?? "")?.providerId)
+              }
               onCopyTool={handleCopyTool}
               onCopySuccess={(format) => copy(msg.content, `${format} 已复制`)}
             />
@@ -221,7 +253,18 @@ export const UnifiedChatView: React.FC<UnifiedChatViewProps> = memo(({ isResizin
         )}
       </div>
 
+      {hint && (
+        <div className="ai-composer-notice" role="status">
+          {hint}{" "}
+          {needTool && (
+            <button className="mc-filter" onClick={() => setMode("chat")}>
+              切到 Ask
+            </button>
+          )}
+        </div>
+      )}
       <ChatComposer
+        blocked={blocked}
         hasWorkspace={hasWorkspace}
         input={input}
         textareaRef={textareaRef}
@@ -238,7 +281,7 @@ export const UnifiedChatView: React.FC<UnifiedChatViewProps> = memo(({ isResizin
         onModeChange={setMode}
         model={model}
         onModelChange={setModel}
-        modelWhitelist={mode === "agent" ? TOOL_CAPABLE_MODELS : undefined}
+        modelWhitelist={mode === "agent" ? tools.map((m) => m.id) : undefined}
         queueCount={messageQueue.length}
         onClearQueue={clearMessageQueue}
         isResizing={isResizing}

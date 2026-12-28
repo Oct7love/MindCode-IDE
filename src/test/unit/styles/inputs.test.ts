@@ -50,7 +50,7 @@ describe("文本输入的全局规则", () => {
       (b) =>
         norm(b.selector) ===
         norm(
-          ':where(input[type="text"], input[type="search"], input[type="number"], select, textarea)',
+          ':where(input[type="text"], input[type="password"], input[type="search"], input[type="number"], select, textarea)',
         ),
     );
     expect(base).toBeDefined();
@@ -65,7 +65,7 @@ describe("文本输入的全局规则", () => {
       (b) =>
         norm(b.selector) ===
         norm(
-          ':where(input[type="text"]:focus-visible, input[type="search"]:focus-visible, input[type="number"]:focus-visible, select:focus-visible, textarea:focus-visible)',
+          ':where(input[type="text"]:focus-visible, input[type="password"]:focus-visible, input[type="search"]:focus-visible, input[type="number"]:focus-visible, select:focus-visible, textarea:focus-visible)',
         ),
     );
     expect(norm(focus?.body)).toContain("border-color:var(--mc-border-focus)");

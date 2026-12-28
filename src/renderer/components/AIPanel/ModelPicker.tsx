@@ -3,6 +3,7 @@ import ReactDOM from "react-dom";
 import "./ModelPicker.css";
 import { MODEL_CATALOG, PROVIDER_NAMES, type ModelFamily } from "@shared/models/catalog";
 import { McIcons } from "../McIcons";
+import { manageProviders, useProviderStore } from "../../stores/useProviderStore";
 import { ModelGlyph } from "./ModelGlyph";
 
 export interface ModelInfo {
@@ -12,6 +13,7 @@ export interface ModelInfo {
   family: ModelFamily;
   desc: string;
   provider: string;
+  host?: string;
   toolCapable?: boolean;
 }
 
@@ -64,18 +66,34 @@ const Dropdown: React.FC<DropdownProps> = ({ anchorRef, models, current, onSelec
         onClose();
       }
     };
+    const dismissOnBlur = (e: FocusEvent): void => {
+      if (
+        e.target instanceof Node &&
+        !ref.current?.contains(e.target) &&
+        !anchorRef.current?.contains(e.target)
+      )
+        onClose();
+    };
     const escHandler = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
+      if (e.key === "Escape") {
+        onClose();
+        anchorRef.current?.focus();
+      }
     };
 
+    ref.current?.querySelector<HTMLButtonElement>(".active,button[aria-selected=true]")?.focus();
+    if (!ref.current?.contains(document.activeElement))
+      ref.current?.querySelector("button")?.focus();
     const timer = setTimeout(() => {
       document.addEventListener("mousedown", handler);
+      document.addEventListener("focusin", dismissOnBlur);
       document.addEventListener("keydown", escHandler);
     }, 10);
 
     return () => {
       clearTimeout(timer);
       document.removeEventListener("mousedown", handler);
+      document.removeEventListener("focusin", dismissOnBlur);
       document.removeEventListener("keydown", escHandler);
     };
   }, [onClose, anchorRef]);
@@ -90,32 +108,62 @@ const Dropdown: React.FC<DropdownProps> = ({ anchorRef, models, current, onSelec
       position: "fixed",
       ...(overflowRight ? { right: window.innerWidth - rect.right } : { left: rect.left }),
       bottom: window.innerHeight - rect.top + 6,
-      maxHeight: 350,
+      maxHeight: Math.min(440, rect.top - 12),
     };
   };
 
   return ReactDOM.createPortal(
-    <div ref={ref} className="ai-model-dropdown" style={getStyle()} role="listbox">
-      {models.map((m, i) => (
-        <React.Fragment key={m.id}>
-          {/* 换了厂商就隔开；厂商名已经在型号里，不用每行再画同一个标记 */}
-          {i > 0 && models[i - 1].family !== m.family && (
-            <div className="ai-model-separator" role="separator" />
-          )}
-          <button
-            className={`ai-model-option ${m.id === current ? "active" : ""}`}
-            onClick={() => onSelect(m.id)}
-            role="option"
-            aria-selected={m.id === current}
-          >
-            <div className="ai-model-option-info">
-              <span className="ai-model-option-name">{m.name}</span>
-              <span className="ai-model-option-desc">{m.desc}</span>
-            </div>
-            {m.id === current && <McIcons.Check size={14} className="ai-model-option-check" />}
-          </button>
-        </React.Fragment>
-      ))}
+    <div
+      ref={ref}
+      className="ai-model-dropdown"
+      style={getStyle()}
+      onKeyDown={(e) => {
+        if (!["ArrowDown", "ArrowUp"].includes(e.key)) return;
+        e.preventDefault();
+        const buttons = [...e.currentTarget.querySelectorAll("button")];
+        buttons[
+          (buttons.indexOf(document.activeElement as HTMLButtonElement) +
+            (e.key === "ArrowUp" ? -1 : 1) +
+            buttons.length) %
+            buttons.length
+        ]?.focus();
+      }}
+    >
+      <div role="listbox" aria-label="模型">
+        {models.map((m, i) => (
+          <React.Fragment key={m.id}>
+            {(i === 0 || models[i - 1].provider !== m.provider) && (
+              <div className="ai-model-group" title={m.host}>
+                {m.provider}
+              </div>
+            )}
+            <button
+              className={`ai-model-option ${m.id === current ? "active" : ""}`}
+              onClick={() => onSelect(m.id)}
+              role="option"
+              aria-selected={m.id === current}
+              title={[m.name, m.provider, m.host].join(" · ")}
+              aria-label={m.name + " · " + m.provider}
+            >
+              <div className="ai-model-option-info">
+                <span className="ai-model-option-name">{m.name}</span>
+                <span className="ai-model-option-desc">{m.desc}</span>
+              </div>
+              {m.id === current && <McIcons.Check size={14} className="ai-model-option-check" />}
+            </button>
+          </React.Fragment>
+        ))}
+      </div>
+      <button
+        className="ai-model-option ai-model-manage"
+        onClick={() => {
+          onClose();
+          manageProviders();
+        }}
+      >
+        <McIcons.Settings size={14} />
+        管理供应商
+      </button>
     </div>,
     document.body,
   );
@@ -125,9 +173,11 @@ export const ModelPicker: React.FC<ModelPickerProps> = memo(
   ({ model, onModelChange, whitelist, disabled, isResizing }) => {
     const [open, setOpen] = useState(false);
     const btnRef = useRef<HTMLButtonElement>(null);
-    const models = whitelist ? MODELS.filter((m) => whitelist.includes(m.id)) : MODELS;
-    const current = models.find((m) => m.id === model) || models[0];
-
+    const { rows, options, loaded, error } = useProviderStore();
+    const models = whitelist ? options.filter((m) => whitelist.includes(m.id)) : options;
+    const current = models.find((m) => m.id === model);
+    const duplicate =
+      current && options.some((m) => m.model === current.model && m.id !== current.id);
     // 当父组件正在调整大小时，关闭下拉菜单
     useEffect(() => {
       if (isResizing && open) {
@@ -148,6 +198,7 @@ export const ModelPicker: React.FC<ModelPickerProps> = memo(
     const handleSelect = useCallback(
       (id: string) => {
         onModelChange(id);
+        btnRef.current?.focus();
         setOpen(false);
       },
       [onModelChange],
@@ -155,6 +206,26 @@ export const ModelPicker: React.FC<ModelPickerProps> = memo(
 
     const handleClose = useCallback(() => setOpen(false), []);
 
+    if (!models.length)
+      return (
+        <button
+          type="button"
+          className="ai-model-trigger"
+          disabled={!loaded && !error}
+          onClick={() => manageProviders()}
+        >
+          <McIcons.Settings size={13} />
+          <span className="ai-model-name">
+            {error
+              ? "管理供应商"
+              : !loaded
+                ? "加载模型…"
+                : rows.length
+                  ? "管理供应商"
+                  : "添加供应商"}
+          </span>
+        </button>
+      );
     return (
       <div className="ai-model-picker">
         <button
@@ -163,12 +234,27 @@ export const ModelPicker: React.FC<ModelPickerProps> = memo(
           onClick={handleToggle}
           disabled={disabled}
           type="button"
-          title={`模型：${current.name}`}
+          title={current ? [current.name, current.provider, current.host].join(" · ") : "选择模型"}
+          aria-label={
+            current ? [current.name, current.provider, current.host].join(" · ") : "选择模型"
+          }
           aria-expanded={open}
           aria-haspopup="listbox"
         >
-          <ModelGlyph family={current.family} size={13} />
-          <span className="ai-model-name">{current.name}</span>
+          {current && <ModelGlyph family={current.family} size={13} />}
+          <span className={duplicate ? "ai-model-name ai-model-multi" : "ai-model-name"}>
+            {duplicate ? (
+              <>
+                <span className="ai-selected-provider">
+                  {current.provider === "Anthropic 官方" ? "官方" : current.provider}
+                </span>
+                {" · "}
+                {current.name.replace(/^Claude /, "")}
+              </>
+            ) : (
+              (current?.name ?? "选择模型")
+            )}
+          </span>
           <McIcons.ChevronDown size={11} className={`ai-model-chevron${open ? " open" : ""}`} />
         </button>
         {open && (

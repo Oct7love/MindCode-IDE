@@ -30,7 +30,6 @@ import {
   registerDashboardHandlers,
   registerPluginHandlers,
   registerMarketplaceHandlers,
-  warmupAIProviders,
   abortAllStreamSessions,
   type IPCContext,
 } from "./ipc";
@@ -543,9 +542,6 @@ app.whenReady().then(() => {
   registerDashboardHandlers(ipcContext);
   registerPluginHandlers(ipcContext);
   registerMarketplaceHandlers(ipcContext);
-
-  // 并行预热 AI Provider
-  warmupAIProviders();
 });
 
 // 挂在 will-quit 而非 before-quit：退出可能在未保存确认里被取消，此时不应中止正在生成的 AI 回复

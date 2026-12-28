@@ -315,19 +315,14 @@ describe("getUserFriendlyError", () => {
     expect(text).not.toContain("SECRET-123");
   });
 
-  it("没配 Key 时只说缺的那一个变量，并说明 .env 在程序目录、不在工作区", () => {
+  it("没配 Key 时引导到供应商设置", () => {
     const of = (model: string): string =>
       getUserFriendlyError({ type: "no_key", message: "", retryable: false }, { model });
     const claude = of("claude-sonnet-5-5");
     expect(claude.startsWith("【Anthropic 官方 · claude-sonnet-5-5】还没有配置")).toBe(true);
-    expect(claude).toContain("MINDCODE_CLAUDE_API_KEY");
-    expect(claude).not.toContain("MINDCODE_OPENAI_API_KEY");
-    expect(claude).toContain("不是你打开的工作区");
-    expect(claude).toContain("改选 GPT 型号（GPT 暂时只能聊天，不能用于 Agent）");
-    const gpt = of("gpt-6.2-sol");
-    expect(gpt).toContain("MINDCODE_OPENAI_API_KEY");
-    expect(gpt).not.toContain("MINDCODE_CLAUDE_API_KEY");
-    expect(gpt).toContain("改选 Claude 型号");
+    expect(claude).toContain("设置 → 供应商");
+    expect(of("gpt-6.2-sol")).toContain("设置 → 供应商");
+    expect(claude).not.toContain(".env");
   });
 
   it("拒答带类别时把类别显示出来", () => {

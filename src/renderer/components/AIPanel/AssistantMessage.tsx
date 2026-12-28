@@ -67,6 +67,7 @@ interface AssistantMessageProps {
   onCopy?: (content: string) => void;
   onCopyTool?: (content: string) => void;
   onRetry?: (messageId: string) => void;
+  onConfigure?: () => void;
   /** 全局复制成功回调 (用于显示 Toast) */
   onCopySuccess?: (format: string) => void;
   /** 全局复制失败回调 */
@@ -86,6 +87,7 @@ export const AssistantMessage: React.FC<AssistantMessageProps> = memo(
     onCopy,
     onCopyTool,
     onRetry,
+    onConfigure,
     onCopySuccess,
     onCopyError,
   }) => {
@@ -386,6 +388,12 @@ export const AssistantMessage: React.FC<AssistantMessageProps> = memo(
                       {failure.reason}
                     </p>
                     {failure.source && <p className="message-error-source">{failure.source}</p>}
+                    {onConfigure &&
+                      /供应商|API Key|密钥|接口地址|模型配置/.test(failure.reason) && (
+                        <button className="mc-button message-retry" onClick={onConfigure}>
+                          编辑供应商
+                        </button>
+                      )}
                     {onRetry && !isGenerating && (
                       <button
                         type="button"

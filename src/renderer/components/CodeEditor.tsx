@@ -21,7 +21,8 @@ import {
   acceptCompletionLine,
 } from "../services/inlineCompletionProvider";
 import { registerStreamingCompletionProvider } from "../services/streamingCompletionProvider";
-import { DEFAULT_CHAT_MODEL, isInlineCompletionAvailable } from "../../shared/models/catalog";
+import { useAskTarget } from "../stores/useProviderStore";
+import { isInlineCompletionAvailable } from "../../shared/models/catalog";
 import { useLSP } from "../hooks/useLSP";
 import { createNamedLogger } from "../utils/logger";
 
@@ -712,6 +713,7 @@ export const CodeEditor = forwardRef<CodeEditorHandle, CodeEditorProps>(function
     [inlineEdit, closeInlineEdit],
   );
 
+  const ask = useAskTarget();
   const askAI = useCallback(
     (
       prompt: string,
@@ -726,9 +728,13 @@ export const CodeEditor = forwardRef<CodeEditorHandle, CodeEditorProps>(function
         callbacks.onError("当前环境没有可用的 AI 接口");
         return () => undefined;
       }
-      return stream(DEFAULT_CHAT_MODEL, [{ role: "user", content: prompt }], callbacks);
+      if (!ask) {
+        callbacks.onError("请先在 Ask 模式选择模型和供应商");
+        return () => undefined;
+      }
+      return stream(ask.id, [{ role: "user", content: prompt }], callbacks);
     },
-    [],
+    [ask],
   );
 
   // 获取当前语言
@@ -753,6 +759,7 @@ export const CodeEditor = forwardRef<CodeEditorHandle, CodeEditorProps>(function
           language={currentLanguage}
           onClose={closeInlineEdit}
           onApply={applyInlineEdit}
+          source={ask ? ask.provider + " · " + ask.name : "请先在 Ask 选择模型"}
           onAsk={askAI}
         />
       )}

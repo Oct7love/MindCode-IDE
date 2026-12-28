@@ -41,6 +41,17 @@ vi.mock("../../../shared/models/catalog", async (importOriginal) => ({
   isInlineCompletionAvailable: (): boolean => completionAvailable.value,
 }));
 
+vi.mock("../../../main/ipc/provider-handlers", () => ({
+  registerProviders: vi.fn(),
+  providers: () => ({
+    resolve: (model: string) => ({
+      option: { model },
+      apiKey: "fake",
+      provider: { format: "anthropic" },
+    }),
+    describe: (model: string) => ({ model, provider: "测试供应商" }),
+  }),
+}));
 vi.mock("electron", () => ({
   ipcMain: {
     on: (channel: string, fn: (...args: unknown[]) => unknown) => {

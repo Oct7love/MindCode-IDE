@@ -75,6 +75,12 @@ const mindcodeApi = {
   getVersion: () => typedInvoke("get-app-version"),
 
   // AI 服务
+  providers: {
+    list: () => typedInvoke("providers:list"),
+    save: (draft: InvokeParams<"providers:save">[0]) => typedInvoke("providers:save", draft),
+    remove: (id: string) => typedInvoke("providers:remove", id),
+    models: (draft: InvokeParams<"providers:models">[0]) => typedInvoke("providers:models", draft),
+  },
   ai: {
     chat: (model: string, messages: ChatMessage[]) => typedInvoke("ai-chat", { model, messages }),
     getStats: () => typedInvoke("ai-stats"),

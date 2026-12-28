@@ -130,6 +130,9 @@ class CircuitBreaker {
   recordSuccess(model: string): void {
     this.failures.delete(model);
   }
+  keys(): string[] {
+    return [...this.failures.keys()];
+  }
   getState(model: string): { open: boolean; failCount: number } {
     const state = this.failures.get(model);
     return { open: this.isOpen(model), failCount: state?.count || 0 };
@@ -237,19 +240,23 @@ export interface LLMStreamCallbacks {
   onError: (error: LLMError) => void;
 }
 
-function isLLMError(x: AIProvider | LLMError): x is LLMError {
-  return "retryable" in x;
-}
-
 /**
  * 出错不换模型：用户选了哪个模型就只请求哪个模型，失败就把分类后的错误交给调用方。
  * 非流式请求对同一个模型做有限次重试（withRetry），流式不重试。
  */
+export interface ClientRoute {
+  create(ref: string): AIProvider;
+  tools(ref: string): boolean;
+  configured(): Record<ModelFamily, boolean>;
+}
 export class LLMClient extends EventEmitter {
   private breaker = new CircuitBreaker();
   private queue = new RequestQueue();
   private providers: Map<string, AIProvider>;
-  constructor(providers: Map<string, AIProvider>) {
+  constructor(
+    providers: Map<string, AIProvider>,
+    private route?: ClientRoute,
+  ) {
     super();
     this.providers = providers;
   }
@@ -261,28 +268,33 @@ export class LLMClient extends EventEmitter {
   }
 
   /** 发请求前的检查，返回可用的供应商，或要直接报告的错误（此时不发任何请求） */
-  private resolveProvider(model: string): AIProvider | LLMError {
-    const provider = this.getProviderForModel(model);
-    if (!provider) return { type: "unknown", message: `未知模型: ${model}`, retryable: false };
-    if (provider.isConfigured?.() === false)
-      return classifyError(namedError(LLM_ERROR_NAMES.noKey, "未配置 API Key"));
+  private check(model: string): LLMError | undefined {
     if (this.breaker.isOpen(model))
       return {
         type: "unknown",
         message: "这个模型连续出错，已暂停 30 秒，请稍后再试",
         retryable: false,
       };
-    return provider;
+    if (this.route) return;
+    const provider = this.getProviderForModel(model);
+    if (!provider) return { type: "unknown", message: "未知模型: " + model, retryable: false };
+    if (provider.isConfigured?.() === false)
+      return classifyError(namedError(LLM_ERROR_NAMES.noKey, "未配置 API Key"));
+  }
+
+  // 在出队和每次重试时重新核对版本，禁止复用已经停用的目标。
+  private create(model: string): AIProvider {
+    return this.route ? this.route.create(model) : this.getProviderForModel(model)!.setModel(model);
   }
 
   async chat(request: LLMRequest): Promise<LLMResponse> {
     const model = request.model;
-    const provider = this.resolveProvider(model);
-    if (isLLMError(provider)) return { success: false, model, error: provider };
+    const problem = this.check(model);
+    if (problem) return { success: false, model, error: problem };
     try {
       const data = await this.queue.enqueue<string>(model, () =>
         withRetry(
-          () => provider.setModel(model).chat(request.messages),
+          () => this.create(model).chat(request.messages),
           model,
           this.breaker,
           request.signal,
@@ -304,14 +316,14 @@ export class LLMClient extends EventEmitter {
       callbacks.onError({ type: "cancelled", message: "请求已取消", retryable: false });
       return;
     }
-    const provider = this.resolveProvider(model);
-    if (isLLMError(provider)) {
-      callbacks.onError(provider);
+    const problem = this.check(model);
+    if (problem) {
+      callbacks.onError(problem);
       return;
     }
     // 空数组按不带工具处理；带工具时模型必须在目录里标明支持工具
     const tools = request.tools?.length ? request.tools : undefined;
-    if (tools && getModel(model)?.capabilities.tools !== true) {
+    if (tools && !(this.route ? this.route.tools(model) : getModel(model)?.capabilities.tools)) {
       callbacks.onError(
         classifyError(namedError(LLM_ERROR_NAMES.unsupported, "该模型暂不支持工具调用")),
       );
@@ -320,17 +332,22 @@ export class LLMClient extends EventEmitter {
     return this.queue.enqueue(
       model,
       () =>
-        new Promise<void>((resolve, reject) => {
+        new Promise<void>((resolve) => {
+          let ended = false;
           const wrappedCallbacks = {
             onToken: callbacks.onToken,
             onToolCall: callbacks.onToolCall || ((): void => {}),
             signal: request.signal,
             onComplete: (text: string): void => {
+              if (ended) return;
+              ended = true;
               this.breaker.recordSuccess(model);
               callbacks.onComplete(text, { model });
               resolve();
             },
             onError: (error: Error): void => {
+              if (ended) return;
+              ended = true;
               const classified = classifyError(error, {
                 aborted: request.signal?.aborted === true,
               });
@@ -341,10 +358,10 @@ export class LLMClient extends EventEmitter {
               }
               if (classified.retryable) this.breaker.recordFailure(model);
               callbacks.onError(classified);
-              reject(error);
+              resolve();
             },
           };
-          provider.setModel(model);
+          const provider = this.create(model);
           const p =
             tools && provider.chatWithTools
               ? provider.chatWithTools(request.messages, tools, wrappedCallbacks)
@@ -360,7 +377,8 @@ export class LLMClient extends EventEmitter {
     configured: Record<ModelFamily, boolean>;
   } {
     const breakers: Record<string, { open: boolean; failCount: number }> = {};
-    for (const { id } of MODEL_CATALOG) breakers[id] = this.breaker.getState(id);
+    const ids = this.route ? this.breaker.keys() : MODEL_CATALOG.map((m) => m.id);
+    for (const id of ids) breakers[id] = this.breaker.getState(id);
     // 只给“配没配 Key”的布尔值，界面据此选默认模型；Key 本身不出主进程
     const isConfigured = (family: ModelFamily): boolean => {
       const provider = this.providers.get(PROVIDER_NAMES[family]);
@@ -369,7 +387,10 @@ export class LLMClient extends EventEmitter {
     return {
       queue: this.queue.getStats(),
       breakers,
-      configured: { claude: isConfigured("claude"), gpt: isConfigured("gpt") },
+      configured: this.route?.configured() ?? {
+        claude: isConfigured("claude"),
+        gpt: isConfigured("gpt"),
+      },
     };
   }
 }
@@ -387,24 +408,6 @@ const ERROR_REASONS: Record<Exclude<LLMErrorType, "cancelled" | "unknown" | "no_
   unsupported: "这个模型暂不支持 Agent 工具调用，请换用 Claude 型号",
 };
 
-const KEY_ENV: Record<ModelFamily, string> = {
-  claude: "MINDCODE_CLAUDE_API_KEY",
-  gpt: "MINDCODE_OPENAI_API_KEY",
-};
-const FAMILY_NAMES: Record<ModelFamily, string> = { claude: "Claude", gpt: "GPT" };
-
-/** 只说缺的那一个变量；.env 是程序目录里的，不是用户打开的工作区里的 */
-function noKeyReason(family: ModelFamily | undefined): string {
-  if (!family) return "还没有配置 API Key";
-  const other: ModelFamily = family === "claude" ? "gpt" : "claude";
-  return (
-    `还没有配置 ${PROVIDER_LABELS[family]}的 API Key。` +
-    `请在 MindCode 程序所在目录（不是你打开的工作区）的 .env 里设置 ${KEY_ENV[family]}，然后重启应用；` +
-    `如果你配的是 ${PROVIDER_LABELS[other]}的 Key，请在模型下拉框里改选 ${FAMILY_NAMES[other]} 型号` +
-    (other === "gpt" ? "（GPT 暂时只能聊天，不能用于 Agent）" : "")
-  );
-}
-
 /** 把已知的 Key 和形如 sk-... 的片段打码，供应商的报错原文里可能带着它们 */
 export function redactSecrets(text: string, secrets: string[] = []): string {
   let out = text;
@@ -415,14 +418,15 @@ export function redactSecrets(text: string, secrets: string[] = []): string {
 /** 报错格式：【供应商 · 模型】原因。不换模型，所以这里的模型就是用户选的那个 */
 export function getUserFriendlyError(
   error: LLMError,
-  ctx: { model: string; secrets?: string[] },
+  ctx: { model: string; secrets?: string[]; provider?: string },
 ): string {
   if (error.type === "cancelled") return "已停止";
   const family = familyOf(ctx.model);
-  const provider = family ? PROVIDER_LABELS[family] : "未知供应商";
+  const provider = ctx.provider ?? (family ? PROVIDER_LABELS[family] : "未知供应商");
   let reason: string;
   if (error.type === "unknown") reason = redactSecrets(error.message, ctx.secrets) || "请求失败";
-  else if (error.type === "no_key") reason = noKeyReason(family);
+  else if (error.type === "no_key")
+    reason = "还没有配置 API Key，请前往「设置 → 供应商」添加或编辑供应商";
   // 拒答的原文由供应商适配层用中文写好，可能带类别
   else if (error.type === "refusal") reason = error.message || ERROR_REASONS.refusal;
   else reason = ERROR_REASONS[error.type];

@@ -55,7 +55,10 @@ function settle(toolCalls: ToolCallStatus[] | undefined): ToolCallStatus[] | und
 function deserialize(parsed: Record<string, unknown>[]): Conversation[] {
   return parsed.map((c: Record<string, unknown>) => ({
     ...c,
-    model: resolveModelId(typeof c.model === "string" ? c.model : null),
+    model:
+      typeof c.model === "string" && c.model.includes("::")
+        ? c.model
+        : resolveModelId(typeof c.model === "string" ? c.model : null),
     messages: ((c.messages as Record<string, unknown>[]) || []).map((m) => ({
       ...m,
       timestamp: new Date(m.timestamp as string | number),

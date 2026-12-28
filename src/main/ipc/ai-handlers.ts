@@ -6,11 +6,12 @@
  */
 import { ClaudeProvider } from "../../core/ai/providers/claude";
 import { OpenAIProvider } from "../../core/ai/providers/openai";
-import { defaultAIConfig } from "../../core/ai/config";
+import { providers, registerProviders } from "./provider-handlers";
+import { providerOptions } from "../../shared/models/providers";
 import { LLMClient, classifyError, getUserFriendlyError } from "../../core/ai/llm-client";
 import type { LLMError } from "../../core/ai/llm-client";
-import { markStartup } from "../../core/performance";
-import { warmupConnections, StreamBuffer } from "../../core/ai/request-optimizer";
+
+import { StreamBuffer } from "../../core/ai/request-optimizer";
 import { getRequestPipeline } from "../../core/ai/request-pipeline";
 import {
   generateCompletionMessages,
@@ -21,12 +22,7 @@ import { buildCompletionContext } from "../../core/ai/completion-context";
 import { DEFAULT_COMPLETION_REQUEST_CONFIG } from "../../core/ai/completion-config";
 import { completionCache as perfCompletionCache } from "../../core/performance";
 import type { AIProvider } from "../../shared/types/ai";
-import {
-  DEFAULT_FAST_MODEL,
-  PROVIDER_NAMES,
-  familyOf,
-  isInlineCompletionAvailable,
-} from "../../shared/models/catalog";
+import { DEFAULT_FAST_MODEL, isInlineCompletionAvailable } from "../../shared/models/catalog";
 import type { IPCContext } from "./types";
 import { validateSender } from "./types";
 import {
@@ -65,37 +61,22 @@ const COMPLETION_DISABLED_MESSAGE = "行内补全暂未开放";
 const aiPipeline = getRequestPipeline();
 aiPipeline.setMaxConcurrent(AI_MAX_CONCURRENT);
 
-// 懒加载 AI Providers
-let _providers: Record<string, AIProvider> | null = null;
-let _llmClient: LLMClient | null = null;
-
-function getProviders(): Record<string, AIProvider> {
-  if (!_providers) {
-    markStartup("providers_init_start");
-    _providers = {
-      claude: new ClaudeProvider({
-        apiKey: defaultAIConfig.claude.apiKey,
-        baseUrl: defaultAIConfig.claude.baseUrl,
-        model: defaultAIConfig.claude.model,
-      }),
-      openai: new OpenAIProvider({
-        apiKey: defaultAIConfig.openai.apiKey,
-        baseUrl: defaultAIConfig.openai.baseUrl,
-        model: defaultAIConfig.openai.model,
-      }),
+function getProviderForModel(ref: string): AIProvider {
+  const { option, apiKey, provider } = providers().resolve(ref);
+  const Client = provider.format === "anthropic" ? ClaudeProvider : OpenAIProvider;
+  return new Client({ apiKey, baseUrl: provider.baseUrl, model: option.model });
+}
+const client = new LLMClient(new Map(), {
+  create: getProviderForModel,
+  tools: (ref) => !!providers().describe(ref)?.toolCapable,
+  configured: () => {
+    const options = providerOptions(providers().list());
+    return {
+      claude: options.some((m) => m.family === "claude"),
+      gpt: options.some((m) => m.family === "gpt"),
     };
-    markStartup("providers_init_end");
-  }
-  return _providers;
-}
-
-function getLLMClient(): LLMClient {
-  if (!_llmClient) {
-    const providers = getProviders();
-    _llmClient = new LLMClient(new Map(Object.entries(providers)));
-  }
-  return _llmClient;
-}
+  },
+});
 
 /**
  * 给页面报错时对原始错误的分类。用户点停止时主进程不向页面发任何东西，
@@ -111,32 +92,21 @@ function friendlyError(error: unknown, model: string): string {
     typeof error === "object" && error !== null && "type" in error && "retryable" in error
       ? (error as LLMError)
       : classifyForRenderer(error);
-  return getUserFriendlyError(classified, {
-    model,
-    secrets: [defaultAIConfig.claude.apiKey, defaultAIConfig.openai.apiKey],
-  });
-}
-
-/** 按模型目录选择 Provider；目录里没有的模型直接报错 */
-function getProviderForModel(model: string): AIProvider {
-  const family = familyOf(model);
-  if (!family) throw new Error(`未知模型: ${model}`);
-  return getProviders()[PROVIDER_NAMES[family]];
-}
-
-/** 预热 Provider 和连接 */
-export function warmupAIProviders(): void {
-  Promise.resolve().then(() => {
-    getProviders();
-    markStartup("providers_preloaded");
-    warmupConnections().then(() => markStartup("connections_warmed"));
-  });
+  const option = providers().describe(model);
+  if (!option) return "供应商已变更或不可用，请重新选择模型";
+  // 不将上游返回的未知响应或认证信息透传给页面。
+  const clean = { ...classified };
+  if (clean.type === "unknown") clean.message = "请求失败，请检查供应商配置、所选模型和密钥存储";
+  if (clean.type === "refusal") clean.message = "模型拒绝回答这个请求";
+  return getUserFriendlyError(clean, { model: option.model, provider: option.provider });
 }
 
 export function registerAIHandlers(ctx: IPCContext): void {
+  registerProviders(ctx);
   // AI 聊天（非流式）
   typedHandle("ai-chat", async (_event, { model, messages }) => {
-    const result = await aiPipeline.add(() => getLLMClient().chat({ model, messages }), 1);
+    if (!validateSender(_event, ctx)) return { success: false };
+    const result = await aiPipeline.add(() => client.chat({ model, messages }), 1);
     if (result.success) {
       return {
         success: true,
@@ -165,7 +135,7 @@ export function registerAIHandlers(ctx: IPCContext): void {
     aiPipeline
       .add(
         () =>
-          getLLMClient().chatStream(
+          client.chatStream(
             { model, messages, signal: session.abort.signal },
             {
               onToken: (token) => {
@@ -223,7 +193,7 @@ export function registerAIHandlers(ctx: IPCContext): void {
     session.buffer = buffer;
 
     try {
-      await getLLMClient().chatStream(
+      await client.chatStream(
         { model, messages, tools, signal: session.abort.signal },
         {
           onToken: (token) => {
@@ -273,7 +243,7 @@ export function registerAIHandlers(ctx: IPCContext): void {
   });
 
   // LLM 状态查询
-  typedHandle("ai-stats", () => getLLMClient().getStats());
+  typedHandle("ai-stats", () => client.getStats());
 
   // AI 流式请求取消
   typedOn("ai-stream-cancel", (event, { requestId }) => {
@@ -317,7 +287,7 @@ export function registerAIHandlers(ctx: IPCContext): void {
       });
 
       const provider = getProviderForModel(model);
-      const response = await provider.setModel(model).chat(messages);
+      const response = await provider.chat(messages);
       const cleaned = cleanCompletionOutput(response);
       const result = truncateCompletion(cleaned, COMPLETION_MAX_LINES, COMPLETION_MAX_CHARS);
       perfCompletionCache.set(cacheKey, result);
@@ -392,7 +362,7 @@ export function registerAIHandlers(ctx: IPCContext): void {
       }, STREAM_BUFFER_INTERVAL_MS);
       current.buffer = buffer;
 
-      await provider.setModel(model).chatStream(messages, {
+      await provider.chatStream(messages, {
         signal: current.abort.signal,
         onToken: (token: string) => {
           if (current.cancelled) return;

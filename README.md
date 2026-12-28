@@ -66,21 +66,12 @@ npm run build
 
 ## 🔑 配置 AI 密钥（本地）
 
-AI 能力需要你自己的 API Key。**密钥只从环境变量读取，绝不写入源码或提交到 Git。**
+启动后打开 **设置 → 供应商 → 添加供应商**，选择 Anthropic 官方、OpenAI 官方或中转站，填写 API Key 并勾选模型。中转站可选 Anthropic 或 OpenAI 格式，远程地址须使用 HTTPS，本机回环地址支持 HTTP。可以手动填写模型 ID，也可以主动获取列表。测试连接只读取模型清单，无法验证对话权限。
 
-```bash
-# 1. 从模板创建本地 .env（.env 已被 .gitignore 忽略，不会被提交）
-cp .env.example .env
+在 AI 面板按供应商选模型。Ask、Plan、Agent、Debug 分别记住选择。Git 生成提交说明和行内编辑使用 Ask 的选择。GPT 及 OpenAI 格式的中转模型当前仅支持文字。停用或删除当前来源后需要重新选择。
 
-# 2. 编辑 .env，填入你自己的 Key（至少配置一个 Provider 即可使用）
-#    MINDCODE_CLAUDE_API_KEY=sk-...
-#    MINDCODE_OPENAI_API_KEY=sk-...
-#    MINDCODE_DEEPSEEK_API_KEY=sk-...
-```
+密钥通过系统密钥存储加密，配置保存在应用用户数据目录。首次有配置且供应商列表为空时，应用会一次性导入启动环境或应用目录 `.env` 中的 `MINDCODE_CLAUDE_API_KEY`、`MINDCODE_OPENAI_API_KEY` 和对应的 `*_BASE_URL`。导入不会修改原文件。此后请在设置中更新，项目里的文件不会覆盖供应商。系统加密不可用时无法保存新密钥，尚未导入的环境配置临时只读。
 
-约定与安全要求：
-
-- 默认 `*_BASE_URL` 指向各厂商**官方端点**；如需自建/第三方中转，自行在 `.env` 里覆盖对应 `MINDCODE_*_BASE_URL`。
 - **禁止**把真实 Key 写进任何源码、测试、快照或文档；`.env`、`*.pem`、`*.key` 等已被 `.gitignore` 忽略。
 - 仓库启用了 gitleaks（`.gitleaks.toml`）：pre-commit 会扫描暂存区、CI 会扫描新提交，含密钥的提交会被拦截。
   本地建议安装：`brew install gitleaks`。

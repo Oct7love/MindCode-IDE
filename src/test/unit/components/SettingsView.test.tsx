@@ -53,6 +53,7 @@ describe("SettingsView", () => {
     expect(cats.getAllByRole("button").map((b) => b.textContent)).toEqual([
       "全部",
       "编辑器",
+      "供应商",
       "索引",
       "Git",
     ]);
@@ -82,7 +83,8 @@ describe("SettingsView", () => {
       expect(head.querySelector("button, input, select")).toBeTruthy();
       expect(head.querySelector(".settings-item-label")).toBeTruthy();
       expect(desc.className).toBe("settings-item-desc");
-      expect(key.className).toBe("settings-item-key");
+      if (head.textContent?.includes("管理供应商")) expect(key).toBeUndefined();
+      else expect(key.className).toBe("settings-item-key");
     }
   });
 

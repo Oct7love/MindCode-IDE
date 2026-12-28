@@ -4,6 +4,7 @@
  * 所有 IPC channel 的请求参数和返回值类型在此集中定义，
  * 确保 preload.ts 和 handler 两端的类型一致性。
  */
+import type { ProviderView, ProviderDraft } from "../models/providers";
 import type { ChatMessage, ToolCallInfo, ToolSchema } from "./ai";
 import type { LogLevel, LogEntry, LogWriteEntry } from "./log";
 import type { EncodingId } from "./encoding";
@@ -556,6 +557,10 @@ export const INVOKE_CHANNELS = [
   "log:getBuffer",
   "log:export",
   // AI
+  "providers:list",
+  "providers:save",
+  "providers:remove",
+  "providers:models",
   "ai-chat",
   "ai-stats",
   "ai:completion",
@@ -723,6 +728,10 @@ export interface IPCInvokeChannelMap {
   "log:export": { params: []; result: string };
 
   // AI
+  "providers:list": { params: []; result: IPCResult<{ rows: ProviderView[]; notice: string }> };
+  "providers:save": { params: [ProviderDraft]; result: IPCResult<ProviderView[]> };
+  "providers:remove": { params: [string]; result: IPCResult<ProviderView[]> };
+  "providers:models": { params: [ProviderDraft]; result: IPCResult<string[]> };
   "ai-chat": { params: [{ model: string; messages: ChatMessage[] }]; result: AIChatResult };
   "ai-stats": { params: []; result: AIStatsResult };
   "ai:completion": { params: [CompletionRequest]; result: CompletionResult };

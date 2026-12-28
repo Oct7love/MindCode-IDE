@@ -12,6 +12,9 @@ import {
 import { MODEL_CATALOG } from "../../../shared/models/catalog";
 import { iconGlyphs } from "../styles/css-helpers";
 
+import { beforeEach } from "vitest";
+import { useFixtureProviders, choices } from "../providerFixture";
+beforeEach(useFixtureProviders);
 afterEach(cleanup);
 
 describe("ModelPicker 的模型清单", () => {
@@ -33,7 +36,7 @@ describe("ModelPicker 的模型清单", () => {
 
 describe("ModelPicker 下拉框", () => {
   it("展开后能看到 Claude 和 GPT 的型号，看不到已删除的供应商", () => {
-    render(<ModelPicker model="claude-sonnet-5-5" onModelChange={vi.fn()} />);
+    render(<ModelPicker model="anthropic::v1::claude-sonnet-5-5" onModelChange={vi.fn()} />);
     fireEvent.click(screen.getByRole("button", { expanded: false }));
     const options = screen.getAllByRole("option").map((o) => o.textContent || "");
     expect(options).toHaveLength(7);
@@ -46,9 +49,9 @@ describe("ModelPicker 下拉框", () => {
   it("传入白名单时只显示白名单里的模型", () => {
     render(
       <ModelPicker
-        model="claude-sonnet-5-5"
+        model="anthropic::v1::claude-sonnet-5-5"
         onModelChange={vi.fn()}
-        whitelist={TOOL_CAPABLE_MODELS}
+        whitelist={choices.filter((m) => m.toolCapable).map((m) => m.id)}
       />,
     );
     fireEvent.click(screen.getByRole("button", { expanded: false }));
@@ -57,17 +60,17 @@ describe("ModelPicker 下拉框", () => {
     expect(options.some((t) => t.includes("GPT"))).toBe(false);
   });
 
-  it("当前模型不在可选范围里时，按钮显示第一个可选模型而不是崩溃", () => {
+  it("当前模型不在可选范围里时，等待用户重新选择，不能误显示其他来源", () => {
     render(<ModelPicker model="deepseek-chat" onModelChange={vi.fn()} />);
-    expect(screen.getByRole("button").textContent).toContain("Claude Fable 5.2");
+    expect(screen.getByRole("button").textContent).toContain("选择模型");
   });
 
   it("点选一个模型会回调它的 ID", () => {
     const onModelChange = vi.fn();
-    render(<ModelPicker model="claude-sonnet-5-5" onModelChange={onModelChange} />);
+    render(<ModelPicker model="anthropic::v1::claude-sonnet-5-5" onModelChange={onModelChange} />);
     fireEvent.click(screen.getByRole("button", { expanded: false }));
     fireEvent.click(screen.getByText("GPT-6 Luna"));
-    expect(onModelChange).toHaveBeenCalledWith("gpt-6-luna");
+    expect(onModelChange).toHaveBeenCalledWith("openai::v1::gpt-6-luna");
   });
 });
 
@@ -80,23 +83,26 @@ describe("ModelPicker 的外观", () => {
   });
 
   it("触发器显示完整的型号名（只写“Claude”分不清是哪个型号），并带提示", () => {
-    render(<ModelPicker model="claude-sonnet-5-5" onModelChange={vi.fn()} compact />);
+    render(
+      <ModelPicker model="anthropic::v1::claude-sonnet-5-5" onModelChange={vi.fn()} compact />,
+    );
     const trigger = screen.getByRole("button");
     expect(trigger.querySelector(".ai-model-name")?.textContent).toBe("Claude Sonnet 5.5");
     expect(trigger.getAttribute("title")).toContain("Claude Sonnet 5.5");
     expect(trigger.querySelector("svg[data-family='claude']")).toBeTruthy();
   });
 
-  it("下拉按厂商分成两组，中间一条分隔线；不再每行重复同样的标记", () => {
-    render(<ModelPicker model="claude-sonnet-5-5" onModelChange={vi.fn()} />);
+  it("下拉按厂商分成两组，显示实际供应商名；不再每行重复同样的标记", () => {
+    render(<ModelPicker model="anthropic::v1::claude-sonnet-5-5" onModelChange={vi.fn()} />);
     fireEvent.click(screen.getByRole("button", { expanded: false }));
     const list = screen.getByRole("listbox");
     const rows = [...list.children].map((el) =>
       el.getAttribute("role") === "separator" ? "—" : (el.textContent ?? "").split(" ")[0],
     );
     expect(rows.map((r) => (r.startsWith("GPT") ? "GPT" : r))).toEqual([
+      "Anthropic",
       ...Array(4).fill("Claude"),
-      "—",
+      "OpenAI",
       ...Array(3).fill("GPT"),
     ]);
     expect(list.querySelectorAll("svg[data-family]")).toHaveLength(0);
@@ -109,9 +115,9 @@ describe("ModelPicker 的外观", () => {
   it("只有一家的模型时没有分隔线", () => {
     render(
       <ModelPicker
-        model="claude-sonnet-5-5"
+        model="anthropic::v1::claude-sonnet-5-5"
         onModelChange={vi.fn()}
-        whitelist={TOOL_CAPABLE_MODELS}
+        whitelist={choices.filter((m) => m.toolCapable).map((m) => m.id)}
       />,
     );
     fireEvent.click(screen.getByRole("button", { expanded: false }));

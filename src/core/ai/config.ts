@@ -1,4 +1,5 @@
 // AI 服务配置
+import { OFFICIAL } from "../../shared/models/providers";
 import { DEFAULT_CHAT_MODEL, DEFAULT_GPT_MODEL } from "../../shared/models/catalog";
 
 export interface AIProviderSettings {
@@ -16,8 +17,8 @@ export interface AIConfig {
 // 请求内容（含用户源代码）只会发往官方端点，绝不经任何第三方中转。
 // 如需使用自建/第三方中转，必须由用户显式设置对应的 MINDCODE_*_BASE_URL 环境变量。
 export const DEFAULT_BASE_URLS: Record<keyof AIConfig, string> = {
-  claude: "https://api.anthropic.com",
-  openai: "https://api.openai.com/v1",
+  claude: OFFICIAL.anthropic,
+  openai: OFFICIAL.openai,
 };
 
 // 默认模型配置（来自模型目录）
