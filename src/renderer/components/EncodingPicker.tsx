@@ -67,7 +67,7 @@ export const EncodingPicker: React.FC<EncodingPickerProps> = ({
                 className={!reopen ? "active" : ""}
                 onClick={() => setReopen(false)}
               >
-                下次保存
+                通过编码保存
               </button>
               <button
                 type="button"
@@ -75,8 +75,13 @@ export const EncodingPicker: React.FC<EncodingPickerProps> = ({
                 className={reopen ? "active" : ""}
                 onClick={() => setReopen(true)}
               >
-                重新打开
+                通过编码重新打开
               </button>
+            </div>
+          )}
+          {onReopen && (
+            <div className="encoding-hint" role="status">
+              {reopen ? "仅改变当前读取方式，不修改磁盘文件" : "下次保存时将按所选编码重新写入文件"}
             </div>
           )}
           <input

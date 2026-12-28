@@ -5,7 +5,14 @@
  * resolveLayout 按窗口宽度算出；另外管理底部面板、Diff 面板 的开合与拖拽。
  */
 import { useState, useCallback, useEffect, useMemo, useRef } from "react";
-import { LAYOUT, maxDragWidth, resolveLayout, type LayoutIntent, type Side } from "./panelLayout";
+import {
+  DRAWER_BREAKPOINT,
+  LAYOUT,
+  maxDragWidth,
+  resolveLayout,
+  type LayoutIntent,
+  type Side,
+} from "./panelLayout";
 
 interface DiffData {
   path: string;
@@ -59,9 +66,30 @@ function withSide(intent: PanelIntent, side: Side, update: BoolUpdate): PanelInt
   };
 }
 
-export function usePanelLayout() {
+function sidebarDefault(workspace?: string | null): boolean {
+  if (!workspace) return workspace === undefined;
+  return localStorage.getItem("mindcode.sidebar:" + workspace) !== "closed";
+}
+
+export function usePanelLayout(workspace?: string | null) {
   // 侧边栏与 AI 面板：意图 + 窗口宽度 → 实际布局
-  const [intent, setIntent] = useState<PanelIntent>(INITIAL_INTENT);
+  const [intent, setIntent] = useState<PanelIntent>(() => ({
+    ...INITIAL_INTENT,
+    explorerOpen: sidebarDefault(workspace),
+  }));
+  const previousWorkspace = useRef(workspace);
+  useEffect(() => {
+    if (previousWorkspace.current !== workspace) {
+      previousWorkspace.current = workspace;
+      const explorerOpen = sidebarDefault(workspace);
+      setIntent((prev) => ({ ...prev, explorerOpen, lastOpened: null }));
+    } else if (workspace) {
+      localStorage.setItem(
+        "mindcode.sidebar:" + workspace,
+        intent.explorerOpen ? "open" : "closed",
+      );
+    }
+  }, [workspace, intent.explorerOpen]);
   const [windowWidth, setWindowWidth] = useState(() => window.innerWidth);
   const [isResizingSidebar, setIsResizingSidebar] = useState(false);
   const [isResizingAI, setIsResizingAI] = useState(false);
@@ -72,12 +100,15 @@ export function usePanelLayout() {
   intentRef.current = intent;
 
   useEffect(() => {
+    let compact = window.innerWidth <= DRAWER_BREAKPOINT;
     const onResize = (): void => {
       const width = window.innerWidth;
+      const crossed = compact !== width <= DRAWER_BREAKPOINT;
+      compact = width <= DRAWER_BREAKPOINT;
       setWindowWidth(width);
       // 两侧重新放得下时冲突结束，之前的优先顺序作废
       setIntent((prev) =>
-        prev.lastOpened && bothFit(prev, width) ? { ...prev, lastOpened: null } : prev,
+        prev.lastOpened && (crossed || bothFit(prev, width)) ? { ...prev, lastOpened: null } : prev,
       );
     };
     window.addEventListener("resize", onResize);
@@ -216,6 +247,7 @@ export function usePanelLayout() {
     handleSidebarResizeStart,
 
     // AI 面板（实际显示状态与宽度）
+    aiDrawer: windowWidth <= DRAWER_BREAKPOINT,
     aiMounted: intent.aiOpen,
     aiVisible: resolved.aiVisible,
     showAI: resolved.aiVisible,

@@ -125,3 +125,10 @@
     transition-duration: 0.01ms !important;
   }
 }
+
+/* 高对比主题仍保留区域、操作按钮和焦点的实线边界，仅减轻内容内部的分隔。 */
+[data-theme="hc-light"]
+  :is(.unified-messages, .ai-empty, .settings-item, .editor-breadcrumb, .ai-context-chip) {
+  --mc-border-faint: color-mix(in srgb, var(--mc-text-primary) 12%, transparent);
+  --mc-border-subtle: color-mix(in srgb, var(--mc-text-primary) 24%, transparent);
+}

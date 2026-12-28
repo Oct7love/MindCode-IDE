@@ -12,6 +12,7 @@ import "./StatusBar.css";
 
 interface StatusBarProps {
   activeFile: EditorFile | undefined;
+  settingsActive?: boolean;
   zoomPercent: number;
   cursorPosition: { line: number; column: number };
   onLanguageChange: (fileId: string, language: string) => void;
@@ -53,6 +54,7 @@ const IndexStatusIndicator: React.FC = () => {
 
 export const StatusBar: React.FC<StatusBarProps> = ({
   activeFile,
+  settingsActive,
   zoomPercent,
   cursorPosition,
   onLanguageChange,
@@ -145,129 +147,132 @@ export const StatusBar: React.FC<StatusBarProps> = ({
 
       {/* 右侧：文件信息 */}
       <div className="statusbar-right">
-        <span className="status-item" title="光标位置">
-          行 {cursorPosition.line}，列 {cursorPosition.column}
-        </span>
+        {!settingsActive && (
+          <>
+            <span className="status-item" title="光标位置">
+              行 {cursorPosition.line}，列 {cursorPosition.column}
+            </span>
 
-        {/* 缩进设置 */}
-        <div
-          ref={indentRef}
-          className="status-item-wrapper"
-          onKeyDown={(e) => e.key === "Escape" && setShowIndentPicker(false)}
-        >
-          <button
-            type="button"
-            className="status-item status-item-clickable"
-            onClick={() => setShowIndentPicker(!showIndentPicker)}
-            title="更改缩进设置"
-            aria-label={`更改缩进设置，当前${indentLabel}`}
-            aria-expanded={showIndentPicker}
-          >
-            {indentLabel}
-          </button>
-          {showIndentPicker && (
-            <div className="statusbar-picker indent-picker">
-              <div className="picker-section">
-                <div className="picker-label">缩进类型</div>
-                <div className="picker-options">
-                  <button
-                    className={indent.type === "spaces" ? "active" : ""}
-                    onClick={() => saveSetting("editor.insertSpaces", true)}
-                  >
-                    空格
-                  </button>
-                  <button
-                    className={indent.type === "tabs" ? "active" : ""}
-                    onClick={() => saveSetting("editor.insertSpaces", false)}
-                  >
-                    制表符
-                  </button>
+            {/* 缩进设置 */}
+            <div
+              ref={indentRef}
+              className="status-item-wrapper"
+              onKeyDown={(e) => e.key === "Escape" && setShowIndentPicker(false)}
+            >
+              <button
+                type="button"
+                className="status-item status-item-clickable"
+                onClick={() => setShowIndentPicker(!showIndentPicker)}
+                title="更改缩进设置"
+                aria-label={`更改缩进设置，当前${indentLabel}`}
+                aria-expanded={showIndentPicker}
+              >
+                {indentLabel}
+              </button>
+              {showIndentPicker && (
+                <div className="statusbar-picker indent-picker">
+                  <div className="picker-section">
+                    <div className="picker-label">缩进类型</div>
+                    <div className="picker-options">
+                      <button
+                        className={indent.type === "spaces" ? "active" : ""}
+                        onClick={() => saveSetting("editor.insertSpaces", true)}
+                      >
+                        空格
+                      </button>
+                      <button
+                        className={indent.type === "tabs" ? "active" : ""}
+                        onClick={() => saveSetting("editor.insertSpaces", false)}
+                      >
+                        制表符
+                      </button>
+                    </div>
+                  </div>
+                  <div className="picker-section">
+                    <div className="picker-label">缩进大小</div>
+                    <div className="picker-options">
+                      {[2, 4, 8].map((size) => (
+                        <button
+                          key={size}
+                          className={indent.size === size ? "active" : ""}
+                          onClick={() => saveSetting("editor.tabSize", size)}
+                        >
+                          {size}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
                 </div>
-              </div>
-              <div className="picker-section">
-                <div className="picker-label">缩进大小</div>
-                <div className="picker-options">
-                  {[2, 4, 8].map((size) => (
-                    <button
-                      key={size}
-                      className={indent.size === size ? "active" : ""}
-                      onClick={() => saveSetting("editor.tabSize", size)}
-                    >
-                      {size}
-                    </button>
-                  ))}
+              )}
+            </div>
+
+            {/* 编码选择器 */}
+            <EncodingPicker
+              key={activeFile?.id}
+              onReopen={
+                activeFile && !activeFile.isPreview && !activeFile.isUntitled
+                  ? (enc) => reopenWithEncoding(activeFile.id, enc)
+                  : undefined
+              }
+              currentEncoding={activeFile?.encoding || "utf8"}
+              onSelect={(enc) => activeFile && setFileEncoding(activeFile.id, enc)}
+            />
+
+            {/* 语言选择器 */}
+            <div
+              ref={langRef}
+              className="status-item-wrapper"
+              onKeyDown={(e) => e.key === "Escape" && setShowLangPicker(false)}
+            >
+              <button
+                type="button"
+                className="status-item status-item-clickable"
+                onClick={() => {
+                  setShowLangPicker(!showLangPicker);
+                  setLangFilter("");
+                }}
+                title="更改语言模式"
+                aria-label={`更改语言模式，当前 ${currentLang}`}
+                aria-expanded={showLangPicker}
+              >
+                {currentLang}
+              </button>
+              {showLangPicker && (
+                <div className="statusbar-picker lang-picker">
+                  <input
+                    type="text"
+                    placeholder="搜索语言…"
+                    value={langFilter}
+                    onChange={(e) => setLangFilter(e.target.value)}
+                    autoFocus
+                    className="picker-search"
+                  />
+                  <div className="picker-list" role="listbox" aria-label="语言模式">
+                    {filteredLangs.map((lang) => (
+                      <button
+                        key={lang.id}
+                        type="button"
+                        role="option"
+                        aria-selected={lang.id === currentLangId}
+                        className={`picker-item ${lang.id === currentLangId ? "active" : ""}`}
+                        onClick={() => {
+                          if (activeFile) onLanguageChange(activeFile.id, lang.id);
+                          setShowLangPicker(false);
+                        }}
+                      >
+                        <span className="lang-name">{lang.name}</span>
+                        <span className="lang-ext">{lang.ext}</span>
+                      </button>
+                    ))}
+                  </div>
                 </div>
-              </div>
+              )}
             </div>
-          )}
-        </div>
 
-        {/* 编码选择器 */}
-        <EncodingPicker
-          key={activeFile?.id}
-          onReopen={
-            activeFile && !activeFile.isPreview && !activeFile.isUntitled
-              ? (enc) => reopenWithEncoding(activeFile.id, enc)
-              : undefined
-          }
-          currentEncoding={activeFile?.encoding || "utf8"}
-          onSelect={(enc) => activeFile && setFileEncoding(activeFile.id, enc)}
-        />
-
-        {/* 语言选择器 */}
-        <div
-          ref={langRef}
-          className="status-item-wrapper"
-          onKeyDown={(e) => e.key === "Escape" && setShowLangPicker(false)}
-        >
-          <button
-            type="button"
-            className="status-item status-item-clickable"
-            onClick={() => {
-              setShowLangPicker(!showLangPicker);
-              setLangFilter("");
-            }}
-            title="更改语言模式"
-            aria-label={`更改语言模式，当前 ${currentLang}`}
-            aria-expanded={showLangPicker}
-          >
-            {currentLang}
-          </button>
-          {showLangPicker && (
-            <div className="statusbar-picker lang-picker">
-              <input
-                type="text"
-                placeholder="搜索语言…"
-                value={langFilter}
-                onChange={(e) => setLangFilter(e.target.value)}
-                autoFocus
-                className="picker-search"
-              />
-              <div className="picker-list" role="listbox" aria-label="语言模式">
-                {filteredLangs.map((lang) => (
-                  <button
-                    key={lang.id}
-                    type="button"
-                    role="option"
-                    aria-selected={lang.id === currentLangId}
-                    className={`picker-item ${lang.id === currentLangId ? "active" : ""}`}
-                    onClick={() => {
-                      if (activeFile) onLanguageChange(activeFile.id, lang.id);
-                      setShowLangPicker(false);
-                    }}
-                  >
-                    <span className="lang-name">{lang.name}</span>
-                    <span className="lang-ext">{lang.ext}</span>
-                  </button>
-                ))}
-              </div>
-            </div>
-          )}
-        </div>
-
-        {/* LSP 状态 */}
-        {activeFile && <LSPStatus currentLanguage={activeFile.language} />}
-
+            {/* LSP 状态 */}
+            {activeFile && <LSPStatus currentLanguage={activeFile.language} />}
+          </>
+        )}
         {aiBusy && (
           <span className="status-item status-ai" title="AI 正在生成回复">
             <span className="status-dot status-dot--accent" />

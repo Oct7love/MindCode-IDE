@@ -496,7 +496,11 @@ ${diffSummary.slice(0, 3000)}`;
             disabled={committing || reviewing || !commitMessage.trim() || nothingStaged}
             title={nothingStaged ? "没有暂存的更改" : "提交暂存的更改"}
           >
-            {committing ? "提交中…" : "提交"}
+            {committing
+              ? "提交中…"
+              : nothingStaged
+                ? "提交"
+                : "提交 (" + stagedFiles.length + " 个已暂存)"}
           </button>
         </div>
         {opError && (

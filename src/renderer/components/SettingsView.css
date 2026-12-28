@@ -1,38 +1,82 @@
-/* 设置面板（侧栏）。开关、输入框的外观来自 controls.css */
-.settings-view {
-  display: flex;
-  flex-direction: column;
-  height: 100%;
-  min-width: 0;
-  color: var(--mc-text-primary);
+/* 由实际编辑区宽度决定分类是否能独占一列。 */
+.editor-content[hidden] {
+  display: none;
 }
-
-.settings-search {
-  flex-shrink: 0;
-  height: 26px;
-  margin: var(--mc-space-2) var(--mc-space-3);
-  padding: 0 var(--mc-space-2);
-  font-size: var(--mc-fs-sm);
-}
-
-.settings-cats {
-  flex-shrink: 0;
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--mc-space-1);
-  padding: 0 var(--mc-space-3) var(--mc-space-2);
-}
-
-.settings-list {
+.settings-tab-page {
   flex: 1;
   min-height: 0;
-  overflow-y: auto;
-  padding: 0 var(--mc-space-3) var(--mc-space-3);
+  container-type: inline-size;
 }
-
+.settings-view {
+  color: var(--mc-text-primary);
+  display: grid;
+  grid-template-columns: 136px minmax(0, 680px);
+  grid-template-rows: auto auto minmax(0, 1fr);
+  height: 100%;
+  justify-content: center;
+  column-gap: var(--mc-space-6);
+  row-gap: var(--mc-space-4);
+  padding: var(--mc-space-6) var(--mc-space-5) 0;
+}
+.settings-view h1 {
+  grid-column: 1/-1;
+  font-size: 20px;
+  font-weight: 600;
+  margin: 0;
+}
+.settings-search {
+  grid-column: 1/-1;
+  width: 100%;
+  min-width: 0;
+  height: 32px;
+  padding: 0 var(--mc-space-3);
+  font-size: var(--mc-fs-base);
+}
+.settings-cats {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mc-space-1);
+  overflow: auto;
+}
+.settings-cats .mc-filter {
+  justify-content: flex-start;
+  text-align: left;
+  min-height: 28px;
+  padding-inline: var(--mc-space-3);
+}
+.settings-list {
+  min-height: 0;
+  overflow-y: auto;
+  padding: 0 var(--mc-space-3) var(--mc-space-5) 0;
+}
 .settings-item {
-  padding: var(--mc-space-2) 0 var(--mc-space-3);
+  padding: var(--mc-space-3) 0;
   border-bottom: 1px solid var(--mc-border-subtle);
+}
+.settings-item:first-child {
+  padding-top: 0;
+}
+@container (max-width:600px) {
+  .settings-view {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto auto auto minmax(0, 1fr);
+    padding: var(--mc-space-4) var(--mc-space-4) 0;
+    gap: var(--mc-space-3);
+  }
+  .settings-cats {
+    flex-direction: row;
+    flex-wrap: wrap;
+  }
+}
+@media (max-width: 900px) {
+  .settings-view {
+    grid-template-columns: minmax(0, 680px);
+    grid-template-rows: auto auto auto minmax(0, 1fr);
+  }
+  .settings-cats {
+    flex-direction: row;
+    flex-wrap: wrap;
+  }
 }
 
 .settings-item:last-child {

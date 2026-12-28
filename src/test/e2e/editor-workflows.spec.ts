@@ -54,6 +54,9 @@ test("工作区索引、TSX、设置、文件编码和 Git 放弃更改", async 
     await page.getByRole("switch", { name: "小地图" }).click();
     await page.getByRole("switch", { name: "自动索引" }).click();
     await page.getByRole("switch", { name: "自动审查" }).click();
+    await expect(page.getByTestId("tree-node-App.tsx")).toBeVisible();
+    await page.getByTestId("editor-tab-App.tsx").click();
+    await expect(page.getByTestId("editor-tab-设置")).toBeVisible();
     await expect(page.locator(".view-lines")).toHaveCSS("font-size", "20px");
     await expect(page.locator(".line-numbers")).toHaveCount(0);
     await expect(page.getByRole("button", { name: /更改缩进设置/ })).toContainText("4");
@@ -170,6 +173,125 @@ test("本地审查的一键修复同步更新工作树和暂存区", async () =>
       .poll(() => execFileSync("git", ["show", ":review.js"], { cwd: workspace, encoding: "utf8" }))
       .toBe("const count = 1;\n");
     expect(readFileSync(file, "utf8")).toBe("const count = 1;\n");
+  } finally {
+    await closeApp(app);
+    rmSync(workspace, { force: true, recursive: true });
+    rmSync(profile, { force: true, recursive: true });
+  }
+});
+
+test("欢迎页与 AI 抽屉、设置标签、输入法组合态和键盘焦点", async () => {
+  test.setTimeout(45000);
+  const workspace = mkdtempSync(join(tmpdir(), "mindcode-layout-"));
+  const profile = mkdtempSync(join(tmpdir(), "mindcode-profile-"));
+  const file = join(workspace, "demo.ts");
+  writeFileSync(file, "const demo = 1;");
+  const branch = "feature/" + "long-name-".repeat(10) + "done";
+  execFileSync("git", ["init", "-q", "-b", branch], { cwd: workspace });
+  const { app, page } = await launchApp(profile);
+  const mod = process.platform === "darwin" ? "Meta" : "Control";
+  const size = async (width: number): Promise<void> => {
+    const win = await app.browserWindow(page);
+    await win.evaluate((w, n) => w.setContentSize(n, 700), width);
+    await expect.poll(() => page.evaluate(() => window.innerWidth)).toBe(width);
+  };
+  const composing = {
+    key: "Enter",
+    code: "Enter",
+    isComposing: true,
+    bubbles: true,
+    cancelable: true,
+  };
+  try {
+    page.setDefaultTimeout(6000);
+    await size(1240);
+    await expect(page.locator(".sidebar")).not.toBeVisible();
+    await expect(page.getByTestId("composer-context")).toHaveCount(0);
+    const input = page.getByPlaceholder("问点什么…");
+    await expect(input).toBeVisible();
+    await input.fill("输入法测试@");
+    await input.dispatchEvent("keydown", composing);
+    await expect(input).toHaveValue("输入法测试@");
+    await page.getByTestId("activity-explorer").click();
+    await expect(page.locator(".sidebar")).toBeVisible();
+    await page.evaluate((root) => localStorage.setItem("mindcode.workspace", root), workspace);
+    await page.reload();
+    await page.getByTestId("tree-node-demo.ts").click();
+    await expect(page.locator(".view-lines")).toContainText("demo");
+    await expect(page.getByTestId("composer-context")).toBeVisible();
+    await page.locator(".view-lines").click();
+    await page.keyboard.press("End");
+    await page.keyboard.insertText(" // draft");
+    await page.getByTestId("activity-settings").click();
+    await page.getByTestId("activity-settings").click();
+    await expect(page.getByTestId("editor-tab-设置")).toHaveCount(1);
+    await expect(page.getByTestId("tree-node-demo.ts")).toBeVisible();
+    await page.keyboard.press(mod + "+s");
+    expect(readFileSync(file, "utf8")).toBe("const demo = 1;");
+    await page.getByTestId("editor-tab-close-设置").click();
+    await expect(page.locator(".view-lines")).toContainText("draft");
+    await page.locator(".view-lines").click();
+    await page.keyboard.press(mod + "+z");
+    await expect(page.locator(".view-lines")).not.toContainText("draft");
+    await page.getByTestId("activity-search").click();
+    await page.locator(".search-replace-toggle").click();
+    for (const field of ["在文件中搜索", "替换为"]) {
+      const search = page.getByPlaceholder(field, { exact: true });
+      await search.fill("拼音测试");
+      await search.dispatchEvent("keydown", composing);
+      await expect(search).toHaveValue("拼音测试");
+    }
+    expect(readFileSync(file, "utf8")).toBe("const demo = 1;");
+    await page.getByTestId("activity-explorer").click();
+    await page.getByTestId("explorer-new-file").click();
+    const name = page.locator(".dialog-input");
+    await name.fill("新建.ts");
+    await name.dispatchEvent("keydown", composing);
+    await expect(name).toBeVisible();
+    await page.keyboard.press("Escape");
+    await page.getByTestId("tree-node-demo.ts").click({ button: "right" });
+    await page.locator(".file-menu-item").filter({ hasText: "删除" }).click();
+    await expect(page.getByRole("button", { name: "取消", exact: true })).toBeFocused();
+    await page.keyboard.press("Shift+Tab");
+    await expect(page.locator(".dialog :focus")).toHaveCount(1);
+    await page.keyboard.press("Escape");
+    for (const key of ["+p", "+Shift+P"]) {
+      await page.keyboard.press(mod + key);
+      const palette = page.getByTestId("command-palette");
+      await expect(palette).toBeVisible();
+      await page.keyboard.press("Tab");
+      await expect(palette.locator("input")).toBeFocused();
+      await page.keyboard.press("Escape");
+      await expect(palette).toHaveCount(0);
+    }
+    await size(800);
+    await expect(page.locator(".ai-panel")).not.toBeVisible();
+    await expect(page.locator(".sidebar")).not.toBeVisible();
+    const width = async (): Promise<number> =>
+      page.getByTestId("editor-area").evaluate((e) => e.clientWidth);
+    await expect.poll(width).toBeGreaterThanOrEqual(700);
+    const before = await width();
+    await page.getByTestId("titlebar-toggle-ai").click();
+    await expect(page.locator(".ai-drawer")).toBeVisible();
+    expect(await width()).toBe(before);
+    await page.keyboard.press("Escape");
+    await expect(page.locator(".ai-drawer")).not.toBeVisible();
+    const longName = page.locator(".status-branch > span");
+    await expect(longName).toHaveText(branch);
+    expect(
+      await longName.evaluate(
+        (e) => e.scrollWidth > e.clientWidth && getComputedStyle(e).textOverflow === "ellipsis",
+      ),
+    ).toBe(true);
+    await page.getByRole("button", { name: /选择文件编码/ }).click();
+    await expect(page.getByRole("status").filter({ hasText: "下次保存时" })).toBeVisible();
+    await page.getByRole("button", { name: "通过编码重新打开" }).click();
+    await expect(page.getByText("仅改变当前读取方式，不修改磁盘文件")).toBeVisible();
+    await page.keyboard.press("Escape");
+    await page.getByTitle("更改缩进设置").click();
+    await expect(page.locator(".indent-picker")).toBeVisible();
+    await page.getByTitle("更改语言模式").click();
+    await expect(page.locator(".lang-ext").first()).toBeVisible();
   } finally {
     await closeApp(app);
     rmSync(workspace, { force: true, recursive: true });

@@ -103,14 +103,18 @@ describe("App 窄窗口下的面板", () => {
     setWidth(originalWidth);
   });
 
-  it("被自动让出的资源管理器仍在页面里，只是不显示；AI 面板照常显示", async () => {
+  it("800px 无项目时默认隐藏两翼，仍可打开 AI 抽屉", async () => {
     render(<App />);
     await act(async () => {
       await Promise.resolve();
     });
     const sidebar = document.querySelector<HTMLElement>(".sidebar");
-    expect(sidebar).not.toBeNull();
-    expect(sidebar?.hidden).toBe(true);
+    expect(sidebar).toBeNull();
+    expect(document.querySelector(".ai-drawer")).toHaveAttribute("hidden");
+    await act(async () => {
+      await menuHandler()("menu:toggleAI");
+    });
+    expect(document.querySelector(".ai-drawer")).not.toHaveAttribute("hidden");
     expect(document.querySelector(".ai-panel")).not.toBeNull();
     expect(document.querySelector(".sidebar-resizer")).toBeNull();
   });

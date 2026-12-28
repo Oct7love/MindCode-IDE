@@ -22,6 +22,7 @@ interface TitleBarProps {
   sidebarVisible: boolean;
   bottomPanelVisible: boolean;
   aiVisible: boolean;
+  aiBusy?: boolean;
   onToggleSidebar: () => void;
   onToggleBottomPanel: () => void;
   onToggleAI: () => void;
@@ -85,6 +86,7 @@ export const TitleBar: React.FC<TitleBarProps> = ({
   sidebarVisible,
   bottomPanelVisible,
   aiVisible,
+  aiBusy,
   onToggleSidebar,
   onToggleBottomPanel,
   onToggleAI,
@@ -171,11 +173,12 @@ export const TitleBar: React.FC<TitleBarProps> = ({
           className="titlebar-button titlebar-button--ai"
           data-testid="titlebar-toggle-ai"
           title={`切换 AI 面板 (${formatShortcut("Mod+L", platform)})`}
-          aria-label="切换 AI 面板"
+          aria-label={aiBusy && !aiVisible ? "切换 AI 面板，正在生成" : "切换 AI 面板"}
           aria-pressed={aiVisible}
           onClick={onToggleAI}
         >
           <McIcons.PanelRight size={16} />
+          {aiBusy && !aiVisible && <span className="titlebar-task-dot" aria-hidden="true" />}
         </button>
         {!isMac && <WindowControls />}
       </div>

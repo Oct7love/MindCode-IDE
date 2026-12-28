@@ -193,7 +193,8 @@ export function createMcTokens(
   const editor = designTokens["--color-bg-base"];
   const chrome = designTokens["--color-bg-surface"];
   const raised = designTokens["--color-bg-elevated"];
-  const accent = designTokens["--color-accent-primary"];
+  const originalAccent = designTokens["--color-accent-primary"];
+  const accent = type === "hc" ? legible(originalAccent, [chrome, editor], 7) : originalAccent;
   // 墨色按底色的明暗取，而不是按主题类型：高对比浅色主题的类型是 "hc"，底色却是白的
   const lightSurface = HEX.test(editor) ? relativeLuminance(editor) > 0.5 : type === "light";
   const ink = lightSurface ? "0, 0, 0" : "255, 255, 255";
@@ -233,7 +234,7 @@ export function createMcTokens(
       [editor],
       LEVEL_STEP * contrastRatio(lower, editor),
     );
-  const muted = legible(designTokens["--color-text-tertiary"], surfaces);
+  const muted = legible(designTokens["--color-text-tertiary"], surfaces, type === "hc" ? 7 : 4.5);
   const secondary = above(muted, "--color-text-secondary");
   const primary = above(secondary, "--color-text-primary");
   // 状态色除了各层底色，还会落在自己的浅底上，以及文件树的选中行上

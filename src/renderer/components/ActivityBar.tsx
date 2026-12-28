@@ -5,7 +5,7 @@ import "./ActivityBar.css";
 export type SidebarTab = "files" | "search" | "git" | "ext" | "settings";
 
 interface ActivityBarProps {
-  tab: SidebarTab;
+  tab: SidebarTab | null;
   onTabChange: (tab: SidebarTab) => void;
   /** 有改动的文件数；大于 0 时在源代码管理按钮上显示角标 */
   gitChangeCount?: number;

@@ -80,11 +80,12 @@
 
 .git-commit-actions {
   display: flex;
+  flex-wrap: wrap;
   gap: var(--mc-space-1-5);
 }
 
 .git-commit-actions > .mc-button--primary {
-  flex: 1;
+  flex: 1 0 auto;
 }
 
 .git-error {
@@ -104,6 +105,8 @@
 /* 分组 */
 .git-section-header {
   display: flex;
+  border-top: 1px solid var(--mc-border-default);
+  background: var(--mc-bg-hover);
   align-items: center;
   gap: var(--mc-space-1-5);
   height: 26px;
@@ -111,7 +114,7 @@
 }
 
 .git-section-title {
-  color: var(--mc-text-muted);
+  color: var(--mc-text-secondary);
   font-size: var(--mc-fs-xs);
   font-weight: 600;
 }

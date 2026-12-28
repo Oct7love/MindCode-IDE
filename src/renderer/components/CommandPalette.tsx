@@ -162,6 +162,10 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
   const handleKeyDown = (e: React.KeyboardEvent): void => {
     if (isImeKey(e)) return;
     switch (e.key) {
+      case "Tab":
+        // 列表项通过方向键选择，输入框是浮层唯一的 Tab 停靠点。
+        e.preventDefault();
+        break;
       case "ArrowDown":
         e.preventDefault();
         setSelectedIndex((i) => Math.min(i + 1, count - 1));
@@ -175,6 +179,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
         activate(selectedIndex);
         break;
       case "Escape":
+        e.preventDefault();
         onClose();
         break;
     }

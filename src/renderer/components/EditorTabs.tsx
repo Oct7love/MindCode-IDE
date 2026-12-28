@@ -10,6 +10,7 @@ interface EditorFile {
   isDirty?: boolean;
   isPreview?: boolean;
   originalPath?: string;
+  isSettings?: boolean;
 }
 
 interface EditorTabsProps {
@@ -60,12 +61,17 @@ export const EditorTabs: React.FC<EditorTabsProps> = ({
               data-dirty={file.isDirty ? "true" : "false"}
               onClick={() => onSwitchFile(file.id)}
               onKeyDown={(e) => {
-                if (e.key === "Enter" || e.key === " ") onSwitchFile(file.id);
+                if (e.target === e.currentTarget && (e.key === "Enter" || e.key === " "))
+                  onSwitchFile(file.id);
               }}
               title={file.isPreview ? `预览：${file.originalPath || file.path}` : file.path}
             >
               <span className="tab-icon">
-                <FileTypeIcon name={file.name} plain={file.isPreview} />
+                {file.isSettings ? (
+                  <McIcons.Settings size={14} />
+                ) : (
+                  <FileTypeIcon name={file.name} plain={file.isPreview} />
+                )}
               </span>
               <span className="tab-label">{file.name}</span>
               <span className="tab-trailing">

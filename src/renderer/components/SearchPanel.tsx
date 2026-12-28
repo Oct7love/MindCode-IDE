@@ -296,7 +296,8 @@ export const SearchPanel: React.FC<Props> = ({ workspacePath, onOpenFile }) => {
               aria-label="在文件中搜索"
               onChange={(e) => onChange(e.target.value)}
               onKeyDown={(e) => {
-                if (e.key === "Enter" && !e.nativeEvent.isComposing) searchNow();
+                if (e.key === "Enter" && !e.nativeEvent.isComposing && e.keyCode !== 229)
+                  searchNow();
               }}
             />
             <button

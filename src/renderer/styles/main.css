@@ -170,6 +170,7 @@ body {
  * ============================================ */
 
 .main-layout {
+  position: relative;
   display: flex;
   flex: 1;
   overflow: hidden;
@@ -328,4 +329,24 @@ body {
 .ai-panel-wrap[hidden],
 .sidebar[hidden] {
   display: none;
+}
+
+.ai-panel-wrap.ai-drawer {
+  position: absolute;
+  inset: 0 0 0 auto;
+  z-index: 30;
+  background: var(--mc-bg-sidebar);
+  box-shadow: var(--mc-shadow-overlay);
+}
+.titlebar-button--ai {
+  position: relative;
+}
+.titlebar-task-dot {
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--mc-accent);
 }

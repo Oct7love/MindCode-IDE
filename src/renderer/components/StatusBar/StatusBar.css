@@ -280,3 +280,13 @@ button.encoding-picker-item:focus-visible {
   outline-offset: -1px;
   box-shadow: none;
 }
+
+.encoding-picker-dropdown {
+  width: 264px;
+}
+.encoding-hint {
+  font-size: var(--mc-fs-xs);
+  color: var(--mc-text-secondary);
+  line-height: 1.5;
+  padding: var(--mc-space-1) var(--mc-space-2) var(--mc-space-2);
+}

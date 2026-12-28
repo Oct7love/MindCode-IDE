@@ -50,7 +50,7 @@ import { useEditorFiles } from "./hooks/useEditorFiles";
 import { useEditorSettings } from "./stores/useEditorSettings";
 import { useEditorAutoSave } from "./hooks/useEditorAutoSave";
 import { useExternalFileGuard } from "./hooks/useExternalFileGuard";
-import { useFileStore } from "./stores";
+import { useAIStore, useFileStore } from "./stores";
 import { usePanelLayout } from "./hooks/usePanelLayout";
 import { requestGitRefresh, useGitStatus } from "./hooks/useGitStatus";
 import { useFileOperations } from "./hooks/useFileOperations";
@@ -62,6 +62,8 @@ const SIDEBAR_TITLES: Record<SidebarTab, string> = {
   ext: "扩展",
   settings: "设置",
 };
+
+const SETTINGS_TAB = { id: "mindcode:settings", name: "设置", path: "设置", isSettings: true };
 
 // ==================== App ====================
 const App: React.FC = () => {
@@ -77,7 +79,28 @@ const App: React.FC = () => {
     window.addEventListener("beforeunload", blockUnloadIfUnsaved);
     return () => window.removeEventListener("beforeunload", blockUnloadIfUnsaved);
   }, []);
-  const layout = usePanelLayout();
+  const layout = usePanelLayout(workspace.workspaceRoot);
+  const aiBusy = useAIStore((state) => state.isLoading);
+  // 设置不进入文件列表。打开时清空活动文件，避免保存、编码和 AI 引用误操作后台文件。
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const settingsActive = settingsOpen && !editor.activeFileId;
+  const previousFile = useRef<string | null>(null);
+  const openSettings = useCallback((): void => {
+    const store = useFileStore.getState();
+    if (store.activeFileId) previousFile.current = store.activeFileId;
+    store.setActiveFile(null);
+    setSettingsOpen(true);
+  }, []);
+  const closeSettings = useCallback((): void => {
+    setSettingsOpen(false);
+    const store = useFileStore.getState();
+    if (!store.activeFileId)
+      store.setActiveFile(
+        store.openFiles.find((file) => file.id === previousFile.current)?.id ??
+          store.openFiles.at(-1)?.id ??
+          null,
+      );
+  }, []);
   const git = useGitStatus(workspace.workspaceRoot);
   const fileOps = useFileOperations(
     workspace.refreshFileTree,
@@ -88,6 +111,20 @@ const App: React.FC = () => {
 
   const { zoomPercent } = useZoom();
   const [tab, setTab] = useState<SidebarTab>("files");
+  useEffect(() => {
+    setTab("files");
+  }, [workspace.workspaceRoot]);
+  const { aiDrawer, aiVisible, setShowAI } = layout;
+  useEffect(() => {
+    if (!aiDrawer || !aiVisible) return;
+    requestAIInputFocus();
+    const dismiss = (e: PointerEvent): void => {
+      if (e.target instanceof Element && e.target.closest(".editor-area, .sidebar, .activitybar"))
+        setShowAI(false);
+    };
+    window.addEventListener("pointerdown", dismiss);
+    return () => window.removeEventListener("pointerdown", dismiss);
+  }, [aiDrawer, aiVisible, setShowAI]);
   const [cursorPosition, setCursorPosition] = useState({ line: 1, column: 1 });
   const [showCommandPalette, setShowCommandPalette] = useState(false);
   const [commandPaletteMode, setCommandPaletteMode] = useState<CommandPaletteMode>("files");
@@ -97,7 +134,6 @@ const App: React.FC = () => {
   // --- Stable refs for IPC/keyboard callbacks (避免闭包过期) ---
   const openFileRef = useRef(editor.openFile);
   const saveFileRef = useRef(editor.saveFile);
-  const closeFileRef = useRef(editor.closeFile);
   const activeFileRef = useRef(editor.activeFile);
   const activeFileIdRef = useRef(editor.activeFileId);
   const editorRefCurrent = useRef(editor.editorRef);
@@ -114,12 +150,10 @@ const App: React.FC = () => {
   useEffect(() => {
     openFileRef.current = editor.openFile;
     saveFileRef.current = editor.saveFile;
-    closeFileRef.current = editor.closeFile;
     activeFileRef.current = editor.activeFile;
-    activeFileIdRef.current = editor.activeFileId;
+    activeFileIdRef.current = settingsActive ? SETTINGS_TAB.id : editor.activeFileId;
     editorRefCurrent.current = editor.editorRef;
     layoutRef.current = layout;
-    setTabRef.current = setTab;
     editorRef.current = editor;
     workspaceRef.current = workspace;
     showCommandPaletteRef.current = showCommandPalette;
@@ -130,14 +164,18 @@ const App: React.FC = () => {
   });
 
   // 关闭文件（带未保存保护）：dirty 文件需用户确认后才丢弃，避免静默丢失内容。
-  const requestCloseFile = useCallback((id: string) => {
-    const ed = editorRef.current;
-    const result = ed.closeFile(id);
-    if (result.requiresConfirm) {
-      const discard = window.confirm("该文件有未保存的更改，关闭将丢弃这些更改。确定关闭吗？");
-      if (discard) ed.closeFile(id, { force: true });
-    }
-  }, []);
+  const requestCloseFile = useCallback(
+    (id: string) => {
+      if (id === SETTINGS_TAB.id) return closeSettings();
+      const ed = editorRef.current;
+      const result = ed.closeFile(id);
+      if (result.requiresConfirm) {
+        const discard = window.confirm("该文件有未保存的更改，关闭将丢弃这些更改。确定关闭吗？");
+        if (discard) ed.closeFile(id, { force: true });
+      }
+    },
+    [closeSettings],
+  );
   const requestCloseFileRef = useRef(requestCloseFile);
   requestCloseFileRef.current = requestCloseFile;
 
@@ -228,7 +266,7 @@ const App: React.FC = () => {
         setShowCommandPaletteRef.current(true);
         return;
       }
-      if (ctrl && e.shiftKey && e.key === "P") {
+      if (ctrl && e.shiftKey && e.key.toLowerCase() === "p") {
         e.preventDefault();
         setCommandPaletteModeRef.current("commands");
         setShowCommandPaletteRef.current(true);
@@ -242,8 +280,7 @@ const App: React.FC = () => {
       }
       if (ctrl && e.key === ",") {
         e.preventDefault();
-        setTabRef.current("settings");
-        ly.setSidebarCollapsed(false);
+        openSettings();
         return;
       }
       if (ctrl && e.key === "l") {
@@ -264,7 +301,7 @@ const App: React.FC = () => {
       }
       if (ctrl && e.key === "w") {
         e.preventDefault();
-        if (activeFileIdRef.current) closeFileRef.current(activeFileIdRef.current);
+        if (activeFileIdRef.current) requestCloseFileRef.current(activeFileIdRef.current);
         return;
       }
       if (ctrl && e.shiftKey && (e.key === "s" || e.key === "S")) {
@@ -301,7 +338,7 @@ const App: React.FC = () => {
         ly.setShowDiffPanel((prev: boolean) => !prev);
         return;
       }
-      if (e.key === "Escape") {
+      if (e.key === "Escape" && !e.defaultPrevented && !e.isComposing) {
         if (ly.showDiffPanel) {
           e.preventDefault();
           ly.closeDiffPanel();
@@ -310,6 +347,18 @@ const App: React.FC = () => {
         if (showCommandPaletteRef.current) {
           e.preventDefault();
           setShowCommandPaletteRef.current(false);
+        } else if (
+          ly.aiDrawer &&
+          ly.aiVisible &&
+          !useAIStore.getState().isLoading &&
+          !Array.from(
+            document.querySelectorAll<HTMLElement>(
+              '[role="dialog"],[role="menu"],[role="listbox"],.context-picker',
+            ),
+          ).some((el) => !el.closest(".monaco-editor") && el.getClientRects().length > 0)
+        ) {
+          ly.setShowAI(false);
+          document.querySelector<HTMLButtonElement>('[data-testid="titlebar-toggle-ai"]')?.focus();
         }
         return;
       }
@@ -317,16 +366,17 @@ const App: React.FC = () => {
 
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, []); // 所有引用通过 ref 访问，无需额外依赖
+  }, [openSettings]);
 
   // 切到某个侧栏页签并确保侧栏显示出来（窄窗口下侧栏可能被自动让出）
   const { openSidebar } = layout;
   const showTab = useCallback(
     (next: SidebarTab): void => {
+      if (next === "settings") return openSettings();
       setTab(next);
       openSidebar();
     },
-    [openSidebar],
+    [openSidebar, openSettings],
   );
 
   // --- Command list ---
@@ -353,7 +403,7 @@ const App: React.FC = () => {
         label: "关闭文件",
         keybinding: "Mod+W",
         handler: () => {
-          if (editor.activeFileId) requestCloseFile(editor.activeFileId);
+          if (activeFileIdRef.current) requestCloseFileRef.current(activeFileIdRef.current);
         },
       },
       {
@@ -379,6 +429,7 @@ const App: React.FC = () => {
       },
       { id: "view.explorer", label: "显示资源管理器", handler: () => showTab("files") },
       { id: "view.search", label: "显示搜索", handler: () => showTab("search") },
+      { id: "view.settings", label: "打开设置", keybinding: "Mod+,", handler: openSettings },
       { id: "view.git", label: "显示源代码管理", handler: () => showTab("git") },
       { id: "view.extensions", label: "显示扩展", handler: () => showTab("ext") },
       {
@@ -479,7 +530,11 @@ const App: React.FC = () => {
   );
 
   // --- Render ---
-  const { activeFile, openFiles } = editor;
+  const { openFiles } = editor;
+  // 保留 Monaco 实例及各文件撤销栈，不把后台文件暴露给状态栏或文件操作。
+  const activeFile = settingsActive
+    ? openFiles.find((file) => file.id === previousFile.current)
+    : editor.activeFile;
 
   // 打开文件并定位到某一行（点击“问题”里的条目）
   const [reveal, setReveal] = useState<{
@@ -516,6 +571,7 @@ const App: React.FC = () => {
         sidebarVisible={layout.explorerVisible}
         bottomPanelVisible={layout.showBottomPanel}
         aiVisible={layout.aiVisible}
+        aiBusy={aiBusy}
         onToggleSidebar={layout.toggleSidebar}
         onToggleBottomPanel={() => layout.setShowBottomPanel((prev) => !prev)}
         onToggleAI={layout.toggleAI}
@@ -527,7 +583,11 @@ const App: React.FC = () => {
 
       <div className="main-layout">
         {/* Activity Bar */}
-        <ActivityBar gitChangeCount={git.changed} tab={tab} onTabChange={showTab} />
+        <ActivityBar
+          gitChangeCount={git.changed}
+          tab={layout.explorerVisible ? tab : null}
+          onTabChange={showTab}
+        />
 
         {/* Sidebar */}
         {layout.explorerMounted && (
@@ -570,7 +630,6 @@ const App: React.FC = () => {
                 <SearchPanel workspacePath={workspace.workspaceRoot} onOpenFile={openFileAt} />
               )}
               {tab === "ext" && <ExtensionsPanel />}
-              {tab === "settings" && <SettingsView workspacePath={workspace.workspaceRoot} />}
             </div>
             {fileOps.isDragging && (
               <div className="drop-zone-overlay">
@@ -594,16 +653,27 @@ const App: React.FC = () => {
         {/* Editor Area */}
         <div className="editor-area" data-testid="editor-area">
           <EditorTabs
-            openFiles={openFiles}
-            activeFileId={editor.activeFileId}
-            onSwitchFile={editor.switchFile}
+            openFiles={settingsOpen ? [...openFiles, SETTINGS_TAB] : openFiles}
+            activeFileId={settingsActive ? SETTINGS_TAB.id : editor.activeFileId}
+            onSwitchFile={(id) => (id === SETTINGS_TAB.id ? openSettings() : editor.switchFile(id))}
             onCloseFile={requestCloseFile}
           />
-          {activeFile && (
+          {activeFile && !settingsActive && (
             <EditorBreadcrumb filePath={activeFile.path} workspaceRoot={workspace.workspaceRoot} />
           )}
 
+          {settingsOpen && (
+            <div
+              className="settings-tab-page"
+              hidden={!settingsActive}
+              role="tabpanel"
+              aria-label="设置"
+            >
+              <SettingsView workspacePath={workspace.workspaceRoot} />
+            </div>
+          )}
           <div
+            hidden={settingsActive}
             className="editor-content"
             style={{
               flex: layout.showBottomPanel
@@ -713,28 +783,32 @@ const App: React.FC = () => {
           )}
         </div>
 
-        {/* AI Panel */}
-        {layout.aiMounted && (
-          <div className="ai-panel-wrap" hidden={!layout.aiVisible}>
+        {/* 保持挂载，收起抽屉不会取消任务或清空输入。 */}
+        <div
+          className={layout.aiDrawer ? "ai-panel-wrap ai-drawer" : "ai-panel-wrap"}
+          hidden={!layout.aiVisible}
+        >
+          {!layout.aiDrawer && (
             <div
               className={`ai-panel-resizer${layout.isResizingAI ? " resizing" : ""}`}
               onMouseDown={layout.handleAIResizeStart}
             />
-            <AIPanelErrorBoundary>
-              <AIPanel
-                onClose={() => layout.setShowAI(false)}
-                width={layout.aiPanelWidth}
-                isResizing={layout.isResizingAI}
-              />
-            </AIPanelErrorBoundary>
-          </div>
-        )}
+          )}
+          <AIPanelErrorBoundary>
+            <AIPanel
+              onClose={() => layout.setShowAI(false)}
+              width={layout.aiPanelWidth}
+              isResizing={layout.isResizingAI}
+            />
+          </AIPanelErrorBoundary>
+        </div>
       </div>
 
       {/* Status Bar */}
       <StatusBar
         git={git}
-        activeFile={activeFile}
+        activeFile={editor.activeFile}
+        settingsActive={settingsActive}
         zoomPercent={zoomPercent}
         cursorPosition={cursorPosition}
         onLanguageChange={(id, lang) => editor.setFileLanguage(id, lang)}

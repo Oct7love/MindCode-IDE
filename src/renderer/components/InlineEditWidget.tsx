@@ -158,6 +158,16 @@ export const InlineEditWidget: React.FC<InlineEditWidgetProps> = ({
     } else if (e.key === "Tab" && !e.shiftKey && changed) {
       e.preventDefault();
       accept();
+    } else if (e.key === "Tab") {
+      const targets = Array.from(
+        rootRef.current?.querySelectorAll<HTMLElement>(
+          "textarea:not(:disabled),button:not(:disabled)",
+        ) ?? [],
+      );
+      if (!targets.length) return;
+      e.preventDefault();
+      const current = targets.indexOf(document.activeElement as HTMLElement);
+      targets[(current + (e.shiftKey ? -1 : 1) + targets.length) % targets.length].focus();
     }
   };
 

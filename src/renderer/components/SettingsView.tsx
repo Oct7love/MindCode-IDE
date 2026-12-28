@@ -159,6 +159,7 @@ export const SettingsView: React.FC<{ workspacePath?: string | null }> = () => {
 
   return (
     <div className="settings-view">
+      <h1>设置</h1>
       <input
         type="search"
         className="settings-search"

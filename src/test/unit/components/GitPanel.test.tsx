@@ -98,7 +98,7 @@ describe("GitPanel", () => {
   it("“本地审查”和“提交”是并排的两个按钮；只有“提交”是主按钮", async () => {
     await renderPanel();
     const reviewButton = screen.getByRole("button", { name: "本地审查" });
-    const commit = screen.getByRole("button", { name: "提交" });
+    const commit = screen.getByRole("button", { name: /^提交(?: \(\d+ 个已暂存\))?$/ });
     expect(reviewButton.parentElement).toBe(commit.parentElement);
     expect(reviewButton.classList.contains("mc-button--primary")).toBe(false);
     expect(commit.classList.contains("mc-button--primary")).toBe(true);
@@ -106,7 +106,9 @@ describe("GitPanel", () => {
 
   it("没有提交说明时“提交”停用；填了以后提交，清空输入并通知刷新", async () => {
     await renderPanel();
-    const commit = screen.getByRole("button", { name: "提交" }) as HTMLButtonElement;
+    const commit = screen.getByRole("button", {
+      name: /^提交(?: \(\d+ 个已暂存\))?$/,
+    }) as HTMLButtonElement;
     expect(commit.disabled).toBe(true);
     const input = screen.getByPlaceholderText("提交说明") as HTMLTextAreaElement;
     fireEvent.change(input, { target: { value: "修复登录" } });
@@ -131,7 +133,10 @@ describe("GitPanel", () => {
     git.status.mockResolvedValue(ok([CHANGED]));
     await renderPanel();
     fireEvent.change(screen.getByPlaceholderText("提交说明"), { target: { value: "x" } });
-    expect((screen.getByRole("button", { name: "提交" }) as HTMLButtonElement).disabled).toBe(true);
+    expect(
+      (screen.getByRole("button", { name: /^提交(?: \(\d+ 个已暂存\))?$/ }) as HTMLButtonElement)
+        .disabled,
+    ).toBe(true);
     expect((screen.getByRole("button", { name: "本地审查" }) as HTMLButtonElement).disabled).toBe(
       true,
     );
@@ -172,15 +177,15 @@ describe("GitPanel", () => {
     const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
     await renderPanel();
     fireEvent.change(screen.getByLabelText("提交说明"), { target: { value: "test" } });
-    fireEvent.click(screen.getByRole("button", { name: "提交" }));
+    fireEvent.click(screen.getByRole("button", { name: /^提交(?: \(\d+ 个已暂存\))?$/ }));
     await waitFor(() => expect(confirm).toHaveBeenCalled());
     expect(git.commit).not.toHaveBeenCalled();
     review.reviewStagedFiles.mockRejectedValueOnce(new Error("无法读取差异"));
-    fireEvent.click(screen.getByRole("button", { name: "提交" }));
+    fireEvent.click(screen.getByRole("button", { name: /^提交(?: \(\d+ 个已暂存\))?$/ }));
     await screen.findByText(/无法读取差异/);
     expect(git.commit).not.toHaveBeenCalled();
     confirm.mockReturnValue(true);
-    fireEvent.click(screen.getByRole("button", { name: "提交" }));
+    fireEvent.click(screen.getByRole("button", { name: /^提交(?: \(\d+ 个已暂存\))?$/ }));
     await waitFor(() => expect(git.commit).toHaveBeenCalledTimes(1));
   });
 
