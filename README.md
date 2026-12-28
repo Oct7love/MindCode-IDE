@@ -17,7 +17,7 @@
 - 🐛 **完整调试器** - 断点/变量/调用栈/单步执行 ✨ **NEW**
 
 ### AI 能力（开发中）
-- 💬 多模型对话 (Claude/GPT/Gemini/DeepSeek/GLM/Codesuc) - **7个模型**
+- 💬 多模型对话（Claude、GPT、DeepSeek、Gemini），内置 **14 个模型**
 - ✨ 智能代码补全 (Ghost Text) - 多级缓存+预取+<100ms响应
 - 🔧 代码解释/修复/重构
 - 🤖 Agent 工具调用 + 自主执行
@@ -66,9 +66,9 @@ npm run build
 
 ## 🔑 配置 AI 密钥（本地）
 
-启动后打开 **设置 → 供应商 → 添加供应商**，选择 Anthropic 官方、OpenAI 官方或中转站，填写 API Key 并勾选模型。中转站可选 Anthropic 或 OpenAI 格式，远程地址须使用 HTTPS，本机回环地址支持 HTTP。可以手动填写模型 ID，也可以主动获取列表。测试连接只读取模型清单，无法验证对话权限。
+启动后打开 **设置 → 供应商 → 添加供应商**，选择 Anthropic、OpenAI、DeepSeek、Gemini 的官方接口或中转站，填写 API Key 并勾选模型。中转站可选 Anthropic 或 OpenAI 格式，远程地址须使用 HTTPS，本机回环地址支持 HTTP。可以手动填写模型 ID，也可以主动获取列表。“测试模型列表”只读取模型清单，无法验证对话权限。
 
-在 AI 面板按供应商选模型。Ask、Plan、Agent、Debug 分别记住选择。Git 生成提交说明和行内编辑使用 Ask 的选择。GPT 及 OpenAI 格式的中转模型当前仅支持文字。停用或删除当前来源后需要重新选择。
+在 AI 面板按供应商选模型。Ask、Plan、Agent、Debug 分别记住选择。Git 生成提交说明和行内编辑使用 Ask 的选择。DeepSeek 和 Gemini 使用各自官方的 OpenAI 兼容接口。当前只有通过 Anthropic 格式接入的 Claude 支持 Agent 和图片，其余模型可用于文字对话。停用或删除当前来源后需要重新选择。
 
 密钥通过系统密钥存储加密，配置保存在应用用户数据目录。首次有配置且供应商列表为空时，应用会一次性导入启动环境或应用目录 `.env` 中的 `MINDCODE_CLAUDE_API_KEY`、`MINDCODE_OPENAI_API_KEY` 和对应的 `*_BASE_URL`。导入不会修改原文件。此后请在设置中更新，项目里的文件不会覆盖供应商。系统加密不可用时无法保存新密钥，尚未导入的环境配置临时只读。
 

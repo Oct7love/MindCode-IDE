@@ -270,7 +270,7 @@ describe("GitPanel", () => {
     fireEvent.click(generate);
     await waitFor(() => expect(input.value).toBe("修复登录页的空指针"));
 
-    expect(ai.chat.mock.calls[0][0]).toBe("anthropic::v1::claude-sonnet-5-5");
+    expect(ai.chat.mock.calls[0][0]).toBe("anthropic::v1::claude-sonnet-5-6");
     fireEvent.change(input, { target: { value: "我自己写的说明" } });
     ai.chat.mockResolvedValueOnce({ success: false, error: "API Key 无效" });
     fireEvent.click(generate);

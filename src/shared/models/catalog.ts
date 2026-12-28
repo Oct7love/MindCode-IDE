@@ -2,17 +2,15 @@
  * 模型目录：全应用唯一的模型清单。主进程和渲染进程都从这里读，别处不得写死模型名
  * （由 src/test/unit/shared/no-stray-model-ids.test.ts 强制）。
  *
- * 型号与参数核对日期：2026-12-21，来源：
- * - Claude: https://platform.claude.com/docs/en/about-claude/models/overview
- * - GPT:    https://developers.openai.com/api/docs/models （各型号页）
- *
- * capabilities 表示“应用当前能否这样用”，不是模型本身的能力。
- * GPT 的 tools / vision 为 false：GPT-6 系列的工具调用必须走 Responses API，
- * 现有 openai.ts 只实现了 Chat Completions，图片输入的格式转换也未实现。
- * 详见 docs/superpowers/specs/2026-12-21-model-providers-design.md 第 8.2 节。
+ * 核对日期 2026-12-28，选取适用于 IDE 对话的通用型号。
+ * https://platform.claude.com/docs/en/models/overview
+ * https://developers.openai.com/api/docs/models
+ * https://api-docs.deepseek.com/quick_start/pricing
+ * https://aistudio.google.com/docs/models
+ * capabilities 仅表示 MindCode 已接通的功能。OpenAI 兼容通道暂时仅用于文字对话。
  */
 
-export type ModelFamily = "claude" | "gpt";
+export type ModelFamily = "claude" | "gpt" | "deepseek" | "gemini";
 
 export interface CatalogModel {
   /** 发给接口的模型名 */
@@ -27,31 +25,45 @@ export interface CatalogModel {
 }
 
 const CLAUDE = { tools: true, vision: true } as const;
-const GPT = { tools: false, vision: false } as const;
+const TEXT_ONLY = { tools: false, vision: false } as const;
+
+// Gemini 取同步请求的默认输出上限，不使用长输出扩展。
+const GEMINI = {
+  family: "gemini",
+  contextWindow: 1_048_576,
+  maxOutput: 65_536,
+  capabilities: TEXT_ONLY,
+} as const;
+const DEEPSEEK = {
+  family: "deepseek",
+  contextWindow: 1_000_000,
+  maxOutput: 384_000,
+  capabilities: TEXT_ONLY,
+} as const;
 
 export const MODEL_CATALOG: readonly CatalogModel[] = [
   {
     id: "claude-fable-5-2",
     family: "claude",
     label: "Claude Fable 5.2",
-    desc: "最强，适合最难的任务",
+    desc: "深度推理与长时间多步任务",
     contextWindow: 1_000_000,
     maxOutput: 128_000,
     capabilities: CLAUDE,
   },
   {
-    id: "claude-opus-5-5",
+    id: "claude-opus-5-6",
     family: "claude",
-    label: "Claude Opus 5.5",
+    label: "Claude Opus 5.6",
     desc: "复杂编码与长任务",
     contextWindow: 1_000_000,
     maxOutput: 128_000,
     capabilities: CLAUDE,
   },
   {
-    id: "claude-sonnet-5-5",
+    id: "claude-sonnet-5-6",
     family: "claude",
-    label: "Claude Sonnet 5.5",
+    label: "Claude Sonnet 5.6",
     desc: "日常编码，速度与能力均衡",
     contextWindow: 1_000_000,
     maxOutput: 128_000,
@@ -73,7 +85,7 @@ export const MODEL_CATALOG: readonly CatalogModel[] = [
     desc: "OpenAI 旗舰，复杂推理与编码",
     contextWindow: 1_050_000,
     maxOutput: 128_000,
-    capabilities: GPT,
+    capabilities: TEXT_ONLY,
   },
   {
     id: "gpt-6.2-sol",
@@ -82,7 +94,16 @@ export const MODEL_CATALOG: readonly CatalogModel[] = [
     desc: "智能与成本均衡",
     contextWindow: 1_050_000,
     maxOutput: 128_000,
-    capabilities: GPT,
+    capabilities: TEXT_ONLY,
+  },
+  {
+    id: "gpt-6.1-terra",
+    family: "gpt",
+    label: "GPT-6.1 Terra",
+    desc: "快速推理与写作",
+    contextWindow: 1_050_000,
+    maxOutput: 128_000,
+    capabilities: TEXT_ONLY,
   },
   {
     id: "gpt-6-luna",
@@ -91,12 +112,44 @@ export const MODEL_CATALOG: readonly CatalogModel[] = [
     desc: "低价、大批量",
     contextWindow: 1_050_000,
     maxOutput: 128_000,
-    capabilities: GPT,
+    capabilities: TEXT_ONLY,
   },
+  { ...DEEPSEEK, id: "deepseek-v4-pro", label: "DeepSeek V4 Pro", desc: "复杂推理与编码" },
+  { ...DEEPSEEK, id: "deepseek-flash", label: "DeepSeek V4.1 Flash", desc: "快速对话与日常编码" },
+  { ...GEMINI, id: "gemini-4-carbon", label: "Gemini 4 Carbon", desc: "复杂工程与推理" },
+  { ...GEMINI, id: "gemini-4-neon", label: "Gemini 4 Neon", desc: "快速处理复杂任务" },
+  { ...GEMINI, id: "gemini-helium", label: "Gemini Helium", desc: "低延迟对话" },
+  { ...GEMINI, id: "gemini-4-hydrogen", label: "Gemini 4 Hydrogen", desc: "日常编码" },
 ];
 
+// 旧账号继续使用明确选过的版本。旧型号只参与解析，不进入新账号的默认目录。
+const legacyModels: readonly CatalogModel[] = [
+  {
+    id: "claude-opus-5-5",
+    label: "Claude Opus 5.5",
+    family: "claude",
+    desc: "旧版，保留已有选择",
+    contextWindow: 1_000_000,
+    maxOutput: 128_000,
+    capabilities: CLAUDE,
+  },
+  {
+    id: "claude-sonnet-5-5",
+    label: "Claude Sonnet 5.5",
+    family: "claude",
+    desc: "旧版，保留已有选择",
+    contextWindow: 1_000_000,
+    maxOutput: 128_000,
+    capabilities: CLAUDE,
+  },
+];
+export const PREVIOUS_MODELS: ReadonlyMap<string, string> = new Map([
+  ["claude-opus-5-6", "claude-opus-5-5"],
+  ["claude-sonnet-5-6", "claude-sonnet-5-5"],
+]);
+
 /** 聊天和 Agent 的默认模型 */
-export const DEFAULT_CHAT_MODEL = "claude-sonnet-5-5";
+export const DEFAULT_CHAT_MODEL = "claude-sonnet-5-6";
 /** 提交信息等小任务用的快模型 */
 export const DEFAULT_FAST_MODEL = "claude-haiku-5-5";
 /** OpenAI 供应商的默认模型 */
@@ -108,20 +161,28 @@ export const DEFAULT_GPT_MODEL = "gpt-6.2-sol";
  */
 export const DEFAULT_MAX_OUTPUT_TOKENS = 32000;
 
-/** 系列对应的供应商显示名（第一期只有官方两家，供应商来自环境变量） */
+export const DEVELOPERS: Record<ModelFamily, string> = {
+  claude: "Anthropic",
+  gpt: "OpenAI",
+  deepseek: "DeepSeek",
+  gemini: "Google",
+};
 export const PROVIDER_LABELS: Record<ModelFamily, string> = {
   claude: "Anthropic 官方",
   gpt: "OpenAI 官方",
+  deepseek: "DeepSeek 官方",
+  gemini: "Gemini 官方",
 };
 
-/** 系列对应的主进程供应商键 */
-export const PROVIDER_NAMES: Record<ModelFamily, "claude" | "openai"> = {
+export const PROVIDER_NAMES = {
   claude: "claude",
   gpt: "openai",
-};
+  deepseek: "deepseek",
+  gemini: "gemini",
+} as const satisfies Record<ModelFamily, string>;
 
 export function getModel(id: string): CatalogModel | undefined {
-  return MODEL_CATALOG.find((m) => m.id === id);
+  return MODEL_CATALOG.find((m) => m.id === id) ?? legacyModels.find((m) => m.id === id);
 }
 
 /** 只认目录里的模型；查不到返回 undefined */

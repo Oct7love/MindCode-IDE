@@ -1,15 +1,25 @@
-import { getModel, MODEL_CATALOG, type ModelFamily } from "./catalog";
+import { getModel, MODEL_CATALOG, PROVIDER_LABELS, type ModelFamily } from "./catalog";
 
 export const TYPES = {
-  anthropic: "Anthropic 官方",
-  openai: "OpenAI 官方",
+  anthropic: PROVIDER_LABELS.claude,
+  openai: PROVIDER_LABELS.gpt,
+  deepseek: PROVIDER_LABELS.deepseek,
+  gemini: PROVIDER_LABELS.gemini,
   relay: "中转站",
 } as const;
 export const OFFICIAL = {
   anthropic: "https://api.anthropic.com",
   openai: "https://api.openai.com/v1",
+  deepseek: "https://api.deepseek.com",
+  gemini: "https://generativelanguage.googleapis.com/v1beta/openai",
 };
-export type Format = keyof typeof OFFICIAL;
+export type Format = "anthropic" | "openai";
+export const OFFICIAL_FAMILY = {
+  anthropic: "claude",
+  openai: "gpt",
+  deepseek: "deepseek",
+  gemini: "gemini",
+} as const satisfies Record<keyof typeof OFFICIAL, ModelFamily>;
 export interface ProviderConfig {
   name: string;
   kind: keyof typeof TYPES;
@@ -42,25 +52,28 @@ export interface ModelOption {
   vision: boolean;
 }
 
+export function defaultFormat(kind: ProviderConfig["kind"]): Format {
+  return kind === "relay" || kind === "anthropic" ? "anthropic" : "openai";
+}
 export function initialProvider(kind: ProviderConfig["kind"]): ProviderConfig {
-  const format = kind === "relay" ? "anthropic" : kind;
   return {
     kind,
-    format,
+    format: defaultFormat(kind),
     name: TYPES[kind],
     baseUrl: kind === "relay" ? "" : OFFICIAL[kind],
     enabled: true,
     models:
       kind === "relay"
         ? []
-        : MODEL_CATALOG.filter((m) => m.family === (kind === "openai" ? "gpt" : "claude")).map(
-            ({ id }) => ({ id, enabled: true }),
-          ),
+        : MODEL_CATALOG.filter((m) => m.family === OFFICIAL_FAMILY[kind]).map(({ id }) => ({
+            id,
+            enabled: true,
+          })),
   };
 }
 
 export function familyFor(id: string): ModelFamily | undefined {
-  return /^(claude|gpt)-[a-zA-Z0-9][a-zA-Z0-9._:/+-]{0,159}$/.exec(id)?.[1] as
+  return /^(claude|gpt|deepseek|gemini)-[a-zA-Z0-9][a-zA-Z0-9._:/+-]{0,159}$/.exec(id)?.[1] as
     | ModelFamily
     | undefined;
 }

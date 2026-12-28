@@ -261,7 +261,7 @@ function ProviderDetails({
               " 个模型，新增 " +
               added.length +
               " 个，请勾选要使用的模型"
-          : "没有匹配的 Claude 或 GPT 模型，可手动添加",
+          : "没有匹配的模型，可手动添加",
       );
     } catch {
       warn("请求失败，请重试");
@@ -271,7 +271,8 @@ function ProviderDetails({
   }
   function add(): void {
     const id = custom.trim();
-    if (!familyFor(id)) return warn("模型 ID 应以 claude- 或 gpt- 开头");
+    if (!familyFor(id))
+      return warn("请填写以 claude-、gpt-、deepseek- 或 gemini- 开头的有效模型 ID");
     if (draft.models.some((m) => m.id === id)) return warn("该模型已在列表中");
     update({ models: [{ id, enabled: true }, ...draft.models] });
     filter("");

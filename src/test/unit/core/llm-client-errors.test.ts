@@ -257,7 +257,12 @@ describe("getStats 报告哪些系列配了 Key", () => {
         ["openai", { ...fakeProvider("openai", openaiStream), isConfigured: () => true }],
       ]),
     );
-    expect(c.getStats().configured).toEqual({ claude: false, gpt: true });
+    expect(c.getStats().configured).toEqual({
+      claude: false,
+      gpt: true,
+      gemini: false,
+      deepseek: false,
+    });
   });
 });
 

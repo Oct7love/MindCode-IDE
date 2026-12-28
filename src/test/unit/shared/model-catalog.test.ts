@@ -1,5 +1,5 @@
 /**
- * 模型目录是全应用唯一的模型清单：只含 Claude 与 GPT 的当前型号。
+ * 模型目录是全应用唯一的模型清单：包含四个系列的当前对话型号。
  * 型号 ID 以官网为准（核对日期见 catalog.ts 文件头）。
  */
 import { describe, expect, it } from "vitest";
@@ -16,17 +16,26 @@ import {
 } from "../../../shared/models/catalog";
 
 describe("模型目录", () => {
-  it("只有 Claude 和 GPT 两个系列，ID 与官网一致", () => {
+  it("四个系列的对话模型，ID 与官网一致", () => {
     expect(MODEL_CATALOG.map((m) => m.id)).toEqual([
       "claude-fable-5-2",
-      "claude-opus-5-5",
-      "claude-sonnet-5-5",
+      "claude-opus-5-6",
+      "claude-sonnet-5-6",
       "claude-haiku-5-5",
       "gpt-6.3-astra",
       "gpt-6.2-sol",
+      "gpt-6.1-terra",
       "gpt-6-luna",
+      "deepseek-v4-pro",
+      "deepseek-flash",
+      "gemini-4-carbon",
+      "gemini-4-neon",
+      "gemini-helium",
+      "gemini-4-hydrogen",
     ]);
-    expect(new Set(MODEL_CATALOG.map((m) => m.family))).toEqual(new Set(["claude", "gpt"]));
+    expect(new Set(MODEL_CATALOG.map((m) => m.family))).toEqual(
+      new Set(["claude", "gpt", "deepseek", "gemini"]),
+    );
   });
 
   it("默认模型都在目录里", () => {
@@ -51,12 +60,12 @@ describe("模型目录", () => {
   });
 
   it("familyOf 只认目录里的模型", () => {
-    expect(familyOf("claude-opus-5-5")).toBe("claude");
+    expect(familyOf("claude-opus-5-6")).toBe("claude");
     expect(familyOf("gpt-6-luna")).toBe("gpt");
     expect(familyOf("claude-opus-4-6")).toBeUndefined();
   });
 
-  it("第一期只有 Claude 能用工具和图片", () => {
+  it("当前只有 Claude 能用工具和图片", () => {
     expect(modelsWith("tools").every((id) => familyOf(id) === "claude")).toBe(true);
     expect(modelsWith("tools")).toHaveLength(4);
     expect(modelsWith("vision")).toEqual(modelsWith("tools"));

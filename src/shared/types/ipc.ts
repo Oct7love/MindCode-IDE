@@ -4,6 +4,7 @@
  * 所有 IPC channel 的请求参数和返回值类型在此集中定义，
  * 确保 preload.ts 和 handler 两端的类型一致性。
  */
+import type { ModelFamily } from "../models/catalog";
 import type { ProviderView, ProviderDraft } from "../models/providers";
 import type { ChatMessage, ToolCallInfo, ToolSchema } from "./ai";
 import type { LogLevel, LogEntry, LogWriteEntry } from "./log";
@@ -32,7 +33,7 @@ export interface AIStatsResult {
   queue: Record<string, { running: number; queued: number }>;
   breakers: Record<string, { open: boolean; failCount: number }>;
   /** 各模型系列是否配了 Key（只有布尔值） */
-  configured: { claude: boolean; gpt: boolean };
+  configured: Record<ModelFamily, boolean>;
 }
 
 export interface CompletionRequest {

@@ -74,6 +74,8 @@ const client = new LLMClient(new Map(), {
     return {
       claude: options.some((m) => m.family === "claude"),
       gpt: options.some((m) => m.family === "gpt"),
+      deepseek: options.some((m) => m.family === "deepseek"),
+      gemini: options.some((m) => m.family === "gemini"),
     };
   },
 });

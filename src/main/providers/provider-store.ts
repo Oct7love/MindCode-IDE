@@ -2,16 +2,19 @@ import { randomUUID } from "crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync, renameSync, rmSync } from "fs";
 import { join } from "path";
 import {
+  defaultFormat,
   familyFor,
   initialProvider,
   normalizeUrl,
   OFFICIAL,
+  OFFICIAL_FAMILY,
   providerOptions,
   type ProviderConfig,
   type ProviderView,
   type ProviderDraft,
   type ModelOption,
 } from "../../shared/models/providers";
+import { familyOf, PREVIOUS_MODELS } from "../../shared/models/catalog";
 import type { AIConfig } from "../../core/ai/config";
 
 interface Vault {
@@ -35,26 +38,27 @@ function check(ok: unknown, reason: string): asserts ok {
 function config(d: ProviderDraft): ProviderConfig {
   const { kind, format } = d;
   check(
-    ["anthropic", "openai", "relay"].includes(kind) &&
-      ["anthropic", "openai"].includes(format) &&
-      (kind === "relay" || kind === format),
+    (format === "openai" || format === "anthropic") &&
+      (kind === "relay" ||
+        (typeof kind === "string" &&
+          Object.hasOwn(OFFICIAL, kind) &&
+          defaultFormat(kind) === format)),
     "请选择正确的接口格式",
   );
   const baseUrl = normalizeUrl(d.baseUrl, format);
   check(baseUrl, "请使用 HTTPS 地址，仅本机允许 HTTP。地址不能带账号、查询参数或片段");
-  check(kind === "relay" || baseUrl === OFFICIAL[format], "自定义地址请选择中转站");
+  check(kind === "relay" || baseUrl === OFFICIAL[kind], "自定义地址请选择中转站");
   const name = d.name.trim();
   check(
     name.length > 0 && name.length <= 60 && !/[【】\r\n]/.test(name),
     "请填写 1 到 60 个字符的供应商名称",
   );
   check(Array.isArray(d.models) && d.models.length <= 5000, "模型列表无效或过长");
-  const allowed = initialProvider(kind).models;
   const models = d.models.map(({ id, enabled }) => {
     check(
       typeof id === "string" &&
         familyFor(id) &&
-        (kind === "relay" || allowed.some((m) => m.id === id)),
+        (kind === "relay" || familyOf(id) === OFFICIAL_FAMILY[kind]),
       "模型不受支持",
     );
     return { id, enabled: enabled === true };
@@ -96,6 +100,16 @@ export class ProviderStore {
             config(p).baseUrl === p.baseUrl,
           "供应商配置或密钥文件不完整",
         );
+        // 仅补齐官方目录，保留旧引用、密钥和用户的勾选状态。中转站由用户维护。
+        if (p.kind !== "relay") {
+          const saved = new Map(p.models.map((m) => [m.id, m.enabled]));
+          for (const model of initialProvider(p.kind).models) {
+            if (saved.has(model.id)) continue;
+            const previous = PREVIOUS_MODELS.get(model.id);
+            if (previous) model.enabled = saved.get(previous) ?? false;
+            p.models.push(model);
+          }
+        }
       }
       this.state = state;
     }

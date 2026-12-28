@@ -8,7 +8,7 @@ import { DEFAULT_CHAT_MODEL, DEFAULT_GPT_MODEL } from "../../../shared/models/ca
 describe("useAIStore 模型状态", () => {
   it("默认模型是目录里的默认聊天模型，四种模式都一样", () => {
     const state = useAIStore.getState();
-    expect(DEFAULT_CHAT_MODEL).toBe("claude-sonnet-5-5");
+    expect(DEFAULT_CHAT_MODEL).toBe("claude-sonnet-5-6");
     expect(state.model).toBe(DEFAULT_CHAT_MODEL);
     expect(Object.values(state.modelByMode)).toEqual([
       DEFAULT_CHAT_MODEL,

@@ -135,3 +135,21 @@ describe("OpenAIProvider 不把空回复当成正常完成", () => {
     await expect(provider.chat(messages)).rejects.toThrow("没有返回任何内容");
   });
 });
+
+it.each(["deepseek-flash", "gemini-4-carbon"])(
+  "%s 通过兼容接口发送原始模型 ID 和输出上限",
+  async (model) => {
+    const client = new OpenAIProvider({ apiKey: "test-key", model });
+    create
+      .mockResolvedValueOnce({ choices: [{ message: { content: "你好" }, finish_reason: "stop" }] })
+      .mockResolvedValueOnce(oneChunk());
+    expect(await client.chat(messages)).toBe("你好");
+    const onComplete = vi.fn();
+    await client.chatStream(messages, { onToken: vi.fn(), onComplete, onError: vi.fn() });
+    expect(onComplete).toHaveBeenCalledWith("你好");
+    for (const [params] of create.mock.calls) {
+      expect(params).toMatchObject({ model, max_tokens: 32000 });
+      expect(params).not.toHaveProperty("max_completion_tokens");
+    }
+  },
+);

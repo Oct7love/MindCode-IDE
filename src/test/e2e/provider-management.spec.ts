@@ -59,7 +59,7 @@ test("供应商编辑、重启保留选择、同名模型和停用后的草稿",
     await page.getByLabel("名称", { exact: true }).fill("备用线路");
     await page.getByLabel("API 地址").fill("https://relay.example/v1/");
     await page.getByLabel("API Key", { exact: true }).fill("other-key-5678");
-    await page.getByLabel("模型 ID", { exact: true }).fill("claude-sonnet-5-5");
+    await page.getByLabel("模型 ID", { exact: true }).fill("claude-sonnet-5-6");
     await btn("添加模型").click();
     await btn("保存").click();
     await expect(page.locator(".provider-list")).toContainText("备用线路");
@@ -178,10 +178,10 @@ test("四种模式分别记忆来源，Agent 过滤不支持工具的中转模�
       await page.getByRole("menuitemradio", { name, exact: true }).click();
     };
     const selections = [
-      ["Ask", "Claude Sonnet 5.5", "Anthropic 官方"],
-      ["Plan", "Claude Sonnet 5.5", "工作中转站"],
+      ["Ask", "Claude Sonnet 5.6", "Anthropic 官方"],
+      ["Plan", "Claude Sonnet 5.6", "工作中转站"],
       ["Debug", "GPT-6.2 Sol", "OpenAI 官方"],
-      ["Agent", "Claude Sonnet 5.5", "Anthropic 官方 · 公司"],
+      ["Agent", "Claude Sonnet 5.6", "Anthropic 官方 · 公司"],
     ];
     for (const [name, label, provider] of selections) {
       await mode(name);
@@ -228,7 +228,7 @@ test("四种模式分别记忆来源，Agent 过滤不支持工具的中转模�
     }
   }));
 
-test("三组九个模型在桌面和抽屉中均完整显示，底栏不遮挡选项", async () =>
+test("三组十个模型在桌面和抽屉中均完整显示，底栏不遮挡选项", async () =>
   inApp(async ({ page, picker, size }) => {
     await size(1440);
     await seed(page, [primary, relay, openai]);
@@ -237,7 +237,7 @@ test("三组九个模型在桌面和抽屉中均完整显示，底栏不遮挡�
       if (width === 800) await page.getByTestId("titlebar-toggle-ai").click();
       await picker.click();
       const options = page.getByRole("option");
-      await expect(options).toHaveCount(9);
+      await expect(options).toHaveCount(10);
       await expect(options.last()).toBeInViewport({ ratio: 0.99 });
       expect(
         await options
@@ -255,4 +255,42 @@ test("三组九个模型在桌面和抽屉中均完整显示，底栏不遮挡�
     }
     await page.keyboard.press("Escape");
     await expect(picker).toBeHidden();
+  }));
+
+test("四家官方账号分别添加、选择并恢复，Agent 仅列出已接入工具的 Claude", async () =>
+  inApp(async ({ page, size, picker, btn }) => {
+    await size(1440);
+    await picker.click();
+    for (const kind of ["anthropic", "openai", "deepseek", "gemini"] as const) {
+      const config = initialProvider(kind);
+      await page.locator("#provider-add").click();
+      await page.getByLabel("供应商类型").selectOption(kind);
+      await expect(page.locator(".provider-fixed")).toContainText(config.baseUrl);
+      await expect(page.locator(".provider-models input:checked")).toHaveCount(
+        config.models.length,
+      );
+      await page.getByLabel("API Key", { exact: true }).fill("test-" + kind + "-1234");
+      await btn("保存").click();
+      await expect(page.locator(".provider-list")).toContainText(config.name);
+    }
+    for (const [label, name] of [
+      ["Claude Fable 5.2", "Anthropic 官方"],
+      ["Claude Opus 5.6", "Anthropic 官方"],
+      ["GPT-6.1 Terra", "OpenAI 官方"],
+      ["DeepSeek V4.1 Flash", "DeepSeek 官方"],
+      ["Gemini 4 Carbon", "Gemini 官方"],
+    ]) {
+      await picker.click();
+      await expect(page.getByRole("option")).toHaveCount(14);
+      await page.getByRole("option", { name: label + " · " + name, exact: true }).click();
+      await expect(picker.locator(".ai-model-name")).toHaveText(label);
+      await expect(picker.locator(".ai-selected-provider")).toHaveText(name);
+    }
+    await page.reload();
+    await expect(picker).toContainText("Gemini 4 Carbon");
+    await page.locator(".ai-mode-trigger").click();
+    await page.getByRole("menuitemradio", { name: "Agent" }).click();
+    await picker.click();
+    await expect(page.getByRole("option")).toHaveCount(4);
+    await expect(page.getByRole("option", { name: /Claude/ })).toHaveCount(4);
   }));

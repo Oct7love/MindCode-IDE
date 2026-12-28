@@ -2,6 +2,7 @@ import OpenAI from "openai";
 import type { ChatCompletionMessageParam } from "openai/resources/chat/completions";
 import { BaseAIProvider } from "./base";
 import { MODEL_CATALOG } from "../../../shared/models/catalog";
+import { familyFor } from "../../../shared/models/providers";
 import { replyEndError } from "./reply-end";
 import type {
   ChatMessage,
@@ -56,10 +57,17 @@ export class OpenAIProvider extends BaseAIProvider {
     });
   }
 
+  private outputLimit(): { max_tokens: number } | { max_completion_tokens: number } {
+    const family = familyFor(this.getModel());
+    return family === "deepseek" || family === "gemini"
+      ? { max_tokens: this.getMaxTokens() }
+      : { max_completion_tokens: this.getMaxTokens() };
+  }
+
   async chat(messages: ChatMessage[]): Promise<string> {
     const response = await this.client.chat.completions.create({
       model: this.getModel(),
-      max_completion_tokens: this.getMaxTokens(),
+      ...this.outputLimit(),
       messages: messages
         .filter((m) => m.role !== "tool")
         .map((m) => ({
@@ -84,7 +92,7 @@ export class OpenAIProvider extends BaseAIProvider {
       const stream = await this.client.chat.completions.create(
         {
           model: this.getModel(),
-          max_completion_tokens: this.getMaxTokens(),
+          ...this.outputLimit(),
           stream: true,
           messages: messages
             .filter((m) => m.role !== "tool")
@@ -162,7 +170,7 @@ export class OpenAIProvider extends BaseAIProvider {
       const stream = await this.client.chat.completions.create(
         {
           model: this.getModel(),
-          max_completion_tokens: this.getMaxTokens(),
+          ...this.outputLimit(),
           stream: true,
           messages: openaiMsgs as ChatCompletionMessageParam[],
           tools: openaiTools,

@@ -1,6 +1,6 @@
 /**
  * 守卫测试：模型名只允许出现在模型目录里。
- * 别处出现写死的模型 ID 或已删除的供应商名（Gemini / DeepSeek / GLM / Codesuc），这条测试就会失败并列出位置。
+ * 别处出现写死的模型 ID 或已删除的供应商名（GLM / Codesuc），这条测试就会失败并列出位置。
  * 需要模型时请从 src/shared/models/catalog.ts 引用。
  *
  * 匹配区分大小写：模型 ID 和供应商键一律小写。useChatEngine 里识别模型回复“我是 Gemini / DeepSeek…”
@@ -16,7 +16,7 @@ const ROOT = join(__dirname, "../../..");
 const ALLOWED = new Set(["shared/models/catalog.ts", "core/ai/completion-config.ts"]);
 
 const PATTERN =
-  /claude-(fable|opus|sonnet|haiku)-[0-9]|gpt-[0-9]|gemini|deepseek|glm-[0-9]|codesuc|special-claude/;
+  /claude-(fable|opus|sonnet|haiku)-[0-9]|gpt-[0-9]|gemini-(?:[0-9]|helium)|deepseek-(?:v[0-9]|flash|chat|reasoner)|glm-[0-9]|codesuc|special-claude/;
 
 function walk(dir: string): string[] {
   return readdirSync(dir).flatMap((name) => {

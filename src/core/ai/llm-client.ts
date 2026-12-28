@@ -390,6 +390,8 @@ export class LLMClient extends EventEmitter {
       configured: this.route?.configured() ?? {
         claude: isConfigured("claude"),
         gpt: isConfigured("gpt"),
+        deepseek: isConfigured("deepseek"),
+        gemini: isConfigured("gemini"),
       },
     };
   }

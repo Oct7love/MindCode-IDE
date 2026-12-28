@@ -170,3 +170,68 @@ describe("测试连接与获取模型", () => {
     }
   });
 });
+
+describe("官方模型目录更新", () => {
+  it("旧账号保留版本、禁用项、引用和密钥，补齐新型号且不改中转站", () => {
+    const s = new ProviderStore(dir, vault, empty);
+    const old = [
+      { id: "claude-fable-5-2", enabled: true },
+      { id: "claude-opus-5-5", enabled: false },
+      { id: "claude-sonnet-5-5", enabled: true },
+      { id: "claude-haiku-5-5", enabled: true },
+    ];
+    s.save({ ...official, models: old });
+    s.save({ ...relay, models: old });
+    const gpt = initialProvider("openai");
+    s.save({
+      ...gpt,
+      apiKey: "example-7890",
+      models: gpt.models.filter((m) => m.id !== "gpt-6.1-terra"),
+    });
+    const previous = providerOptions(s.list()).find((m) => m.model === "claude-sonnet-5-5")!;
+    const restarted = new ProviderStore(dir, vault, empty);
+    const [claude, custom, openai] = restarted.list();
+    expect(restarted.resolve(previous.id)).toMatchObject({
+      apiKey: official.apiKey,
+      option: { model: previous.model },
+    });
+    expect(claude.models).toEqual([
+      ...old,
+      { id: "claude-opus-5-6", enabled: false },
+      { id: "claude-sonnet-5-6", enabled: true },
+    ]);
+    expect(custom.models).toEqual(old);
+    expect(openai.models).toContainEqual({ id: "gpt-6.1-terra", enabled: true });
+    restarted.save(claude);
+    expect(new ProviderStore(dir, vault, empty).list()).toEqual(restarted.list());
+  });
+  it.each([
+    ["deepseek", "https://api.deepseek.com", "deepseek-flash"],
+    ["gemini", "https://generativelanguage.googleapis.com/v1beta/openai", "gemini-helium"],
+  ] as const)("%s 的请求目标与密钥独立，禁止跨厂商混用官方模型", async (kind, baseUrl, id) => {
+    const s = new ProviderStore(dir, vault, empty);
+    const draft = { ...initialProvider(kind), apiKey: "example-key-4567" };
+    expect(draft).toMatchObject({ format: "openai", baseUrl });
+    expect(() => s.save({ ...draft, baseUrl: OFFICIAL.openai })).toThrow(/中转站/);
+    expect(() => s.save({ ...draft, format: "anthropic" })).toThrow(/格式/);
+    expect(() => s.save({ ...draft, models: initialProvider("openai").models })).toThrow(/模型/);
+    s.save(draft);
+    const [row] = s.list();
+    const get = vi.fn(async () => JSON.stringify({ data: [{ id }] }));
+    expect(await listModels(s.target(row), get)).toEqual([id]);
+    expect(get).toHaveBeenCalledWith(baseUrl + "/models", {
+      Authorization: "Bearer " + draft.apiKey,
+    });
+    const option = providerOptions([row]).find((m) => m.model === id)!;
+    expect(s.resolve(option.id)).toMatchObject({
+      apiKey: draft.apiKey,
+      provider: { baseUrl },
+      option: { family: kind, toolCapable: false, vision: false },
+    });
+    expect(
+      providerOptions([{ ...row, kind: "relay", format: "anthropic" }]).every(
+        (m) => !m.toolCapable && !m.vision,
+      ),
+    ).toBe(true);
+  });
+});

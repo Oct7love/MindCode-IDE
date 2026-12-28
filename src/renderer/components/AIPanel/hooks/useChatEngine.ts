@@ -31,7 +31,13 @@ import type { ChatMessage, ToolCallInfo } from "@shared/types/ai";
 import { agentToolService } from "../../../services/agentToolService";
 import { collectCodebaseContext, formatCodebaseContext } from "../../../services/indexService";
 import { messageCompressor } from "../../../../core/ai/messageCompressor";
-import { PROVIDER_LABELS, familyOf, getModel, modelsWith } from "@shared/models/catalog";
+import {
+  DEVELOPERS,
+  PROVIDER_LABELS,
+  familyOf,
+  getModel,
+  modelsWith,
+} from "@shared/models/catalog";
 import { thinkingProtocolFor } from "../thinkingProtocol";
 
 const log = createNamedLogger("ChatEngine");
@@ -567,7 +573,7 @@ export function useChatEngine(options: ChatEngineOptions) {
         : "[未打开工作区]";
 
       // 身份信息
-      const identityNote = `(你是 ${modelInfo.name}，由 ${modelInfo.family === "claude" ? "Anthropic" : "OpenAI"} 开发。仅在被问到时才说明身份。)`;
+      const identityNote = `(你是 ${modelInfo.name}，由 ${DEVELOPERS[modelInfo.family]} 开发。仅在被问到时才说明身份。)`;
 
       // 可见推理协议（Claude 型号不带，见 thinkingProtocol.ts）
       const thinkingProtocol = modelInfo.family === "claude" ? "" : thinkingProtocolFor(model);

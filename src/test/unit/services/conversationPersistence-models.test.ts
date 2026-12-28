@@ -28,7 +28,7 @@ describe("对话读取时的模型迁移", () => {
     (old) => {
       localStorage.setItem(STORAGE_KEY, stored(old));
       const [conv] = loadConversations([]);
-      expect(conv.model).toBe("claude-sonnet-5-5");
+      expect(conv.model).toBe("claude-sonnet-5-6");
       expect(conv.messages[0].timestamp).toBeInstanceOf(Date);
     },
   );
