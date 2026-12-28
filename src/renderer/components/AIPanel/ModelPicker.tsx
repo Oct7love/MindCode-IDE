@@ -54,6 +54,22 @@ interface DropdownProps {
 const Dropdown: React.FC<DropdownProps> = ({ anchorRef, models, current, onSelect, onClose }) => {
   const ref = useRef<HTMLDivElement>(null);
 
+  // 首屏只展示完整选项，按实际行高给分组标题与底栏留足空间。
+  React.useLayoutEffect(() => {
+    const list = ref.current?.querySelector<HTMLElement>('[role="listbox"]');
+    if (!list) return;
+    list.style.maxHeight = "";
+    if (list.scrollHeight <= list.clientHeight) return;
+    const top = list.getBoundingClientRect().top - list.scrollTop;
+    let height = 0;
+    for (const option of list.querySelectorAll('[role="option"]')) {
+      const bottom = option.getBoundingClientRect().bottom - top;
+      if (bottom > list.clientHeight) break;
+      height = bottom;
+    }
+    if (height) list.style.maxHeight = Math.ceil(height) + "px";
+  }, [models]);
+
   // 点击外部关闭
   useEffect(() => {
     const handler = (e: MouseEvent) => {
@@ -75,7 +91,9 @@ const Dropdown: React.FC<DropdownProps> = ({ anchorRef, models, current, onSelec
         onClose();
     };
     const escHandler = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
+      if (e.key === "Escape" && !e.isComposing) {
+        e.preventDefault();
+        e.stopPropagation();
         onClose();
         anchorRef.current?.focus();
       }
@@ -84,10 +102,10 @@ const Dropdown: React.FC<DropdownProps> = ({ anchorRef, models, current, onSelec
     ref.current?.querySelector<HTMLButtonElement>(".active,button[aria-selected=true]")?.focus();
     if (!ref.current?.contains(document.activeElement))
       ref.current?.querySelector("button")?.focus();
+    document.addEventListener("keydown", escHandler);
     const timer = setTimeout(() => {
       document.addEventListener("mousedown", handler);
       document.addEventListener("focusin", dismissOnBlur);
-      document.addEventListener("keydown", escHandler);
     }, 10);
 
     return () => {
@@ -108,9 +126,16 @@ const Dropdown: React.FC<DropdownProps> = ({ anchorRef, models, current, onSelec
       position: "fixed",
       ...(overflowRight ? { right: window.innerWidth - rect.right } : { left: rect.left }),
       bottom: window.innerHeight - rect.top + 6,
-      maxHeight: Math.min(440, rect.top - 12),
+      maxHeight: Math.min(548, rect.top - 12),
     };
   };
+
+  const groups = new Map<string, ModelInfo[]>();
+  for (const model of models) {
+    const group = groups.get(model.provider);
+    if (group) group.push(model);
+    else groups.set(model.provider, [model]);
+  }
 
   return ReactDOM.createPortal(
     <div
@@ -129,29 +154,30 @@ const Dropdown: React.FC<DropdownProps> = ({ anchorRef, models, current, onSelec
         ]?.focus();
       }}
     >
-      <div role="listbox" aria-label="模型">
-        {models.map((m, i) => (
-          <React.Fragment key={m.id}>
-            {(i === 0 || models[i - 1].provider !== m.provider) && (
-              <div className="ai-model-group" title={m.host}>
-                {m.provider}
-              </div>
-            )}
-            <button
-              className={`ai-model-option ${m.id === current ? "active" : ""}`}
-              onClick={() => onSelect(m.id)}
-              role="option"
-              aria-selected={m.id === current}
-              title={[m.name, m.provider, m.host].join(" · ")}
-              aria-label={m.name + " · " + m.provider}
-            >
-              <div className="ai-model-option-info">
-                <span className="ai-model-option-name">{m.name}</span>
-                <span className="ai-model-option-desc">{m.desc}</span>
-              </div>
-              {m.id === current && <McIcons.Check size={14} className="ai-model-option-check" />}
-            </button>
-          </React.Fragment>
+      <div className="mc-scroll" role="listbox" aria-label="模型">
+        {Array.from(groups, ([provider, choices]) => (
+          <div key={provider} role="group" aria-label={provider}>
+            <div className="ai-model-group" title={[provider, choices[0].host].join(" · ")}>
+              {provider}
+            </div>
+            {choices.map((m) => (
+              <button
+                key={m.id}
+                className={`ai-model-option ${m.id === current ? "active" : ""}`}
+                onClick={() => onSelect(m.id)}
+                role="option"
+                aria-selected={m.id === current}
+                title={[m.name, m.provider, m.host].join(" · ")}
+                aria-label={m.name + " · " + m.provider}
+              >
+                <div className="ai-model-option-info">
+                  <span className="ai-model-option-name">{m.name}</span>
+                  <span className="ai-model-option-desc">{m.desc}</span>
+                </div>
+                {m.id === current && <McIcons.Check size={14} className="ai-model-option-check" />}
+              </button>
+            ))}
+          </div>
         ))}
       </div>
       <button
@@ -163,6 +189,9 @@ const Dropdown: React.FC<DropdownProps> = ({ anchorRef, models, current, onSelec
       >
         <McIcons.Settings size={14} />
         管理供应商
+        <span className="ai-model-total" aria-hidden="true">
+          共 {models.length} 个模型
+        </span>
       </button>
     </div>,
     document.body,
@@ -176,8 +205,7 @@ export const ModelPicker: React.FC<ModelPickerProps> = memo(
     const { rows, options, loaded, error } = useProviderStore();
     const models = whitelist ? options.filter((m) => whitelist.includes(m.id)) : options;
     const current = models.find((m) => m.id === model);
-    const duplicate =
-      current && options.some((m) => m.model === current.model && m.id !== current.id);
+    const showSource = !!current && rows.length > 1;
     // 当父组件正在调整大小时，关闭下拉菜单
     useEffect(() => {
       if (isResizing && open) {
@@ -230,7 +258,7 @@ export const ModelPicker: React.FC<ModelPickerProps> = memo(
       <div className="ai-model-picker">
         <button
           ref={btnRef}
-          className={`ai-model-trigger ${disabled ? "disabled" : ""} ${open ? "active" : ""}`}
+          className={`ai-model-trigger ${showSource ? "ai-model-with-source" : ""} ${disabled ? "disabled" : ""} ${open ? "active" : ""}`}
           onClick={handleToggle}
           disabled={disabled}
           type="button"
@@ -242,18 +270,9 @@ export const ModelPicker: React.FC<ModelPickerProps> = memo(
           aria-haspopup="listbox"
         >
           {current && <ModelGlyph family={current.family} size={13} />}
-          <span className={duplicate ? "ai-model-name ai-model-multi" : "ai-model-name"}>
-            {duplicate ? (
-              <>
-                <span className="ai-selected-provider">
-                  {current.provider === "Anthropic 官方" ? "官方" : current.provider}
-                </span>
-                {" · "}
-                {current.name.replace(/^Claude /, "")}
-              </>
-            ) : (
-              (current?.name ?? "选择模型")
-            )}
+          <span className="ai-model-selection">
+            <span className="ai-model-name">{current?.name ?? "选择模型"}</span>
+            {showSource && <span className="ai-selected-provider">{current.provider}</span>}
           </span>
           <McIcons.ChevronDown size={11} className={`ai-model-chevron${open ? " open" : ""}`} />
         </button>

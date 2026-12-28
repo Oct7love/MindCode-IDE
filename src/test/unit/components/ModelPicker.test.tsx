@@ -3,7 +3,7 @@
  */
 import React from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import {
   MODELS,
   ModelPicker,
@@ -88,7 +88,8 @@ describe("ModelPicker 的外观", () => {
     );
     const trigger = screen.getByRole("button");
     expect(trigger.querySelector(".ai-model-name")?.textContent).toBe("Claude Sonnet 5.5");
-    expect(trigger.getAttribute("title")).toContain("Claude Sonnet 5.5");
+    expect(trigger.querySelector(".ai-selected-provider")?.textContent).toBe("Anthropic 官方");
+    expect(trigger.getAttribute("title")).toContain("Claude Sonnet 5.5 · Anthropic 官方");
     expect(trigger.querySelector("svg[data-family='claude']")).toBeTruthy();
   });
 
@@ -96,15 +97,14 @@ describe("ModelPicker 的外观", () => {
     render(<ModelPicker model="anthropic::v1::claude-sonnet-5-5" onModelChange={vi.fn()} />);
     fireEvent.click(screen.getByRole("button", { expanded: false }));
     const list = screen.getByRole("listbox");
-    const rows = [...list.children].map((el) =>
-      el.getAttribute("role") === "separator" ? "—" : (el.textContent ?? "").split(" ")[0],
-    );
-    expect(rows.map((r) => (r.startsWith("GPT") ? "GPT" : r))).toEqual([
-      "Anthropic",
-      ...Array(4).fill("Claude"),
-      "OpenAI",
-      ...Array(3).fill("GPT"),
+    const groups = within(list).getAllByRole("group");
+    expect(groups.map((g) => g.querySelector(".ai-model-group")?.textContent)).toEqual([
+      "Anthropic 官方",
+      "OpenAI 官方",
     ]);
+    expect(within(groups[0]).getAllByRole("option", { name: /^Claude/ })).toHaveLength(4);
+    expect(within(groups[1]).getAllByRole("option", { name: /^GPT/ })).toHaveLength(3);
+    expect(within(list).getAllByRole("option")).toHaveLength(7);
     expect(list.querySelectorAll("svg[data-family]")).toHaveLength(0);
     const current = screen.getByRole("option", { selected: true });
     expect(current.textContent).toContain("Claude Sonnet 5.5");

@@ -138,7 +138,7 @@ export function ProviderSettings({
                   new URL(p.baseUrl).host
                 : "官方"}{" "}
               · {p.last4 ? "Key …" + p.last4 : "Key 已设置"} ·{" "}
-              {p.models.filter((m) => m.enabled).length} 个模型{!p.enabled && " · 已停用"}
+              {p.models.filter((m) => m.enabled).length} 个模型 · {p.enabled ? "已启用" : "已停用"}
             </span>
             {p.readOnly ? (
               <span>来自 .env · 只读</span>
@@ -193,6 +193,26 @@ function ProviderDetails({
   const relay = draft.kind === "relay";
   const base = normalizeUrl(draft.baseUrl, draft.format);
   const changed = existing && (existing.baseUrl !== base || existing.format !== draft.format);
+  const rows = useProviderStore((s) => s.rows);
+  const [addressTouched, touchAddress] = useState(false);
+  const addressProblem =
+    !base && (addressTouched || !!draft.baseUrl.trim())
+      ? !draft.baseUrl.trim()
+        ? "请填写 API 地址"
+        : /^http:\/\//i.test(draft.baseUrl.trim())
+          ? "远程地址必须使用 HTTPS，仅本机允许 HTTP"
+          : "请填写有效的 HTTPS 地址，不能带账号、查询参数或片段"
+      : "";
+  const needsKey = (!existing || changed) && !draft.apiKey?.trim();
+  const hasDuplicate = rows.some((p) => p.id !== draft.id && p.name === draft.name.trim());
+  const nameProblem =
+    !draft.name.trim() || /[【】\r\n]/.test(draft.name)
+      ? "请填写有效的供应商名称"
+      : hasDuplicate
+        ? "名称已使用，请为这个账号取一个不同的名称"
+        : "";
+  const invalid = !base || !!needsKey || !!nameProblem;
+
   const count = draft.models.filter((m) => m.enabled).length;
   useEffect(() => {
     if (!active) {
@@ -212,9 +232,7 @@ function ProviderDetails({
     if (!dirty || window.confirm("放弃尚未保存的供应商修改？")) done();
   }
   async function perform(action: "save" | "test" | "fetch"): Promise<void> {
-    if (!base) return warn("请使用 HTTPS 地址，仅本机允许 HTTP。地址不能带账号、查询参数或片段");
-    if (!draft.apiKey?.trim() && (changed || !existing))
-      return warn(changed ? "地址或格式已更改，请重新填写 API Key" : "请填写 API Key");
+    if (invalid || busy) return;
     const current = ++generation.current;
     wait(true);
     warn("");
@@ -229,7 +247,7 @@ function ProviderDetails({
       const result = await window.mindcode.providers.models(draft);
       if (current !== generation.current) return;
       if (!result.data) return warn(result.error ?? "连接失败");
-      if (action === "test") return report("模型列表可访问，尚未验证对话");
+      if (action === "test") return report("模型列表可访问，未验证对话权限");
       const known = new Set(draft.models.map((m) => m.id));
       const added = result.data
         .filter((id) => !known.has(id))
@@ -294,6 +312,7 @@ function ProviderDetails({
             onChange={(e) => {
               const next = initialProvider(e.target.value as ProviderDraft["kind"]);
               if (draft.name !== TYPES[draft.kind]) next.name = draft.name;
+              touchAddress(false);
               update({ ...next, apiKey: "" });
               filter("");
               write("");
@@ -311,11 +330,18 @@ function ProviderDetails({
           <input
             type="text"
             autoFocus
+            aria-invalid={!!nameProblem}
+            aria-describedby={nameProblem ? "provider-name-error" : undefined}
             value={draft.name}
             maxLength={60}
             onChange={(e) => update({ name: e.target.value })}
           />
         </label>
+        {nameProblem && (
+          <span role="alert" id="provider-name-error" className="provider-field-help">
+            {nameProblem}
+          </span>
+        )}
         {relay && (
           <label>
             接口格式
@@ -330,29 +356,47 @@ function ProviderDetails({
             </select>
           </label>
         )}
-        <label>
-          API 地址
-          <input
-            type="text"
-            readOnly={!relay}
-            placeholder="https://relay.example.com"
-            value={draft.baseUrl}
-            onChange={(e) => update({ baseUrl: e.target.value, apiKey: "" })}
-          />
-        </label>
-        {relay && (
-          <span className="provider-help">
-            {base
-              ? "请求地址 " +
-                base +
-                (draft.format === "anthropic" ? "/v1/messages" : "/chat/completions")
-              : "仅本机可使用 HTTP，请按服务商说明填写基础地址"}
-          </span>
+        {relay ? (
+          <>
+            <label>
+              API 地址
+              <input
+                type="text"
+                placeholder="https://relay.example.com"
+                value={draft.baseUrl}
+                aria-invalid={!!addressProblem}
+                aria-describedby="provider-address-help"
+                onBlur={() => touchAddress(true)}
+                onChange={(e) => update({ baseUrl: e.target.value, apiKey: "" })}
+              />
+            </label>
+            <span
+              id="provider-address-help"
+              className="provider-field-help"
+              role={addressProblem ? "alert" : undefined}
+            >
+              {addressProblem ||
+                (base
+                  ? "请求地址 " +
+                    base +
+                    (draft.format === "anthropic" ? "/v1/messages" : "/chat/completions")
+                  : "仅本机可使用 HTTP，请按服务商说明填写基础地址")}
+            </span>
+          </>
+        ) : (
+          <div className="provider-fixed">
+            <span>API 地址</span>
+            <span>
+              {draft.baseUrl} <small>官方固定地址</small>
+            </span>
+          </div>
         )}
         <label>
           API Key
           <input
             type="password"
+            aria-required={!!changed || !existing}
+            aria-describedby={changed && needsKey && base ? "provider-key-help" : undefined}
             autoComplete="off"
             placeholder={
               existing && !changed
@@ -365,10 +409,15 @@ function ProviderDetails({
             onChange={(e) => update({ apiKey: e.target.value })}
           />
         </label>
+        {changed && needsKey && base && (
+          <span id="provider-key-help" className="provider-field-help">
+            地址或格式已更改，请重新填写 API Key。
+          </span>
+        )}
         <div className="provider-line">
           <strong>模型 · 已选 {count}</strong>
           {relay && (
-            <button className="mc-button" onClick={() => void perform("fetch")}>
+            <button className="mc-button" disabled={invalid} onClick={() => void perform("fetch")}>
               获取模型列表
             </button>
           )}
@@ -443,8 +492,12 @@ function ProviderDetails({
           <p role={error ? "alert" : "status"}>{busy ? "正在处理…" : error || message}</p>
         )}
         <div className="provider-line">
-          <button className="mc-button" disabled={busy} onClick={() => void perform("test")}>
-            测试连接
+          <button
+            className="mc-button"
+            disabled={busy || invalid}
+            onClick={() => void perform("test")}
+          >
+            测试模型列表
           </button>
           <div className="provider-actions">
             <button className="mc-button" disabled={busy} onClick={leave}>
@@ -452,7 +505,7 @@ function ProviderDetails({
             </button>
             <button
               className="mc-button mc-button--primary"
-              disabled={busy}
+              disabled={busy || invalid}
               onClick={() => void perform("save")}
             >
               保存

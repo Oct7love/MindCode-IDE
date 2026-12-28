@@ -63,21 +63,22 @@ export const UnifiedChatView: React.FC<UnifiedChatViewProps> = memo(({ isResizin
     !current ||
     (mode === "agent" && !current.toolCapable) ||
     (!current.vision && images.length > 0);
-  const hint =
-    error ||
-    (loaded && rows.length && !options.length
-      ? "请启用供应商并勾选模型"
-      : needTool
-        ? "Agent 需要支持工具的模型"
-        : !loaded
-          ? ""
-          : !current && model.includes("::")
-            ? "原供应商已变更，请重新选择模型"
-            : current && !current.vision && images.length
-              ? "请移除图片或切换到支持图片的模型"
-              : current && !current.toolCapable && mode !== "chat"
-                ? "当前模型仅支持文字对话"
-                : "");
+  const stale = loaded && !current && model.includes("::");
+  const oldProvider = stale ? rows.find((p) => p.id === model.split("::")[0]) : undefined;
+  function composerHint(): string {
+    if (error) return error;
+    if (!loaded) return "";
+    if (stale) {
+      const reason = oldProvider?.enabled ? "供应商配置或模型已变更" : "原供应商已停用或移除";
+      return reason + (options.length && !needTool ? "，请重新选择模型" : "，请配置可用模型");
+    }
+    if (rows.length && !options.length) return "请启用供应商并勾选模型";
+    if (needTool) return "Agent 需要支持工具的模型";
+    if (current && !current.vision && images.length) return "请移除图片或切换到支持图片的模型";
+    if (current && !current.toolCapable && mode !== "chat") return "当前模型仅支持文字对话";
+    return "";
+  }
+  const hint = composerHint();
 
   const conversation = getCurrentConversation();
   const messages = conversation?.messages || [];
@@ -254,7 +255,11 @@ export const UnifiedChatView: React.FC<UnifiedChatViewProps> = memo(({ isResizin
       </div>
 
       {hint && (
-        <div className="ai-composer-notice" role="status">
+        <div
+          className={stale ? "ai-composer-notice is-warning" : "ai-composer-notice"}
+          role="status"
+        >
+          {stale && <McIcons.Warning size={15} />}
           {hint}{" "}
           {needTool && (
             <button className="mc-filter" onClick={() => setMode("chat")}>

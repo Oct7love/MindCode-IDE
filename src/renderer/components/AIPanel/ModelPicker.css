@@ -67,7 +67,9 @@
   background: var(--mc-bg-overlay);
   border-radius: var(--mc-radius-lg);
   box-shadow: var(--mc-shadow-overlay);
-  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
 }
 
 .ai-model-option {
@@ -145,6 +147,8 @@
   overflow-wrap: anywhere;
 }
 .ai-model-manage {
+  margin-top: var(--mc-space-1);
+  border-radius: 0;
   flex-shrink: 0;
   background: var(--mc-bg-overlay);
   border-top: 1px solid var(--mc-border-strong);
@@ -159,26 +163,49 @@
   outline: 1px solid var(--mc-accent);
   outline-offset: -1px;
 }
-.ai-model-dropdown {
+
+.ai-model-with-source {
+  height: auto;
+  min-height: 34px;
+  padding-block: var(--mc-space-0-5);
+}
+.ai-model-selection {
   display: flex;
   flex-direction: column;
-  overflow: hidden;
-}
-
-.ai-model-multi {
-  display: flex;
-  gap: var(--mc-space-1);
-  align-items: center;
+  min-width: 0;
+  text-align: left;
+  line-height: 1.28;
 }
 .ai-selected-provider {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  color: var(--mc-text-secondary);
+  font-size: var(--mc-fs-xs);
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.ai-model-with-source .ai-model-name {
+  color: var(--mc-text-primary);
+}
+.ai-model-total {
+  margin-left: auto;
+  font-size: var(--mc-fs-xs);
+  color: var(--mc-text-secondary);
+}
+.ai-model-dropdown [role="option"] {
+  padding-block: var(--mc-space-1);
+  min-height: 40px;
+  scroll-snap-align: end;
+}
+.ai-model-option-name,
+.ai-model-option-desc {
+  line-height: 1.25;
+}
+.ai-model-dropdown .mc-scroll::-webkit-scrollbar-thumb {
+  background: var(--mc-text-muted);
 }
 .ai-model-dropdown [role="listbox"] {
   overflow-y: auto;
   scroll-padding-top: 32px;
-  padding-bottom: var(--mc-space-1);
+  scroll-snap-type: y mandatory;
 }
 .ai-model-dropdown .ai-model-group {
   position: sticky;
@@ -194,4 +221,14 @@
   padding: var(--mc-space-1) var(--mc-space-4);
   color: var(--mc-text-secondary);
   font-size: var(--mc-fs-sm);
+}
+.unified-chat-view > .ai-composer-notice.is-warning {
+  display: flex;
+  align-items: center;
+  gap: var(--mc-space-1-5);
+  color: var(--mc-text-primary);
+}
+.ai-composer-notice.is-warning > svg {
+  color: var(--mc-warning);
+  flex-shrink: 0;
 }
