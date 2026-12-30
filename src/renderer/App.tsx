@@ -120,6 +120,13 @@ const App: React.FC = () => {
   }, [workspace.workspaceRoot]);
   const { aiDrawer, aiVisible, setShowAI } = layout;
   useEffect(() => {
+    const reveal = (): void => {
+      if (aiDrawer) setShowAI(false);
+    };
+    window.addEventListener("mindcode:reveal-test", reveal);
+    return () => window.removeEventListener("mindcode:reveal-test", reveal);
+  }, [aiDrawer, setShowAI]);
+  useEffect(() => {
     void useProviderStore.getState().refresh();
   }, []);
   useEffect(() => {
@@ -136,6 +143,7 @@ const App: React.FC = () => {
     if (!aiDrawer || !aiVisible) return;
     requestAIInputFocus();
     const dismiss = (e: PointerEvent): void => {
+      if (document.querySelector("dialog[open]")) return;
       if (e.target instanceof Element && e.target.closest(".editor-area, .sidebar, .activitybar"))
         setShowAI(false);
     };
@@ -356,6 +364,7 @@ const App: React.FC = () => {
         return;
       }
       if (e.key === "Escape" && !e.defaultPrevented && !e.isComposing) {
+        if (document.querySelector("dialog[open]")) return;
         if (ly.showDiffPanel) {
           e.preventDefault();
           ly.closeDiffPanel();

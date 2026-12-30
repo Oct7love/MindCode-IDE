@@ -155,8 +155,15 @@ export class OpenAIProvider extends BaseAIProvider {
       );
       let finishReason: string | null | undefined;
       let refusal = "";
+      let invalidTextStream = false;
       for await (const chunk of stream) {
         const choice = chunk.choices[0];
+        if (
+          chunk.choices.length > 1 ||
+          choice?.delta?.tool_calls?.length ||
+          choice?.delta?.function_call
+        )
+          invalidTextStream = true;
         const token = choice?.delta?.content || "";
         if (token) {
           fullText += token;
@@ -168,6 +175,10 @@ export class OpenAIProvider extends BaseAIProvider {
       const endError = openaiEndError({ finishReason, refusal, hasText: fullText !== "" });
       if (endError) {
         callbacks.onError(endError);
+        return;
+      }
+      if (callbacks.onIncomplete && (invalidTextStream || finishReason !== "stop")) {
+        callbacks.onIncomplete();
         return;
       }
       callbacks.onComplete(fullText);

@@ -8,18 +8,24 @@
  * - 启动性能追踪
  */
 
-// 在所有模块加载前注入环境变量
+import { guardConsolePipe } from "./console-pipe";
+guardConsolePipe(process.stdout);
+guardConsolePipe(process.stderr);
+
+// 在应用模块加载前注入环境变量
 import { config as loadDotenv } from "dotenv";
 import * as _path from "path";
 loadDotenv({ path: _path.resolve(__dirname, "../../../.env") });
 
 import type { MenuItemConstructorOptions } from "electron";
-import { app, BrowserWindow, dialog, Menu, session, shell } from "electron";
+import { app, BrowserWindow, dialog, Menu, session, shell, powerMonitor } from "electron";
 import * as path from "path";
 import { markStartup } from "../core/performance";
 import {
   registerFSHandlers,
   registerAIHandlers,
+  cancelAgentActions,
+  suspendRehearsal,
   registerGitHandlers,
   registerTerminalHandlers,
   registerSettingsHandlers,
@@ -63,7 +69,10 @@ const ipcContext: IPCContext = {
   isDev,
   getWorkspacePath: () => _workspacePath,
   setWorkspacePath: (p) => {
-    if (p !== _workspacePath) resetWorkspaceIndex();
+    if (p !== _workspacePath) {
+      cancelAgentActions();
+      resetWorkspaceIndex();
+    }
     _workspacePath = p;
   },
 };
@@ -533,6 +542,7 @@ app.whenReady().then(() => {
   // 注册所有 IPC 处理器
   registerFSHandlers(ipcContext);
   registerAIHandlers(ipcContext);
+  powerMonitor.on("suspend", suspendRehearsal);
   registerGitHandlers(ipcContext);
   registerTerminalHandlers(ipcContext);
   registerSettingsHandlers(ipcContext);
@@ -545,8 +555,21 @@ app.whenReady().then(() => {
 });
 
 // 挂在 will-quit 而非 before-quit：退出可能在未保存确认里被取消，此时不应中止正在生成的 AI 回复
-app.on("will-quit", () => {
+let quittingAfterCommand = false;
+app.on("will-quit", (event) => {
   abortAllStreamSessions();
+  const draining = cancelAgentActions();
+  if (draining && !quittingAfterCommand) {
+    event.preventDefault();
+    const timer = setTimeout(resumeQuit, 10500);
+    function resumeQuit(): void {
+      if (quittingAfterCommand) return;
+      clearTimeout(timer);
+      quittingAfterCommand = true;
+      app.quit();
+    }
+    void draining.then(resumeQuit, resumeQuit);
+  }
 });
 
 app.on("window-all-closed", () => {

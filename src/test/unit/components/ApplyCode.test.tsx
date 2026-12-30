@@ -53,7 +53,7 @@ afterEach(() => {
 describe("应用代码块", () => {
   it("没写明文件时是当前打开的文件：先显示会删掉哪些行，允许了才写，之后能撤销", async () => {
     show("改成这样：\n\n```ts\nconst x = 1;\n```\n");
-    fireEvent.click(screen.getByRole("button", { name: "应用" }));
+    fireEvent.click(screen.getByRole("button", { name: "预览差异并应用" }));
     const asking = await card("请求写入文件");
     expect(asking.textContent).toContain("a.ts");
     expect(asking.querySelector(".diff-stat")?.textContent).toBe("+1-3");
@@ -68,18 +68,18 @@ describe("应用代码块", () => {
 
   it("拒绝：不写，卡片收走，按钮回到“应用”，不显示“已应用”", async () => {
     const container = show("```ts\nconst x = 1;\n```\n");
-    fireEvent.click(screen.getByRole("button", { name: "应用" }));
+    fireEvent.click(screen.getByRole("button", { name: "预览差异并应用" }));
     await card("请求写入文件");
     fireEvent.click(screen.getByRole("button", { name: "取消" }));
-    expect(await screen.findByRole("button", { name: "应用" })).toBeTruthy();
+    expect(await screen.findByRole("button", { name: "预览差异并应用" })).toBeTruthy();
     expect(screen.queryByRole("group", { name: "请求写入文件" })).toBeNull();
-    expect(container.textContent).not.toContain("已应用");
+    expect(container.textContent).not.toContain("已写入");
     expect(writeFile).not.toHaveBeenCalled();
   });
 
   it("上文写明了文件就用那个文件；接着点另一段代码的“应用”时换成那一段", async () => {
     show("修改 `src/b.ts`：\n\n```ts\n新\n```\n\n或者：\n\n```ts\n更新的\n```\n");
-    const [first, second] = screen.getAllByRole("button", { name: "应用" });
+    const [first, second] = screen.getAllByRole("button", { name: "预览差异并应用" });
     fireEvent.click(first);
     expect((await card("请求写入文件")).textContent).toContain("b.ts");
     fireEvent.click(second);
@@ -92,11 +92,11 @@ describe("应用代码块", () => {
 
   it("等着决定的时候打开了另一个项目：卡片收走，不会写进新项目里同名的文件", async () => {
     show("修改 `src/b.ts`：\n\n```ts\n新\n```\n");
-    fireEvent.click(screen.getByRole("button", { name: "应用" }));
+    fireEvent.click(screen.getByRole("button", { name: "预览差异并应用" }));
     await card("请求写入文件");
     act(() => useFileStore.setState({ workspaceRoot: "/other" }));
     expect(screen.queryByRole("group", { name: "请求写入文件" })).toBeNull();
-    expect(await screen.findByRole("button", { name: "应用" })).toBeTruthy();
+    expect(await screen.findByRole("button", { name: "预览差异并应用" })).toBeTruthy();
     expect(writeFile).not.toHaveBeenCalled();
   });
 
@@ -109,15 +109,15 @@ describe("应用代码块", () => {
       />
     );
     const { rerender } = render(reply(true));
-    expect(screen.queryByRole("button", { name: "应用" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "预览差异并应用" })).toBeNull();
     rerender(reply(false));
-    expect(screen.getByRole("button", { name: "应用" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "预览差异并应用" })).toBeTruthy();
   });
 
   it("没打开项目时只在编辑器里打开预览，不写盘", () => {
     useFileStore.setState({ workspaceRoot: null, openFiles: [], activeFileId: null });
     show("```ts\nconst x = 1;\n```\n");
-    fireEvent.click(screen.getByRole("button", { name: "应用" }));
+    fireEvent.click(screen.getByRole("button", { name: "预览差异并应用" }));
     expect(useFileStore.getState().openFiles).toMatchObject([
       { isPreview: true, content: "const x = 1;" },
     ]);

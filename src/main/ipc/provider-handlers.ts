@@ -26,7 +26,7 @@ async function guarded<T>(run: () => T | Promise<T>): Promise<IPCResult<T>> {
     };
   }
 }
-export function registerProviders(ctx: IPCContext): void {
+export function registerProviders(ctx: IPCContext, changed: () => void): void {
   typedHandle("providers:list", (event) => {
     if (!validateSender(event, ctx)) return { success: false };
     return guarded(() => ({ rows: providers().list(), notice: providers().notice }));
@@ -35,6 +35,7 @@ export function registerProviders(ctx: IPCContext): void {
     if (!validateSender(event, ctx)) return { success: false };
     return guarded(() => {
       providers().save(draft);
+      changed();
       return providers().list();
     });
   });
@@ -42,6 +43,7 @@ export function registerProviders(ctx: IPCContext): void {
     if (!validateSender(event, ctx)) return { success: false };
     return guarded(() => {
       providers().remove(id);
+      changed();
       return providers().list();
     });
   });

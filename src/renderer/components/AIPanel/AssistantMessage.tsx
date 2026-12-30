@@ -15,9 +15,12 @@ import { MessageActions } from "./MessageActions";
 import type { ContextMenuPosition } from "./MessageContextMenu";
 import { MessageContextMenu } from "./MessageContextMenu";
 import { CopyFeedback } from "./CopyFeedback";
+import type { ApprovalMode } from "../../../shared/agentPermissions";
 import type { ThinkingUIData, AIMode, ToolCallStatus } from "../../stores";
 import { useFileStore } from "../../stores";
 import { cleanCodeForApply, detectFilePath, getExtensionForLanguage } from "./utils/applyService";
+import { PlanCard } from "./ModeWork";
+import { modeLabel, type Proposal } from "./modeTransfer";
 import { McIcons } from "../McIcons";
 import { getPlatform } from "../../utils/platform";
 import "./AssistantMessage.css";
@@ -25,12 +28,16 @@ import "./MessageContextMenu.css";
 
 /** 用户按下停止时，引擎在回复末尾写入的标记；只认结尾处的，正文里提到这几个字不算 */
 const INTERRUPTED_TAIL = /\n*\[已停止\]\s*$/;
+const STOPPED_REQUESTS_TAIL = /\n*\[已停止后续请求\]\s*$/;
 
 interface Message {
   id: string;
   role: "user" | "assistant" | "system" | "tool";
   content: string;
   mode?: AIMode;
+  approvalMode?: ApprovalMode;
+  rehearsal?: boolean;
+  autoTrial?: boolean;
   toolCalls?: {
     id: string;
     name: string;
@@ -39,7 +46,8 @@ interface Message {
     result?: unknown;
     error?: string;
   }[];
-  plan?: { title: string; tasks: { id: string; label: string; status?: string }[] };
+  plan?: React.ComponentProps<typeof PlanCard>["plan"];
+  planIssue?: string;
   /** 已经存下的思考过程；正在进行的那一段由 thinkingText 传入 */
   thinkingContent?: string;
   isStreaming?: boolean;
@@ -50,6 +58,12 @@ interface Message {
 }
 
 interface AssistantMessageProps {
+  currentPlan?: boolean;
+  updateFailed?: boolean;
+  revised?: boolean;
+  onSelectionChange?: () => void;
+  onPrepare?: (proposal: Proposal) => void;
+  onRevise?: () => void;
   message: Message;
   isLast: boolean;
   /** 这条回复还没结束（包括正在执行工具、还没有文字的时候） */
@@ -78,6 +92,12 @@ export const AssistantMessage: React.FC<AssistantMessageProps> = memo(
   ({
     message,
     isLast: _isLast,
+    currentPlan,
+    updateFailed,
+    revised,
+    onSelectionChange,
+    onPrepare,
+    onRevise,
     isGenerating = false,
     confirm,
     thinkingText,
@@ -110,20 +130,25 @@ export const AssistantMessage: React.FC<AssistantMessageProps> = memo(
     // 只有以前保存的、没有这个字段的消息才退回按前缀判断。
     const errorPrefix = /^(?:错误|Error)[:：]\s*/.exec(message.content);
     const hasError = message.isError ?? errorPrefix !== null;
-    const wasInterrupted = INTERRUPTED_TAIL.test(message.content);
+    const toolCalls = (message.toolCalls ?? []) as ToolCallStatus[];
+    // 停止后续对话时，隔离测试可能还在退出。只根据本条工具的实时状态显示等待提示。
+    const stoppedTest = STOPPED_REQUESTS_TAIL.test(message.content)
+      ? toolCalls.find((call) => call.name === "isolated_test" && call.approvalLog?.test)
+      : undefined;
+    const tail = stoppedTest ? STOPPED_REQUESTS_TAIL : INTERRUPTED_TAIL;
+    const wasInterrupted = tail.test(message.content);
     /** 正文：去掉“错误:”前缀和末尾的“[已停止]”标记，它们各有自己的呈现方式 */
     const bodyText = (
       hasError && !message.streamError && errorPrefix
         ? message.content.slice(errorPrefix[0].length)
         : message.content
     )
-      .replace(INTERRUPTED_TAIL, "")
+      .replace(tail, "")
       .trimEnd();
 
     const failure = hasError
       ? parseProviderError(message.streamError?.replace(/^(?:错误|Error)[:：]\s*/, "") ?? bodyText)
       : null;
-    const toolCalls = (message.toolCalls ?? []) as ToolCallStatus[];
     // 停在某一步工具调用上时，那一步自己写着“已停止”
     const stoppedAtStep = !bodyText && toolCalls.at(-1)?.error === STOPPED;
     const thinkingNow = Boolean(thinkingText) || isThinking;
@@ -141,7 +166,7 @@ export const AssistantMessage: React.FC<AssistantMessageProps> = memo(
     const handleApplyCode = useCallback(
       (code: string, language: string): Promise<boolean> => {
         const content = cleanCodeForApply(code);
-        // 没写明是哪个文件时用当前打开的文件，再没有就新建一个
+        // 没写明文件时预览当前文件的差异。没有目标时只在编辑器预览。
         const active = getActiveFile();
         const path =
           detectFilePath(code, language, message.content) ??
@@ -149,9 +174,11 @@ export const AssistantMessage: React.FC<AssistantMessageProps> = memo(
           `untitled-${Date.now()}.${getExtensionForLanguage(language)}`;
 
         applyRef.current?.settle(false);
-        if (!workspaceRoot) {
+        if (!workspaceRoot || path.startsWith("untitled-")) {
           openPreviewFile(path, content, "ai", language);
-          setFeedbackMessage("已在编辑器中打开");
+          setFeedbackMessage(
+            workspaceRoot ? "请先打开目标文件再应用，当前仅预览" : "已在编辑器中打开",
+          );
           setShowFeedback(true);
           return Promise.resolve(false);
         }
@@ -281,7 +308,8 @@ export const AssistantMessage: React.FC<AssistantMessageProps> = memo(
         if (message.isStreaming) return;
 
         // 按键发生在代码编辑器里：要复制的是代码。编辑器自己管理选区，上面那个判断看不到
-        if (e.target instanceof Element && e.target.closest(".monaco-editor")) return;
+        if (e.target instanceof Element && e.target.closest(".monaco-editor, textarea, input"))
+          return;
 
         const modKey = getPlatform() === "mac" ? e.metaKey : e.ctrlKey;
 
@@ -333,6 +361,24 @@ export const AssistantMessage: React.FC<AssistantMessageProps> = memo(
       >
         {/* 消息体 */}
         <div className="message-body">
+          {message.mode && (
+            <div className="mode-stamp">
+              {modeLabel[message.mode]}
+              {message.mode === "agent" && message.approvalMode && (
+                <span>· {message.approvalMode === "review" ? "帮我批准" : "由我确认"}</span>
+              )}
+            </div>
+          )}
+          {(message.rehearsal || message.autoTrial) &&
+            !isGenerating &&
+            !toolCalls.some((t) => t.name === "isolated_test") && (
+              <div role="status" className="iso-ended">
+                <McIcons.Info size={14} />
+                {message.autoTrial
+                  ? "本条未申请隔离测试，自动授权已结束。"
+                  : "本条未申请隔离测试，演练已结束。"}
+              </div>
+            )}
           {/* 过程：之前各轮的思考、工具记录、正在进行的思考，都排在回答正文之前 */}
           {(toolCalls.length > 0 || message.thinkingContent || thinkingNow) && (
             <div className="message-process">
@@ -363,7 +409,7 @@ export const AssistantMessage: React.FC<AssistantMessageProps> = memo(
             />
           ) : (
             <>
-              {(!failure || message.streamError) && bodyText && (
+              {!message.plan && (!failure || message.streamError) && bodyText && (
                 <div className="message-card">
                   <div className="message-content">
                     <MarkdownRenderer
@@ -371,7 +417,9 @@ export const AssistantMessage: React.FC<AssistantMessageProps> = memo(
                       onOpenInEditor={handleOpenInEditor}
                       // 还没写完时不给：代码块可能只收到一半，应用的会是半截
                       onApplyCode={
-                        isGenerating || hasError || wasInterrupted ? undefined : handleApplyCode
+                        isGenerating || hasError || wasInterrupted || message.planIssue
+                          ? undefined
+                          : handleApplyCode
                       }
                       onPreviewCode={handlePreviewCode}
                     />
@@ -417,9 +465,13 @@ export const AssistantMessage: React.FC<AssistantMessageProps> = memo(
                 </div>
               )}
               {wasInterrupted && !stoppedAtStep && (
-                <div className="message-interrupted">
+                <div className="message-interrupted" role="status">
                   <McIcons.Stop size={14} />
-                  已手动停止生成
+                  {stoppedTest
+                    ? stoppedTest.status === "running" && !stoppedTest.approvalLog?.testResult
+                      ? "已停止后续对话，等待测试副本清理完成。"
+                      : "已停止后续对话。"
+                    : "已手动停止生成"}
                 </div>
               )}
             </>
@@ -441,26 +493,47 @@ export const AssistantMessage: React.FC<AssistantMessageProps> = memo(
             />
           )}
 
-          {/* Plan 卡片 */}
-          {message.plan && (
-            <div className="message-plan">
-              <div className="plan-header">
-                <McIcons.ListChecks size={14} />
-                <span className="plan-title">{message.plan.title}</span>
-              </div>
-              <div className="plan-tasks">
-                {message.plan.tasks.slice(0, 4).map((t: { id: string; label: string }) => (
-                  <div key={t.id} className="plan-task">
-                    <McIcons.Dot size={10} className="task-bullet" />
-                    <span className="task-label">{t.label}</span>
-                  </div>
-                ))}
-                {message.plan.tasks.length > 4 && (
-                  <div className="plan-more">还有 {message.plan.tasks.length - 4} 项</div>
-                )}
-              </div>
+          {message.planIssue && (
+            <div role="status" className="mode-alert">
+              {message.planIssue}
             </div>
           )}
+          {message.plan && (
+            <PlanCard
+              plan={message.plan}
+              current={currentPlan}
+              onPrepare={onPrepare}
+              onRevise={onRevise}
+              updateFailed={updateFailed}
+              revised={revised}
+              onSelectionChange={onSelectionChange}
+            />
+          )}
+          {onPrepare &&
+            !message.plan &&
+            !isGenerating &&
+            !wasInterrupted &&
+            !hasError &&
+            bodyText &&
+            (message.mode === "debug" || message.mode === "chat") && (
+              <button
+                className="mode-link"
+                onClick={() => {
+                  const selection = window.getSelection();
+                  const selected =
+                    selection?.rangeCount &&
+                    messageRef.current?.contains(selection.getRangeAt(0).commonAncestorContainer)
+                      ? selection.toString().trim()
+                      : "";
+                  onPrepare({
+                    label: "来自 " + modeLabel[message.mode!] + " · 建议",
+                    text: selected || bodyText,
+                  });
+                }}
+              >
+                交给 Agent
+              </button>
+            )}
         </div>
 
         {/* 右键菜单 */}

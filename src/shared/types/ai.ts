@@ -37,6 +37,8 @@ export interface ToolCallbacks extends StreamCallbacks {
 }
 
 export interface StreamCallbacks {
+  /** 需要完整纯文本的调用方可选择拒绝截断、工具输出或缺少结束标记的流。 */
+  onIncomplete?: () => void;
   onToken: (token: string) => void;
   onThinking?: (token: string) => void; // 思考过程回调
   onThinkingComplete?: () => void; // 思考完成回调

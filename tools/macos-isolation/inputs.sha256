@@ -1,0 +1,3 @@
+e43584762ceca835b8a76a6b0bdd84e92ccb4520546989f93e0c03ae7bf0f9e5  src/test/unit/utils/lineDiff.test.ts
+21cad8b73dbbf132f31d39eced059aa72f7b942a00fe5b82a58452b2ef5bb079  src/renderer/utils/lineDiff.ts
+19b96ab509cfb0d7eba442d206e1efa52191dcf797a2b89254595ac0454a1490  src/shared/lineDiff.ts

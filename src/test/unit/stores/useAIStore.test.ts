@@ -1,4 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
+import { saveConversations } from "@services/conversationPersistence";
+import { parsePlanReply } from "../../../renderer/components/AIPanel/planReply";
 import { useAIStore } from "@stores/useAIStore";
 import type { AIMode, ContextItem } from "@stores/useAIStore";
 
@@ -18,6 +20,15 @@ beforeEach(() => {
 });
 
 describe("useAIStore", () => {
+  it("计划完成或解析失败立即保存，快速重启也能恢复", () => {
+    const store = useAIStore.getState();
+    store.addMessage({ role: "assistant", mode: "plan", content: "" });
+    for (const text of ['{"tasks":[{"id":"1","label":"核对样例"}]}', '{"tasks":[']) {
+      store.updateLastMessage(text, parsePlanReply(text));
+      expect(saveConversations).toHaveBeenLastCalledWith(useAIStore.getState().conversations, true);
+    }
+  });
+
   describe("初始状态", () => {
     it("mode 默认为 chat", () => {
       expect(useAIStore.getState().mode).toBe("chat");

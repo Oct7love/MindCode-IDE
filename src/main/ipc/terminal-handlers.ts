@@ -1,3 +1,5 @@
+import { planCommand, type CommandPlan } from "../security/managedCommand";
+import type { InvokeResult } from "../../shared/types/ipc";
 /**
  * Terminal IPC Handlers
  *
@@ -356,66 +358,7 @@ export function registerTerminalHandlers(ctx: IPCContext): void {
     if (!ctx.getWorkspacePath()) {
       return { success: false, error: "请先打开工作区后再执行命令", errorCode: "ERR_NO_WORKSPACE" };
     }
-    try {
-      const safetyCheck = isCommandSafe(command);
-      if (!safetyCheck.safe) {
-        return {
-          success: false,
-          error: safetyCheck.reason,
-          data: { stdout: "", stderr: safetyCheck.reason || "Command blocked" },
-        };
-      }
-
-      const { cmd, args } = parseCommand(command);
-      const spawnCwd = cwd && fs.existsSync(cwd) ? cwd : undefined;
-
-      const result = await new Promise<{ stdout: string; stderr: string }>((resolve, reject) => {
-        const child = spawn(cmd, args, {
-          cwd: spawnCwd,
-          env: getSafeEnv(),
-          shell: false,
-          timeout: COMMAND_TIMEOUT_MS,
-          windowsHide: true,
-        });
-
-        let stdout = "";
-        let stderr = "";
-
-        child.stdout?.on("data", (chunk: Buffer) => {
-          stdout += chunk.toString();
-          if (stdout.length > 10 * 1024 * 1024) {
-            child.kill();
-            reject(new Error("Output exceeded 10MB limit"));
-          }
-        });
-
-        child.stderr?.on("data", (chunk: Buffer) => {
-          stderr += chunk.toString();
-          if (stderr.length > 10 * 1024 * 1024) {
-            child.kill();
-            reject(new Error("Stderr exceeded 10MB limit"));
-          }
-        });
-
-        child.on("error", (err) => reject(err));
-        child.on("close", (code) => {
-          if (code === 0) resolve({ stdout, stderr });
-          else
-            reject(
-              Object.assign(new Error(`Process exited with code ${code}`), { stdout, stderr }),
-            );
-        });
-      });
-
-      return { success: true, data: result };
-    } catch (error: unknown) {
-      const err = error as Error & { stdout?: string; stderr?: string };
-      return {
-        success: false,
-        error: err.message,
-        data: { stdout: err.stdout || "", stderr: err.stderr || err.message },
-      };
-    }
+    return executeCheckedCommand(command, cwd);
   });
 
   // 切换目录
@@ -452,4 +395,76 @@ export function registerTerminalHandlers(ctx: IPCContext): void {
   typedHandle("terminal:pwd", async () => {
     return { success: true, data: process.cwd() };
   });
+}
+
+export function prepareAgentCommand(command: string, cwd: string, root: string): CommandPlan {
+  const check = isCommandSafe(command);
+  if (!check.safe || command.length > 8192 || command.includes("\0"))
+    throw Error(check.reason || "命令内容无效");
+  const { cmd, args } = parseCommand(command);
+  return planCommand(cmd, args, cwd, root, getSafeEnv());
+}
+
+async function executeCheckedCommand(
+  command: string,
+  cwd?: string,
+): Promise<InvokeResult<"terminal:execute">> {
+  try {
+    const safetyCheck = isCommandSafe(command);
+    if (!safetyCheck.safe) {
+      return {
+        success: false,
+        error: safetyCheck.reason,
+        data: { stdout: "", stderr: safetyCheck.reason || "Command blocked" },
+      };
+    }
+
+    const { cmd, args } = parseCommand(command);
+    const spawnCwd = cwd && fs.existsSync(cwd) ? cwd : undefined;
+
+    const result = await new Promise<{ stdout: string; stderr: string }>((resolve, reject) => {
+      const child = spawn(cmd, args, {
+        cwd: spawnCwd,
+        env: getSafeEnv(),
+        shell: false,
+        timeout: COMMAND_TIMEOUT_MS,
+        windowsHide: true,
+      });
+
+      let stdout = "";
+      let stderr = "";
+
+      child.stdout?.on("data", (chunk: Buffer) => {
+        stdout += chunk.toString();
+        if (stdout.length > 10 * 1024 * 1024) {
+          child.kill();
+          reject(new Error("Output exceeded 10MB limit"));
+        }
+      });
+
+      child.stderr?.on("data", (chunk: Buffer) => {
+        stderr += chunk.toString();
+        if (stderr.length > 10 * 1024 * 1024) {
+          child.kill();
+          reject(new Error("Stderr exceeded 10MB limit"));
+        }
+      });
+
+      child.on("error", (err) => reject(err));
+      child.on("close", (code) => {
+        if (code === 0) resolve({ stdout, stderr });
+        else
+          reject(Object.assign(new Error(`Process exited with code ${code}`), { stdout, stderr }));
+      });
+    });
+
+    return { success: true, data: result };
+  } catch (error: unknown) {
+    const err = error as Error & { stdout?: string; stderr?: string };
+    return {
+      success: false,
+      error: err.message,
+      data: { stdout: err.stdout || "", stderr: err.stderr || err.message },
+    };
+  }
 }

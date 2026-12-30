@@ -5,9 +5,12 @@
  * 写文件的差异是结果，不收进去。模型在两次调用之间说的话，显示在对应那一步的上方。
  */
 import React, { memo, useState } from "react";
+import { revealHidden } from "../../utils/revealHidden";
+import type { ApprovalLog } from "../../../shared/agentPermissions";
 import type { ToolCallStatus } from "../../stores";
 import { MarkdownRenderer } from "../MarkdownRenderer";
 import { McIcons } from "../McIcons";
+import { TestTrail } from "./IsolationControl";
 import { StatusMark } from "./StatusMark";
 import { ToolBlock } from "./ToolBlock";
 import type { ToolConfirm } from "./ToolConfirmCard";
@@ -28,6 +31,75 @@ interface ToolTrailProps {
 
 type StepProps = Omit<ToolTrailProps, "calls" | "active"> & { call: ToolCallStatus };
 
+function CommandInfo({
+  log,
+  status,
+}: {
+  log: ApprovalLog;
+  status: ToolCallStatus["status"];
+}): React.ReactElement | null {
+  const p = log.preview;
+  if (!p) return null;
+  const e = log.execution;
+  if (!e && status === "pending")
+    return (
+      <div className="command-preview">
+        <div>
+          本机程序 <bdi>{revealHidden(p.program)}</bdi>
+        </div>
+        <div>
+          参数 <bdi>{revealHidden(JSON.stringify(p.args))}</bdi>
+        </div>
+        <div>
+          工作目录 <bdi>{revealHidden(p.cwd)}</bdi>
+        </div>
+      </div>
+    );
+  if (!e)
+    return status === "running" ? (
+      <strong>{log.stopping ? "正在停止本机命令…" : "正在启动或运行本机命令…"}</strong>
+    ) : null;
+  const reason = {
+    cancel: "已请求取消",
+    timeout: "运行超时",
+    limit: "输出超过 1 MiB",
+    scope: "授权范围已变更",
+    exit: "本机命令",
+    startup: "启动异常",
+  }[e.reason];
+  const state = {
+    finished: "已结束",
+    stopped: "受管进程组已停止",
+    unknown: "未能确认停止，请检查进程",
+    notStarted: "未执行",
+  }[e.state];
+  return (
+    <div className="command-preview">
+      <strong>
+        {reason} · {state}
+      </strong>
+      <div>
+        {e.code !== null && "退出码 " + e.code + " · "}
+        {e.signal && e.signal + " · "}
+        {e.elapsedMs} ms · 输出 {e.bytes} B
+      </div>
+      {e.state !== "notStarted" && (
+        <details>
+          <summary>
+            期间观察到 {e.changed.length} 个路径变化{e.partial ? " · 仅部分范围" : ""}
+          </summary>
+          {e.changed.map((name) => (
+            <div key={name}>
+              <bdi>{revealHidden(name)}</bdi>
+            </div>
+          ))}
+          仅比较项目文件元数据，可能包含你的修改。项目外、隐藏文件及独立后台进程未核实，不会自动还原。
+        </details>
+      )}
+    </div>
+  );
+}
+
 const Step: React.FC<StepProps> = ({ call, confirm, onCopy }) => (
   <>
     {call.note && (
@@ -35,17 +107,55 @@ const Step: React.FC<StepProps> = ({ call, confirm, onCopy }) => (
         <MarkdownRenderer content={call.note} />
       </div>
     )}
-    <ToolBlock
-      id={call.id}
-      name={call.name}
-      args={call.args}
-      status={call.status}
-      result={call.result}
-      error={call.error}
-      checkpointId={call.checkpointId}
-      confirm={confirm?.callId === call.id ? confirm : undefined}
-      onCopy={onCopy}
-    />
+    {call.approvalLog?.test ? (
+      <TestTrail entry={call.approvalLog} status={call.status} />
+    ) : (
+      call.approvalLog && (
+        <div className="permission-log" role="status" data-state={call.approvalLog.decision}>
+          <strong>
+            {
+              {
+                reviewing: "等待自动审核",
+                manual:
+                  call.approvalLog.manualMode || call.name === "terminal_execute"
+                    ? "由我确认"
+                    : "转由你确认",
+                approved: "自动审核通过",
+                denied: "自动审核拒绝",
+                cancelled: "审核已取消",
+              }[call.approvalLog.decision]
+            }
+          </strong>
+          <span>{call.approvalLog.reason}</span>
+          <CommandInfo log={call.approvalLog} status={call.status} />
+          {call.approvalLog.decision === "reviewing" && (
+            <span>· {String(call.args.path ?? "")}</span>
+          )}
+          {call.approvalLog.reviews > 0 && <span>· 已审核 {call.approvalLog.reviews} 次</span>}
+        </div>
+      )
+    )}
+    {!call.approvalLog?.test && call.approvalLog?.decision === "denied" && (
+      <div className="tool-block">未写入 · {String(call.args.path ?? "")}</div>
+    )}
+    {call.approvalLog?.decision !== "denied" &&
+      call.approvalLog?.decision !== "reviewing" &&
+      !(
+        call.approvalLog?.decision === "approved" &&
+        (call.status === "pending" || call.status === "running")
+      ) && (
+        <ToolBlock
+          id={call.id}
+          name={call.name}
+          args={call.args}
+          status={call.status}
+          result={call.result}
+          error={call.error}
+          checkpointId={call.checkpointId}
+          confirm={confirm?.callId === call.id ? confirm : undefined}
+          onCopy={onCopy}
+        />
+      )}
   </>
 );
 

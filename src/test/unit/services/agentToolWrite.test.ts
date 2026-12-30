@@ -142,3 +142,61 @@ describe("新文件", () => {
     expect(createFolder).not.toHaveBeenCalled();
   });
 });
+
+describe("写入确认和快照边界", () => {
+  it("文件在预览后发生变化，不再复用旧确认", async () => {
+    disk[FILE] = { data: "重新保存", encoding: "utf8" };
+    const approved = {
+      path: FILE,
+      workspace: "/ws",
+      original: "旧内容",
+      content: "新内容",
+      encoding: "utf8" as const,
+    };
+    const args = { path: FILE, content: approved.content };
+    for (const original of ["旧内容", null]) {
+      const result = await agentToolService.execute("workspace_writeFile", args, {
+        ...approved,
+        original,
+      });
+      expect(result.success).toBe(false);
+    }
+    disk[FILE].data = "旧内容";
+    for (const changed of [
+      { workspace: "/other" },
+      { path: "/ws/b.ts" },
+      { content: "不同内容" },
+      { encoding: "gbk" as const },
+    ]) {
+      const result = await agentToolService.execute("workspace_writeFile", args, {
+        ...approved,
+        ...changed,
+      });
+      expect(result.success).toBe(false);
+    }
+    expect(writeFile).not.toHaveBeenCalled();
+  });
+  it("容量达到上限时不丢弃旧快照，可从最近写入恢复至最早版本", async () => {
+    disk[FILE] = { data: "v0", encoding: "utf8" };
+    for (let n = 1; n <= 50; n++) expect((await write("v" + n)).success).toBe(true);
+    const [first] = agentToolService.getCheckpoints();
+    expect((await write("v51")).success).toBe(false);
+    expect(agentToolService.getCheckpoints()).toHaveLength(50);
+    expect(disk[FILE].data).toBe("v50");
+    expect((await agentToolService.rollback(first.id)).success).toBe(true);
+    expect(disk[FILE].data).toBe("v0");
+    expect(agentToolService.getCheckpoints()).toHaveLength(0);
+  });
+  it("外部编辑、切换工作区和改变编码都会阻止还原", async () => {
+    disk[FILE] = { data: "旧", encoding: "utf8" };
+    const { checkpointId } = await write("新");
+    disk[FILE].data = "外部保存";
+    expect((await write("覆盖")).success).toBe(false);
+    disk[FILE] = { data: "新", encoding: "gbk" };
+    expect((await agentToolService.rollback(checkpointId!)).success).toBe(false);
+    disk[FILE].encoding = "utf8";
+    agentToolService.setContext({ workspaceRoot: "/other" });
+    expect((await agentToolService.rollback(checkpointId!)).success).toBe(false);
+    expect(disk[FILE].data).toBe("新");
+  });
+});

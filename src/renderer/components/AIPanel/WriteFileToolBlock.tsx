@@ -6,6 +6,7 @@
  */
 import React, { memo, useEffect, useMemo, useState } from "react";
 import { useFileStore, type ToolCallStatus } from "../../stores";
+import type { EncodingId } from "../../../shared/types/encoding";
 import { agentToolService } from "../../services/agentToolService";
 import { diffLines } from "../../utils/lineDiff";
 import { resolveWorkspacePath, splitPath } from "../../utils/paths";
@@ -19,14 +20,18 @@ import { toolIcon, toolLabel } from "./aiIcons";
 import { declinedLabel } from "./toolSteps";
 
 /** 写入之前的内容 */
-type Before = { kind: "loading" | "new" | "unknown" } | { kind: "text"; text: string };
+type Before =
+  | { kind: "loading" | "new" | "unknown" }
+  | { kind: "text"; text: string; encoding?: EncodingId };
 
 /** 还没写：磁盘上的就是。文件不存在和读不出来要分开，不能把读不出来的当成新文件 */
 async function readFromDisk(path: string): Promise<Before> {
   try {
     const result = await window.mindcode?.fs?.readFile?.(path);
     if (result?.success && typeof result.data === "string") {
-      return { kind: "text", text: result.data };
+      return result.lossless === false
+        ? { kind: "unknown" }
+        : { kind: "text", text: result.data, encoding: result.encoding };
     }
     const found = await window.mindcode?.fs?.exists?.(path);
     return { kind: found?.success && found.data === false ? "new" : "unknown" };
@@ -45,7 +50,9 @@ function readFromCheckpoint(path: string, id: string | undefined): Before {
 }
 
 const sameContent = (a: Before, b: Before): boolean =>
-  a.kind === "text" && b.kind === "text" ? a.text === b.text : a.kind === b.kind;
+  a.kind === "text" && b.kind === "text"
+    ? a.text === b.text && a.encoding === b.encoding
+    : a.kind === b.kind;
 
 function useContentBefore(
   path: string,
@@ -104,6 +111,7 @@ export const WriteFileToolBlock: React.FC<WriteFileToolBlockProps> = memo(
     const filePath = revealHidden(rawPath);
     const workspaceRoot = useFileStore((state) => state.workspaceRoot);
     const fullPath = resolveWorkspacePath(rawPath, workspaceRoot);
+    const dirty = useFileStore((s) => s.openFiles.some((f) => f.path === fullPath && f.isDirty));
     const { before, changed, recheck } = useContentBefore(
       fullPath,
       Boolean(confirm),
@@ -160,15 +168,29 @@ export const WriteFileToolBlock: React.FC<WriteFileToolBlockProps> = memo(
       const isNew = before.kind === "new";
       return (
         <ToolConfirmCard
-          confirm={confirm}
+          confirm={{
+            ...confirm,
+            onAllow: () =>
+              confirm.onAllow({
+                path: fullPath,
+                workspace: workspaceRoot,
+                content: newContent,
+                original: before.kind === "text" ? before.text : null,
+                encoding: before.kind === "text" ? before.encoding : undefined,
+              }),
+          }}
           title={isNew ? "请求创建文件" : "请求写入文件"}
           allowLabel="写入文件"
           rejectLabel="取消"
+          blocked={dirty || before.kind === "unknown"}
           recheck={recheck}
         >
+          {dirty && <p role="alert">文件有未保存的编辑，请先保存或取消本次写入</p>}
           <p className="tool-confirm-note">
+            {confirm.callId === "apply" ? "手动应用 · " : "Agent · "}
+            {!isNew && "将替换整个文件，请核对删除行。"}
             {isNew
-              ? "尚未创建文件。写入后将直接保存到磁盘。"
+              ? "尚未创建文件。写入后将直接保存到磁盘。新文件无法自动还原。"
               : "尚未修改磁盘。写入工作区后可审阅或还原。"}
           </p>
           <div className="tool-confirm-file">
@@ -192,7 +214,7 @@ export const WriteFileToolBlock: React.FC<WriteFileToolBlockProps> = memo(
               <p className="tool-confirm-note">这个文件刚刚被改过，下面换成了最新的差异</p>
             )}
             {before.kind === "unknown" && (
-              <p className="tool-confirm-note">读不到现在的内容，下面是要写入的全部内容</p>
+              <p className="tool-confirm-note">读不到现在的内容，无法安全确认写入</p>
             )}
             {(lines.length > 0 || before.kind === "text") && (
               <DiffView before={oldContent} after={newContent} maxHeight={180} />
@@ -216,7 +238,7 @@ export const WriteFileToolBlock: React.FC<WriteFileToolBlockProps> = memo(
                 ? "已保留修改"
                 : before.kind === "text"
                   ? "已写入工作区（待审阅）"
-                  : "已写入工作区"
+                  : "已写入工作区 · 无可用快照"
         }
       />
     );

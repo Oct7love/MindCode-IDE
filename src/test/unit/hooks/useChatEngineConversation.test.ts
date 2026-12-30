@@ -1,3 +1,4 @@
+import { manualBridge } from "../approvalFixture";
 /** 回复属于发起它的那个对话：生成中切换、新建、删除对话，都不能写进别的对话 */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, renderHook, waitFor } from "@testing-library/react";
@@ -49,6 +50,7 @@ beforeEach(() => {
   readFile.mockReset().mockResolvedValue({ success: true, data: "内容" });
   onPendingConfirm.mockReset();
   vi.stubGlobal("mindcode", {
+    agentApproval: manualBridge(),
     ai: {
       chatStream: (_m: string, msgs: ChatMessage[], cb: Callbacks) => open(cb, msgs),
       chatStreamWithTools: (_m: string, msgs: ChatMessage[], _t: unknown, cb: Callbacks) =>
@@ -711,5 +713,45 @@ describe("排队和重试时的供应商", () => {
       useProviderStore.setState(useProviderStore.getInitialState());
       useAIStore.setState(state);
     }
+  });
+});
+
+describe("Plan 完成路径", () => {
+  const answer = JSON.stringify({
+    title: "导出",
+    goal: "兼容",
+    tasks: Array.from({ length: 6 }, (_, i) => ({
+      id: "t" + i,
+      label: "步骤" + i,
+      files: ["src/" + i + ".ts"],
+      acceptance: "通过" + i,
+      dependsOn: i ? ["t0"] : [],
+    })),
+  });
+  it.each(["普通", "结构化", "工具", "读取后"])("%s 只在最终回复生成完整计划", async (path) => {
+    useAIStore.setState({ mode: "plan", useThinkingUIMode: path === "结构化" });
+    const hook = setup(path === "工具" || path === "读取后");
+    await send(hook, "列出计划");
+    if (path === "读取后") {
+      await act(async () => {
+        streams[0].cb.onToolCall([
+          { id: "read", name: "workspace_readFile", arguments: { path: "a.ts" } },
+        ]);
+        streams[0].cb.onComplete("先读代码");
+      });
+      await waitFor(() => expect(streams.length).toBe(2));
+      expect(last("A").plan).toBeUndefined();
+    }
+    await act(async () => {
+      streams.at(-1)!.cb.onToken(answer);
+      streams.at(-1)!.cb.onComplete(answer);
+    });
+    expect(last("A").plan?.tasks).toHaveLength(6);
+    expect(last("A").plan?.tasks[5]).toMatchObject({
+      files: ["src/5.ts"],
+      dependsOn: ["t0"],
+      acceptance: "通过5",
+    });
+    expect(last("B").plan).toBeUndefined();
   });
 });

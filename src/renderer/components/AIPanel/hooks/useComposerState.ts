@@ -5,7 +5,7 @@
 import { useState, useRef, useCallback, useEffect } from "react";
 
 interface ComposerStateOptions {
-  onSend: (input: string) => void;
+  onSend: (input: string) => void | boolean;
   onStop: () => void;
   onPickerOpen: (pos: { x: number; y: number }) => void;
   isLoading: boolean;
@@ -37,8 +37,7 @@ export function useComposerState(options: ComposerStateOptions) {
       if (e.key === "Enter" && !e.shiftKey) {
         e.preventDefault();
         if (input.trim() && canSend) {
-          onSend(input);
-          setInput("");
+          if (onSend(input) !== false) setInput("");
         }
       }
       // Escape 停止
@@ -78,8 +77,7 @@ export function useComposerState(options: ComposerStateOptions) {
   // 发送处理
   const handleSend = useCallback(() => {
     if (input.trim()) {
-      onSend(input);
-      setInput("");
+      if (onSend(input) !== false) setInput("");
     }
   }, [input, onSend]);
 

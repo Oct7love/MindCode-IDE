@@ -15,7 +15,13 @@ vi.mock("../../../renderer/services/agentToolService", () => ({ agentToolService
 const readFile = vi.fn();
 
 const CHECKPOINTS = [
-  { id: "cp1", filePath: "/ws/src/index.ts", originalContent: "a\nb\nc", timestamp: 1 },
+  {
+    id: "cp1",
+    filePath: "/ws/src/index.ts",
+    originalContent: "a\nb\nc",
+    writtenContent: "a\nx\nc\nd",
+    timestamp: 1,
+  },
   { id: "cp2", filePath: "/ws/src/utils/gone.ts", originalContent: "x", timestamp: 2 },
 ];
 
@@ -99,17 +105,29 @@ describe("PendingChanges", () => {
     const accept = within(card).getByRole("button", { name: "保留修改" });
     expect(accept.classList.contains("mc-button--primary")).toBe(true);
     await act(async () => {
-      fireEvent.click(within(card).getByRole("button", { name: "还原修改" }));
+      fireEvent.click(within(card).getByRole("button", { name: "还原 1 个文件" }));
     });
-    expect(service.rollback.mock.calls.map((c) => c[0])).toEqual(["cp1", "cp2"]);
+    expect(service.rollback.mock.calls.map((c) => c[0])).toEqual(["cp1"]);
     fireEvent.click(within(card).getByRole("button", { name: "保留修改" }));
     expect(service.confirmCheckpoint.mock.calls.map((c) => c[0])).toEqual(["cp1", "cp2"]);
   });
 
   it("同一个文件被写了两次：合并成一行，行数和撤销都以最早的原内容为准", async () => {
     service.getCheckpoints.mockReturnValue([
-      { id: "late", filePath: "/ws/src/index.ts", originalContent: "a\nx\nc", timestamp: 9 },
-      { id: "early", filePath: "/ws/src/index.ts", originalContent: "a\nb\nc", timestamp: 1 },
+      {
+        id: "late",
+        filePath: "/ws/src/index.ts",
+        originalContent: "a\nx\nc",
+        writtenContent: "a\nx\nc\nd",
+        timestamp: 9,
+      },
+      {
+        id: "early",
+        filePath: "/ws/src/index.ts",
+        originalContent: "a\nb\nc",
+        writtenContent: "a\nx\nc\nd",
+        timestamp: 1,
+      },
     ]);
     await renderCard();
     const card = screen.getByTestId("pending-changes");
@@ -131,4 +149,30 @@ describe("PendingChanges", () => {
     expect(iconGlyphs(card.textContent ?? "")).toEqual([]);
     expect(card.querySelectorAll('[style*="color"], [style*="background"]')).toHaveLength(0);
   });
+});
+
+it("文件变化或有未保存的编辑时不允许还原", async () => {
+  service.getCheckpoints.mockReturnValue(CHECKPOINTS.slice(0, 1));
+  readFile.mockResolvedValue({ success: true, data: "a\nx\nc\nd" });
+  vi.stubGlobal("mindcode", { fs: { readFile } });
+  useFileStore.setState({ workspaceRoot: "/ws", openFiles: [] });
+  await renderCard();
+  const undo = screen.getByRole("button", { name: "还原 index.ts" }) as HTMLButtonElement;
+  expect(undo.disabled).toBe(false);
+  await act(async () => {
+    useFileStore.setState({
+      openFiles: [
+        { id: "1", path: "/ws/src/index.ts", name: "index.ts", content: "暂存", isDirty: true },
+      ],
+    });
+  });
+  expect(undo.disabled).toBe(true);
+  readFile.mockResolvedValue({ success: true, data: "用户编辑" });
+  await act(async () => {
+    useFileStore.setState({ openFiles: [] });
+  });
+  expect(undo.disabled).toBe(true);
+  expect(screen.getByRole("alert").textContent).toContain("内容或编码有变化");
+  cleanup();
+  vi.unstubAllGlobals();
 });

@@ -1,57 +1,12 @@
 import { createServer } from "node:http";
 import { once } from "node:events";
-import { test, expect, type Locator, type Page, type ElectronApplication } from "@playwright/test";
+import { test, expect } from "@playwright/test";
 import { writeFileSync, mkdtempSync, rmSync, readFileSync, readdirSync } from "fs";
 import { tmpdir } from "os";
 import { join } from "path";
-import { launchApp, closeApp } from "./helpers";
+import { initialProvider } from "../../shared/models/providers";
+import { inApp, seed, primary, relay, openai, png } from "./providerFixture";
 
-import { initialProvider, type ProviderDraft } from "../../shared/models/providers";
-
-const png = {
-  name: "demo.png",
-  mimeType: "image/png",
-  buffer: Buffer.from(
-    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=",
-    "base64",
-  ),
-};
-
-interface Setup {
-  app: ElectronApplication;
-  page: Page;
-  profile: string;
-  size: (width: number) => Promise<void>;
-  btn: (name: string) => Locator;
-  picker: Locator;
-}
-async function inApp(run: (setup: Setup) => Promise<void>): Promise<void> {
-  const profile = mkdtempSync(join(tmpdir(), "mindcode-providers-"));
-  const { app, page } = await launchApp(profile);
-  try {
-    page.setDefaultTimeout(5000);
-    // 测试替身仅在隔离的 Electron 进程中生效。Linux CI 没有系统钥匙串。
-    await app.evaluate(({ safeStorage }) => {
-      Object.assign(safeStorage, {
-        isEncryptionAvailable: () => true,
-        getSelectedStorageBackend: () => "test",
-        encryptString: (s: string) => Buffer.from(Buffer.from(s).toString("base64")),
-        decryptString: (b: Buffer) => Buffer.from(b.toString(), "base64").toString(),
-      });
-    });
-    const win = await app.browserWindow(page);
-    const size = async (width: number): Promise<void> => {
-      await win.evaluate((w, n) => w.setContentSize(n, 740), width);
-      await expect.poll(() => page.evaluate(() => innerWidth)).toBe(width);
-    };
-    const btn = (name: string): Locator => page.getByRole("button", { name, exact: true });
-    const picker = page.locator(".ai-model-trigger");
-    await run({ app, page, profile, size, btn, picker });
-  } finally {
-    await closeApp(app);
-    rmSync(profile, { recursive: true, force: true });
-  }
-}
 test("供应商编辑、重启保留选择、同名模型和停用后的草稿", async () =>
   inApp(async ({ page, profile, size, btn, picker }) => {
     const draft = page.locator(".ai-composer-input textarea");
@@ -101,28 +56,6 @@ test("供应商编辑、重启保留选择、同名模型和停用后的草稿",
     await expect(draft).toHaveValue("保留输入");
     await expect(page.getByText(/原供应商已停用或移除/)).toBeVisible();
   }));
-
-async function seed(page: Page, drafts: ProviderDraft[]): Promise<void> {
-  await expect(page.locator(".ai-model-trigger")).toHaveText("添加供应商");
-  for (const d of drafts) {
-    const saved = await page.evaluate(
-      async (draft) => (await window.mindcode.providers.save(draft)).success,
-      d,
-    );
-    expect(saved).toBe(true);
-  }
-  await page.reload();
-}
-const primary = { ...initialProvider("anthropic"), apiKey: "dummy-1234" };
-const relay: ProviderDraft = {
-  ...primary,
-  kind: "relay",
-  baseUrl: "https://relay.example/api",
-  name: "工作中转站",
-  apiKey: "example-5678",
-  models: primary.models.slice(1, 3),
-};
-const openai: ProviderDraft = { ...initialProvider("openai"), apiKey: "dummy-7890" };
 
 test("窄窗往返保留焦点，改地址和格式清空密钥，取消不改变原配置", async () =>
   inApp(async ({ page, profile, size, btn, picker }) => {

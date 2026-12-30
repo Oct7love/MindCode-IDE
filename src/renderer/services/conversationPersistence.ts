@@ -46,7 +46,35 @@ function forStorage(message: Message): Message {
 function settle(toolCalls: ToolCallStatus[] | undefined): ToolCallStatus[] | undefined {
   return toolCalls?.map((tc) =>
     tc.status === "pending" || tc.status === "running"
-      ? { ...tc, status: "failed" as const, error: "已停止" }
+      ? {
+          ...tc,
+          approvalLog:
+            tc.name === "isolated_test" && tc.approvalLog
+              ? {
+                  ...tc.approvalLog,
+                  stopping: false,
+                  decision: "cancelled" as const,
+                  reason:
+                    tc.status === "running" ? "应用中断，隔离结果与清理状态未知" : "已取消，未启动",
+                }
+              : tc.name === "terminal_execute" && tc.approvalLog
+                ? {
+                    ...tc.approvalLog,
+                    stopping: false,
+                    reason:
+                      tc.status === "running" ? "应用中断，命令执行结果未知" : "已取消，未执行",
+                  }
+                : tc.approvalLog?.decision === "reviewing"
+                  ? { ...tc.approvalLog, decision: "cancelled" as const, reason: "任务已停止" }
+                  : tc.approvalLog,
+          status: "failed" as const,
+          error:
+            tc.status === "running" && tc.name === "isolated_test"
+              ? "隔离测试结果未知"
+              : tc.status === "running" && tc.name === "terminal_execute"
+                ? "应用中断，命令执行结果未知"
+                : "已停止",
+        }
       : tc,
   );
 }

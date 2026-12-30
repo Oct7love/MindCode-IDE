@@ -4,7 +4,12 @@
  * 统一注册所有 IPC 处理器模块。
  */
 export { registerFSHandlers } from "./fs-handlers";
-export { registerAIHandlers, abortAllStreamSessions } from "./ai-handlers";
+export {
+  registerAIHandlers,
+  cancelAgentActions,
+  suspendRehearsal,
+  abortAllStreamSessions,
+} from "./ai-handlers";
 export { registerGitHandlers } from "./git-handlers";
 export { registerTerminalHandlers } from "./terminal-handlers";
 export { registerSettingsHandlers, getSettingsCache } from "./settings-handlers";

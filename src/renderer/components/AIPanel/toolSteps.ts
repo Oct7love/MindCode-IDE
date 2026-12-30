@@ -5,7 +5,7 @@ import type { ToolCallStatus } from "../../stores";
 import { toolVerb } from "./aiIcons";
 
 /** 执行前要用户确认的工具 */
-export const CONFIRMED_TOOLS = ["workspace_writeFile", "terminal_execute"];
+export { CONFIRMED_TOOLS } from "../../../shared/agentPermissions";
 
 /** 用户拒绝时记在调用上的原因（也会原样告诉模型） */
 export const REJECTED = "用户取消";

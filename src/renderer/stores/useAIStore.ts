@@ -1,3 +1,4 @@
+import type { ApprovalLog, ApprovalMode } from "../../shared/agentPermissions";
 import { create } from "zustand";
 import {
   loadConversations,
@@ -34,6 +35,7 @@ export interface ContextItem {
 }
 
 export interface ToolCallStatus {
+  approvalLog?: ApprovalLog;
   id: string;
   name: string;
   /** 工具实参来自模型输出的 JSON（ToolCallInfo.arguments），读取时逐字段收窄 */
@@ -78,10 +80,16 @@ export interface ImageAttachment {
 }
 
 export interface Message {
+  approvalMode?: ApprovalMode;
+  /** 仅作历史展示，不带执行许可。 */
+  rehearsal?: boolean;
+  autoTrial?: boolean;
   id: string;
   role: "user" | "assistant" | "system" | "tool";
   content: string;
   timestamp: Date;
+  project?: string | null;
+  planIssue?: string;
   target?: string;
   mode?: AIMode; // 发送时的模式
   contexts?: ContextItem[]; // 消息关联的上下文
@@ -112,7 +120,14 @@ export interface Plan {
   goal: string;
   assumptions: string[];
   milestones: { id: string; label: string; estimated: string; completed: boolean }[];
-  tasks: { id: string; label: string; completed: boolean }[];
+  tasks: {
+    id: string;
+    label: string;
+    completed: boolean;
+    files?: string[];
+    dependsOn?: string[];
+    acceptance?: string;
+  }[];
   risks: string[];
   status: "draft" | "locked" | "executing" | "completed";
   version: number;
@@ -126,6 +141,7 @@ export interface AgentStep {
 }
 
 export interface QueuedMessage {
+  project?: string | null;
   target: string;
   images?: ImageAttachment[];
   id: string;
@@ -187,12 +203,17 @@ interface AIActions {
   renameConversation: (id: string, title: string) => void;
   clearConversation: (id: string) => void;
   // 下面三个都可以指定写进哪个对话；不传就是当前激活的对话
-  addMessage: (message: Omit<Message, "id" | "timestamp">, conversationId?: string) => void;
+  addMessage: (
+    message: Omit<Message, "id" | "timestamp">,
+    conversationId?: string,
+    reservedId?: string,
+  ) => void;
   updateLastMessage: (content: string, extra?: Partial<Message>, conversationId?: string) => void;
   updateLastMessageToolCall: (
     toolCallId: string,
     update: Partial<ToolCallStatus>,
     conversationId?: string,
+    replyId?: string,
   ) => void;
   deleteLastMessage: () => void;
   getCurrentConversation: () => Conversation | undefined;
@@ -207,6 +228,7 @@ interface AIActions {
     contexts: ContextItem[],
     mode: AIMode,
     images?: ImageAttachment[],
+    project?: string | null,
   ) => void;
   dequeueMessage: () => QueuedMessage | undefined;
   clearMessageQueue: () => void;
@@ -373,11 +395,11 @@ export const useAIStore = create<AIState & AIActions>((set, get) => {
         return { conversations: newConversations };
       }),
 
-    addMessage: (message, conversationId) =>
+    addMessage: (message, conversationId, reservedId) =>
       set((state) => {
         const msg: Message = {
           ...message,
-          id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+          id: reservedId ?? `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
           timestamp: new Date(),
           mode: message.mode || state.mode,
         };
@@ -407,11 +429,12 @@ export const useAIStore = create<AIState & AIActions>((set, get) => {
           msgs[msgs.length - 1] = { ...msgs[msgs.length - 1], content, ...extra };
         const newConversations = [...state.conversations];
         newConversations[idx] = { ...conv, messages: msgs };
-        saveConversations(newConversations);
+        // 计划展示后用户可能立即切换项目或重启，不能等 300ms 防抖窗口。
+        saveConversations(newConversations, Boolean(extra?.plan || extra?.planIssue));
         return { conversations: newConversations };
       }),
 
-    updateLastMessageToolCall: (toolCallId, update, conversationId) =>
+    updateLastMessageToolCall: (toolCallId, update, conversationId, replyId) =>
       set((state) => {
         const activeId = conversationId ?? state.activeConversationId;
         const idx = state.conversations.findIndex((c) => c.id === activeId);
@@ -420,9 +443,13 @@ export const useAIStore = create<AIState & AIActions>((set, get) => {
         const msgs = [...conv.messages];
         // 按调用 id 找消息：工具执行期间后面可能已经追加了排队的消息。
         // 从后往前找：供应商可能每次请求都从头编号，前面的回复里会有同样的 id
-        const at = msgs
-          .map((m) => m.toolCalls?.some((tc) => tc.id === toolCallId) ?? false)
-          .lastIndexOf(true);
+        const at = replyId
+          ? msgs.findIndex((m) => m.id === replyId)
+          : msgs
+              .map((m) => m.toolCalls?.some((tc) => tc.id === toolCallId) ?? false)
+              .lastIndexOf(true);
+        const original = msgs[at]?.toolCalls?.find((tc) => tc.id === toolCallId);
+        if (!original) return {};
         if (at !== -1) {
           msgs[at] = {
             ...msgs[at],
@@ -433,7 +460,12 @@ export const useAIStore = create<AIState & AIActions>((set, get) => {
         }
         const newConversations = [...state.conversations];
         newConversations[idx] = { ...conv, messages: msgs };
-        saveConversations(newConversations);
+        // Save the intent to launch before IPC. After a crash this is unknown, never replayed.
+        saveConversations(
+          newConversations,
+          (original.name === "terminal_execute" || original.name === "isolated_test") &&
+            !!update.status,
+        );
         return { conversations: newConversations };
       }),
 
@@ -475,7 +507,7 @@ export const useAIStore = create<AIState & AIActions>((set, get) => {
     setDebugInfo: (debugInfo) => set({ debugInfo }),
 
     // 消息队列相关
-    enqueueMessage: (content, contexts, mode, images) =>
+    enqueueMessage: (content, contexts, mode, images, project) =>
       set((state) => ({
         messageQueue: [
           ...state.messageQueue,
@@ -483,6 +515,7 @@ export const useAIStore = create<AIState & AIActions>((set, get) => {
             id: `q_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
             content,
             target: state.model,
+            project,
             contexts: [...contexts],
             images,
             mode,

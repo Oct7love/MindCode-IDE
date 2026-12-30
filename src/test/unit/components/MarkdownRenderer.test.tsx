@@ -14,7 +14,7 @@ describe("MarkdownRenderer 的代码块", () => {
     const block = container.querySelector(".code-block") as HTMLElement;
     expect(block.querySelector(".code-block-lang")?.textContent?.toLowerCase()).toBe("ts");
     expect(screen.getByRole("button", { name: "复制" })).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "应用" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "预览差异并应用" })).toBeNull();
     expect(block.textContent).not.toMatch(/Accept|Copy|Applied/);
     // 图标是和别处一样的线性图标，不比文字重
     expect(block.querySelector('svg[fill="currentColor"]')).toBeNull();
@@ -24,14 +24,14 @@ describe("MarkdownRenderer 的代码块", () => {
   it("有应用回调时出现“应用”，点击把代码和语言交出去，完成后显示“已应用”", async () => {
     const onApplyCode = vi.fn();
     const { container } = render(<MarkdownRenderer content={CONTENT} onApplyCode={onApplyCode} />);
-    const apply = screen.getByRole("button", { name: "应用" });
+    const apply = screen.getByRole("button", { name: "预览差异并应用" });
     const icon = apply.querySelector("svg")?.innerHTML;
     // 还没应用之前不能带对勾：看着像已经应用过了
     expect(icon).not.toBe(render(<McIcons.Check />).container.querySelector("svg")?.innerHTML);
     fireEvent.click(apply);
     expect(onApplyCode).toHaveBeenCalledWith("export const a = 1;", "ts");
     await waitFor(() =>
-      expect(container.querySelector(".code-block")?.textContent).toContain("已应用"),
+      expect(container.querySelector(".code-block")?.textContent).toContain("已写入"),
     );
     expect(container.textContent).not.toMatch(/Accept|Applied|✓/);
   });

@@ -1,0 +1,96 @@
+.permission-row,
+.permission-actions,
+.permission-files label,
+.permission-log {
+  display: flex;
+  align-items: center;
+  gap: var(--mc-space-2);
+  font-size: var(--mc-fs-xs);
+  color: var(--mc-text-secondary);
+}
+.permission-row {
+  position: relative;
+  flex-wrap: wrap;
+  padding: 0 var(--mc-space-1) var(--mc-space-1);
+}
+.permission-trigger {
+  font-size: var(--mc-fs-xs);
+}
+.permission-popup {
+  width: min(320px, 100%);
+  max-height: min(55vh, 430px);
+  box-sizing: border-box;
+  overflow-wrap: anywhere;
+}
+.permission-popup button:disabled,
+.permission-popup button:disabled .ai-mode-option-label {
+  color: var(--mc-text-muted);
+  cursor: default;
+  background: transparent;
+}
+.permission-scope {
+  display: grid;
+  gap: var(--mc-space-2);
+  padding: var(--mc-space-3);
+  line-height: 1.55;
+}
+.permission-title,
+.permission-files label {
+  color: var(--mc-text-primary);
+  font-size: var(--mc-fs-sm);
+}
+.permission-files {
+  border-top: 1px solid var(--mc-border-subtle);
+  padding-top: var(--mc-space-2);
+}
+.permission-files label {
+  padding-block: var(--mc-space-1);
+  cursor: pointer;
+}
+.permission-files input {
+  accent-color: var(--mc-accent);
+}
+.permission-account,
+.permission-link,
+.permission-log strong {
+  color: var(--mc-accent-text);
+}
+.permission-link {
+  background: none;
+  border: none;
+  font: inherit;
+  cursor: pointer;
+  padding: 0;
+}
+.permission-link:hover {
+  text-decoration: underline;
+}
+.permission-actions {
+  justify-content: flex-end;
+}
+.permission-ok,
+.permission-ok:hover {
+  background: var(--mc-accent);
+  color: var(--mc-text-on-accent);
+  padding-inline: var(--mc-space-2);
+}
+.permission-log {
+  overflow-wrap: anywhere;
+  flex-wrap: wrap;
+  gap: var(--mc-space-1);
+  line-height: 1.6;
+  margin-block: var(--mc-space-2);
+}
+.command-preview {
+  flex: 1 0 100%;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  user-select: text;
+}
+.command-preview summary {
+  cursor: pointer;
+}
+.permission-log[data-state="denied"] strong {
+  color: var(--mc-danger);
+}

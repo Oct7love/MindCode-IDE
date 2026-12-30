@@ -410,3 +410,36 @@ describe("ClaudeProvider 拒答类别", () => {
     expect(out.error?.message).toBe("模型拒绝回答这个请求");
   });
 });
+
+it.each(["end_turn", "max_tokens", "tool_use", undefined, "broken"])(
+  "严格审核要求完整的纯文本流 %s",
+  async (reason) => {
+    const provider = newProvider();
+    const res = fakeResponse();
+    vi.spyOn(provider as unknown as Requester, "request").mockResolvedValue({ stream: res });
+    const onComplete = vi.fn(),
+      onIncomplete = vi.fn();
+    await provider.chatStream(messages, {
+      onToken: vi.fn(),
+      onComplete,
+      onIncomplete,
+      onError: vi.fn(),
+    });
+    const emit = (event: unknown): void => {
+      res.emit("data", Buffer.from("data: " + JSON.stringify(event) + "\n\n"));
+    };
+    emit({
+      type: "content_block_delta",
+      delta: { type: "text_delta", text: '{"decision":"approve","reason":"within_scope"}' },
+    });
+    if (reason === "broken") res.emit("data", Buffer.from('data: {"type":\n\n'));
+    if (reason)
+      emit({
+        type: "message_delta",
+        delta: { stop_reason: reason === "broken" ? "end_turn" : reason },
+      });
+    res.emit("end");
+    expect(onComplete).toHaveBeenCalledTimes(reason === "end_turn" ? 1 : 0);
+    expect(onIncomplete).toHaveBeenCalledTimes(reason === "end_turn" ? 0 : 1);
+  },
+);

@@ -4,6 +4,15 @@
  * 处理 AI 聊天、流式对话、代码补全等 AI 相关的 IPC 请求。
  * 使用 LLM 客户端统一管理多个 AI Provider。
  */
+import { AgentApprovals } from "../security/agentApprovals";
+import { app, dialog } from "electron";
+import { checkTrial, hasActiveTest, TestIssue } from "../security/isolatedTest";
+import { enrolled, hasLease, recoveryMessage } from "../security/localTrial";
+import type { TrialStatus } from "../../shared/agentPermissions";
+import { basename } from "node:path";
+import { reviewFile } from "../security/fileReview";
+import { runCommand } from "../security/managedCommand";
+import { prepareAgentCommand } from "./terminal-handlers";
 import { ClaudeProvider } from "../../core/ai/providers/claude";
 import { OpenAIProvider } from "../../core/ai/providers/openai";
 import { providers, registerProviders } from "./provider-handlers";
@@ -61,9 +70,14 @@ const COMPLETION_DISABLED_MESSAGE = "行内补全暂未开放";
 const aiPipeline = getRequestPipeline();
 aiPipeline.setMaxConcurrent(AI_MAX_CONCURRENT);
 
-function getProviderForModel(ref: string): AIProvider {
+function getProviderForModel(ref: string, maxTokens?: number): AIProvider {
   const { option, apiKey, provider } = providers().resolve(ref);
-  const config = { apiKey, baseUrl: provider.baseUrl, model: option.model };
+  const config = {
+    apiKey,
+    baseUrl: provider.baseUrl,
+    model: option.model,
+    ...(maxTokens ? { maxTokens } : {}),
+  };
   return provider.format === "anthropic"
     ? new ClaudeProvider(config)
     : new OpenAIProvider(config, ref);
@@ -105,8 +119,102 @@ function friendlyError(error: unknown, model: string): string {
   return getUserFriendlyError(clean, { model: option.model, provider: option.provider });
 }
 
+let gate: AgentApprovals | undefined;
+export function suspendRehearsal(): void {
+  gate?.suspend();
+}
+export function cancelAgentActions(): ReturnType<AgentApprovals["cancel"]> {
+  return gate?.cancel("scope");
+}
 export function registerAIHandlers(ctx: IPCContext): void {
-  registerProviders(ctx);
+  let enabled = false;
+  let revision = 0;
+  const available = (): boolean => !app.isPackaged && enrolled();
+  const trialState = (): TrialStatus => {
+    const recovery = hasLease() && !hasActiveTest();
+    if (recovery || !available()) enabled = false;
+    return {
+      available: available(),
+      enabled,
+      recovery,
+      message: recovery ? recoveryMessage : undefined,
+    };
+  };
+  const approvals = new AgentApprovals({
+    trialEnabled: () => enabled && available(),
+    root: () => ctx.getWorkspacePath(),
+    progress: (run, stage) =>
+      sendToRenderer(ctx.getMainWindow()?.webContents, "agent:testProgress", { run, stage }),
+    available: (ref) => !!providers().describe(ref)?.toolCapable,
+    async confirmSelection(task, test) {
+      const owner = ctx.getMainWindow();
+      const model = providers().describe(task.target);
+      if (!owner || owner.isDestroyed() || !model?.toolCapable) return false;
+      const auto = task.test?.autoRun === true;
+      const answer = await dialog.showMessageBox(owner, {
+        type: "question",
+        message: auto ? "允许本条消息自动运行一次隔离测试？" : "演练本条消息的审批？",
+        detail: [
+          basename(task.root) + " · " + test.path,
+          model.provider + " · " + model.name,
+          "Linux ARM64 · 单文件只读副本 · 无网络 · 不回写",
+          "仅本条，5 分钟内有效。申请测试时，将任务文字、相对路径和运行限制发给当前模型审核一次，可能额外计费。仅回传结果摘要。",
+          auto
+            ? "审核通过即启动，不再等待点击。拒绝不运行，无法判断时由你确认。"
+            : "演练沿用这次审核，只记录判断。通过后仍需你点击启动。",
+        ].join("\n\n"),
+        buttons: auto ? ["取消授权并返回", "授权一次并发送"] : ["取消演练并返回", "确认演练并发送"],
+        defaultId: 0,
+        cancelId: 0,
+        noLink: true,
+      });
+      return answer.response === 1;
+    },
+    plan: prepareAgentCommand,
+    command: runCommand,
+    review: (ref, input, signal) => reviewFile(getProviderForModel(ref, 512), input, signal),
+    changed: (filePath) =>
+      sendToRenderer(ctx.getMainWindow()?.webContents, "fs:fileChanged", {
+        filePath,
+        type: "write",
+      }),
+  });
+  gate = approvals;
+  registerProviders(ctx, () => approvals.checkTarget());
+  const watched = new WeakSet<Electron.WebContents>();
+  typedHandle("agent:approval", async (event, request) => {
+    if (!validateSender(event, ctx) || event.senderFrame !== event.sender.mainFrame)
+      return { success: false, error: "窗口已失效" };
+    if (request.kind === "trial") {
+      if (request.action === "disable") {
+        revision++;
+        enabled = false;
+        approvals.disableTrial();
+      } else if (request.action === "enable" || request.action === "recover") {
+        const version = ++revision;
+        if (!available()) return { success: false, trial: trialState(), error: "本机未开放试用" };
+        try {
+          await checkTrial(request.action === "recover");
+          if (version === revision) enabled = request.action === "enable";
+        } catch (e) {
+          if (version === revision) enabled = false;
+          return {
+            success: false,
+            trial: trialState(),
+            error: e instanceof TestIssue ? e.message : recoveryMessage,
+          };
+        }
+      }
+      return { success: true, trial: trialState() };
+    }
+    if (!watched.has(event.sender)) {
+      watched.add(event.sender);
+      event.sender.on("did-start-loading", () => approvals.cancel());
+      event.sender.on("render-process-gone", () => approvals.cancel("scope"));
+      event.sender.once("destroyed", () => approvals.cancel());
+    }
+    return approvals.handle(request);
+  });
   // AI 聊天（非流式）
   typedHandle("ai-chat", async (_event, { model, messages }) => {
     if (!validateSender(_event, ctx)) return { success: false };

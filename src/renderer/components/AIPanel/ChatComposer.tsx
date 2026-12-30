@@ -21,6 +21,7 @@ import type { ImageAttachments } from "./hooks/useImageAttachments";
 import "./ChatComposer.css";
 
 interface ChatComposerProps {
+  permissionControl?: React.ReactNode;
   hasWorkspace?: boolean;
   blocked?: boolean;
   input: string;
@@ -65,6 +66,7 @@ export const ChatComposer: React.FC<ChatComposerProps> = memo(
     onInputChange,
     onKeyDown,
     onSend,
+    permissionControl,
     onStop,
     isLoading,
     contexts,
@@ -210,6 +212,7 @@ export const ChatComposer: React.FC<ChatComposerProps> = memo(
             />
           </div>
 
+          {permissionControl}
           <div className="ai-composer-footer">
             <div className="ai-composer-tools">
               <ModeSelector mode={mode} onChange={onModeChange} />

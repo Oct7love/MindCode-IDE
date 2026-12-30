@@ -54,6 +54,7 @@ describe("SettingsView", () => {
       "全部",
       "编辑器",
       "供应商",
+      "AI 权限",
       "索引",
       "Git",
     ]);
@@ -86,6 +87,23 @@ describe("SettingsView", () => {
       if (head.textContent?.includes("管理供应商")) expect(key).toBeUndefined();
       else expect(key.className).toBe("settings-item-key");
     }
+  });
+
+  it("在 AI 权限页直接指向清理按钮，重新检查失败也不重复指路", async () => {
+    const prompt = "请在设置的 AI 权限中重新检查。";
+    const trial = { available: true, enabled: false, recovery: true, message: prompt };
+    const agentApproval = vi.fn(async ({ action }: { action: string }) =>
+      action === "recover" ? { success: false, trial, error: prompt } : { success: true, trial },
+    );
+    vi.stubGlobal("mindcode", { settings, agentApproval });
+    render(<SettingsView />);
+    fireEvent.click(screen.getByRole("button", { name: "AI 权限" }));
+    const button = await screen.findByRole("button", { name: "重新检查并清理副本" });
+    expect(screen.getByText(/请点击下方按钮重新检查并清理副本/)).toBeTruthy();
+    expect(screen.queryByText(prompt)).toBeNull();
+    fireEvent.click(button);
+    expect(await screen.findByText("仍未确认副本已清理，请稍后重新检查。")).toBeTruthy();
+    expect(screen.queryByText(prompt)).toBeNull();
   });
 
   it("读到已保存的值后显示出来", async () => {

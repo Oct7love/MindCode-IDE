@@ -12,6 +12,7 @@ import {
   isInlineCompletionAvailable,
 } from "../../shared/models/catalog";
 import "./SettingsView.css";
+import { IsolationTrial } from "./Settings/IsolationTrial";
 import { ProviderSettings, ProviderSummary } from "./Settings/ProviderSettings";
 import { useProviderStore } from "../stores/useProviderStore";
 import type { ProviderView } from "@shared/models/providers";
@@ -31,6 +32,7 @@ const CATEGORY_LABELS: Record<string, string> = {
   AI: "AI",
   Editor: "编辑器",
   Providers: "供应商",
+  Permissions: "AI 权限",
   Indexing: "索引",
   Git: "Git",
 };
@@ -175,7 +177,10 @@ export const SettingsView: React.FC<{
   }, []);
 
   const cats = Array.from(new Set(items.map((s) => s.cat)));
-  cats.splice(1, 0, "Providers");
+  cats.splice(1, 0, "Providers", "Permissions");
+  const showTrial =
+    activeCat === "Permissions" ||
+    (!!filter && "ai 权限 隔离测试自动运行 本机试用".includes(filter.toLowerCase()));
   const showSummary = filter
     ? ("供应商 API Key 中转站 Claude GPT OpenAI Anthropic " + rows.map((r) => r.name).join(" "))
         .toLowerCase()
@@ -237,6 +242,7 @@ export const SettingsView: React.FC<{
 
       <div className="settings-list">
         {activeCat === "Providers" && providerView}
+        {showTrial && <IsolationTrial />}
         {showSummary && (
           <ProviderSummary
             open={() => {
@@ -245,7 +251,7 @@ export const SettingsView: React.FC<{
             }}
           />
         )}
-        {!showSummary && activeCat !== "Providers" && shown.length === 0 && (
+        {!showTrial && !showSummary && activeCat !== "Providers" && shown.length === 0 && (
           <div className="settings-empty">没有匹配的设置</div>
         )}
         {shown.map((s) => (

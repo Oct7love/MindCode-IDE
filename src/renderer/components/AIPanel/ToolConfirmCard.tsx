@@ -5,6 +5,7 @@
  * 因此出现时不抢焦点——正在打字的人按下的空格或回车不能落在“允许”上。
  */
 import React, { useEffect, useRef } from "react";
+import type { WriteApproval } from "../../services/agentToolService";
 import { McIcons } from "../McIcons";
 import { requestAIInputFocus } from "./newConversation";
 import "./ToolConfirmCard.css";
@@ -12,7 +13,7 @@ import "./ToolConfirmCard.css";
 /** 正在等用户决定的那一次调用 */
 export interface ToolConfirm {
   callId: string;
-  onAllow: () => void;
+  onAllow: (approval?: WriteApproval) => void;
   onReject: () => void;
 }
 
@@ -23,6 +24,7 @@ interface ToolConfirmCardProps {
   confirm: ToolConfirm;
   title: string;
   allowLabel: string;
+  blocked?: boolean;
   rejectLabel?: string;
   /** 点了允许、真正放行之前再核对一次；返回 false 表示要做的事变了，卡片留着重新问 */
   recheck?: () => Promise<boolean>;
@@ -33,6 +35,7 @@ export const ToolConfirmCard: React.FC<ToolConfirmCardProps> = ({
   confirm,
   title,
   allowLabel,
+  blocked,
   rejectLabel = "拒绝",
   recheck,
   children,
@@ -91,7 +94,12 @@ export const ToolConfirmCard: React.FC<ToolConfirmCardProps> = ({
         <button type="button" className="mc-button" onClick={() => decide(confirm.onReject)}>
           {rejectLabel}
         </button>
-        <button type="button" className="mc-button mc-button--primary" onClick={() => void allow()}>
+        <button
+          type="button"
+          className="mc-button mc-button--primary"
+          disabled={blocked}
+          onClick={() => void allow()}
+        >
           {allowLabel}
         </button>
       </div>

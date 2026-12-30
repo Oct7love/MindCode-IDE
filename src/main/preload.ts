@@ -75,6 +75,10 @@ const mindcodeApi = {
   getVersion: () => typedInvoke("get-app-version"),
 
   // AI 服务
+  agentApproval: (request: InvokeParams<"agent:approval">[0]) =>
+    typedInvoke("agent:approval", request),
+  onTestProgress: (callback: (event: EventPayload<"agent:testProgress">) => void) =>
+    typedOn("agent:testProgress", callback),
   providers: {
     list: () => typedInvoke("providers:list"),
     save: (draft: InvokeParams<"providers:save">[0]) => typedInvoke("providers:save", draft),

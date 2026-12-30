@@ -4,6 +4,7 @@
  * 数据来自 agentToolService 的检查点（每次写文件前保存的原内容）。同一个文件被写多次会有
  * 多个检查点，这里合并成一行：行数与撤销都以最早那个检查点（真正的原内容）为准。
  */
+import { useShallow } from "zustand/react/shallow";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { agentToolService, type CheckpointEntry } from "../../services/agentToolService";
 import { useFileStore } from "../../stores";
@@ -16,6 +17,7 @@ interface FileChange {
   filePath: string;
   /** 这个文件的全部检查点，最早的在前 */
   ids: string[];
+  latest: CheckpointEntry;
   originalContent: string;
 }
 
@@ -23,11 +25,14 @@ function groupByFile(checkpoints: CheckpointEntry[]): FileChange[] {
   const byPath = new Map<string, FileChange>();
   for (const cp of [...checkpoints].sort((x, y) => x.timestamp - y.timestamp)) {
     const existing = byPath.get(cp.filePath);
-    if (existing) existing.ids.push(cp.id);
-    else {
+    if (existing) {
+      existing.ids.push(cp.id);
+      existing.latest = cp;
+    } else {
       byPath.set(cp.filePath, {
         filePath: cp.filePath,
         ids: [cp.id],
+        latest: cp,
         originalContent: cp.originalContent,
       });
     }
@@ -59,27 +64,70 @@ export const PendingChanges: React.FC = () => {
 
   const changes = useMemo(() => groupByFile(checkpoints), [checkpoints]);
 
-  // 读每个文件现在的内容，和原内容比出增删行数；读不出来就不显示行数
+  const dirtyFiles = useFileStore(
+    useShallow((s) => s.openFiles.filter((f) => f.isDirty).map((f) => f.path)),
+  );
+  const [problems, setProblems] = useState<Record<string, string>>({});
+  const [batch, setBatch] = useState("");
+  const [revision, recheck] = React.useReducer((n) => n + 1, 0);
+  useEffect(() => {
+    if (!changes.length) return;
+    let timer: ReturnType<typeof setTimeout>;
+    const update = (): void => {
+      clearTimeout(timer);
+      timer = setTimeout(recheck, 100);
+    };
+    const off = window.mindcode?.onFileSystemChange?.(update);
+    window.addEventListener("focus", update);
+    return () => {
+      clearTimeout(timer);
+      off?.();
+      window.removeEventListener("focus", update);
+    };
+  }, [changes]);
+
+  // 预检仅用于展示。服务在执行还原前仍要重新核验最新磁盘内容。
   useEffect(() => {
     let cancelled = false;
+    const next: Record<string, LineChanges> = {};
+    const issues: Record<string, string> = {};
     void Promise.all(
-      changes.map(async (change): Promise<[string, LineChanges] | null> => {
+      changes.map(async ({ filePath, latest, originalContent }) => {
+        if (latest.workspace !== undefined && latest.workspace !== workspaceRoot) {
+          issues[filePath] = "请切回原项目审阅";
+          return;
+        }
+        if (dirtyFiles.includes(filePath)) {
+          issues[filePath] = "有未保存的编辑，已暂停还原";
+          return;
+        }
         try {
-          const result = await window.mindcode?.fs?.readFile?.(change.filePath);
-          if (!result?.success || typeof result.data !== "string") return null;
-          return [change.filePath, countLineChanges(change.originalContent, result.data)];
+          const result = await window.mindcode?.fs?.readFile?.(filePath, latest.encoding);
+          if (!result?.success || typeof result.data !== "string" || result.lossless === false) {
+            issues[filePath] = "无法核对文件，不能还原";
+            return;
+          }
+          next[filePath] = countLineChanges(originalContent, result.data);
+          if (
+            latest.writtenContent !== result.data ||
+            (latest.encoding && result.encoding && latest.encoding !== result.encoding)
+          )
+            issues[filePath] = "写入后文件内容或编码有变化，已暂停还原";
         } catch {
-          return null;
+          issues[filePath] = "无法读取，不能还原";
         }
       }),
-    ).then((entries) => {
-      if (cancelled) return;
-      setStats(Object.fromEntries(entries.filter((entry) => entry !== null)));
+    ).then(() => {
+      if (!cancelled) {
+        setStats(next);
+        setProblems(issues);
+      }
     });
     return () => {
       cancelled = true;
     };
-  }, [changes]);
+  }, [changes, dirtyFiles, workspaceRoot, revision, expanded]);
+  const ready = changes.filter((c) => stats[c.filePath] && !problems[c.filePath]);
 
   const accept = useCallback(
     (change: FileChange): void => {
@@ -117,10 +165,12 @@ export const PendingChanges: React.FC = () => {
 
   const undoAll = useCallback(async (): Promise<void> => {
     setBusy(true);
-    for (const change of changes) await undo(change);
+    let count = 0;
+    for (const change of ready) if (await undo(change)) count++;
+    setBatch("已还原 " + count + " 个 · 跳过 " + (changes.length - count) + " 个");
     setBusy(false);
     refresh();
-  }, [changes, undo, refresh]);
+  }, [changes, ready, undo, refresh]);
 
   if (changes.length === 0) return null;
 
@@ -140,10 +190,10 @@ export const PendingChanges: React.FC = () => {
           <button
             type="button"
             className="mc-button"
-            disabled={busy}
+            disabled={busy || !ready.length}
             onClick={() => void undoAll()}
           >
-            还原修改
+            还原 {ready.length} 个文件
           </button>
           <button
             type="button"
@@ -156,12 +206,17 @@ export const PendingChanges: React.FC = () => {
         </div>
       </div>
 
+      {batch && (
+        <div role="status" className="pending-changes-error">
+          {batch}
+        </div>
+      )}
       {expanded && (
         <ul className="pending-changes-list">
           {changes.map((change) => {
             const { name, dir } = splitPath(change.filePath, workspaceRoot);
             const stat = stats[change.filePath];
-            const error = errors[change.filePath];
+            const error = problems[change.filePath] || errors[change.filePath];
             return (
               <li key={change.filePath} className="pending-changes-item">
                 <div className="pending-changes-row">
@@ -185,7 +240,7 @@ export const PendingChanges: React.FC = () => {
                     className="mc-icon-button"
                     title="还原这个文件的修改"
                     aria-label={`还原 ${name}`}
-                    disabled={busy}
+                    disabled={busy || !ready.includes(change)}
                     onClick={() => void undoOne(change)}
                   >
                     <McIcons.Undo size={13} />

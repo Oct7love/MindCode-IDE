@@ -230,8 +230,10 @@ export class ProviderStore {
     check(!this.temporary.size, "系统密钥存储不可用，当前环境配置只读");
     check(!this.state.rows.some((p) => p.id !== old?.id && p.name === data.name), "供应商名称重复");
     const enabledModels = new Set(data.models.filter((m) => m.enabled).map((m) => m.id));
+    // 重新填写 Key 后可能对应不同账号，旧对话的交接、重试和排队目标必须失效。
     const same =
       old &&
+      !d.apiKey?.trim() &&
       old.format === data.format &&
       old.baseUrl === data.baseUrl &&
       old.enabled === data.enabled &&

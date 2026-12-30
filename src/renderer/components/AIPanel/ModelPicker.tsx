@@ -223,7 +223,7 @@ export const ModelPicker: React.FC<ModelPickerProps> = memo(
     const { rows, options, loaded, error } = useProviderStore();
     const models = whitelist ? options.filter((m) => whitelist.includes(m.id)) : options;
     const current = models.find((m) => m.id === model);
-    const showSource = !!current && rows.length > 1;
+    const showSource = !!current && (rows.length > 1 || !!whitelist);
     // 当父组件正在调整大小时，关闭下拉菜单
     useEffect(() => {
       if (isResizing && open) {

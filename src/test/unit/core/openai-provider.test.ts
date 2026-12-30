@@ -339,3 +339,27 @@ it("Gemini 组装跨分片参数，保留签名但不显示，拒绝无结束标
   expect(create.mock.calls[2][0].messages[1].tool_calls[0].extra_content).toEqual(extra_content);
   expect(cb.onComplete).toHaveBeenLastCalledWith("ok");
 });
+
+it.each(["stop", "length", "tool_calls", undefined])(
+  "严格审核要求正常结束 %s",
+  async (finish_reason) => {
+    const client = new OpenAIProvider({ apiKey: "test-key", model: "gpt-6.2-sol" });
+    create.mockResolvedValue(
+      chunks({
+        choices: [
+          { delta: { content: '{"decision":"approve","reason":"within_scope"}' }, finish_reason },
+        ],
+      }),
+    );
+    const onComplete = vi.fn(),
+      onIncomplete = vi.fn();
+    await client.chatStream(messages, {
+      onToken: vi.fn(),
+      onComplete,
+      onIncomplete,
+      onError: vi.fn(),
+    });
+    expect(onComplete).toHaveBeenCalledTimes(finish_reason === "stop" ? 1 : 0);
+    expect(onIncomplete).toHaveBeenCalledTimes(finish_reason === "stop" ? 0 : 1);
+  },
+);

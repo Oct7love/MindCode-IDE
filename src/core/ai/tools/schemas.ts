@@ -1,3 +1,4 @@
+import { protectedFile, MODE_TOOLS } from "../../../shared/agentPermissions";
 // AI 工具 Schema 定义
 export interface ToolParameter {
   type: string;
@@ -27,6 +28,11 @@ export interface ToolResult {
 }
 
 export const workspaceTools: Record<string, ToolSchema> = {
+  isolated_test: {
+    name: "isolated_test",
+    description: "仅申请用户本次选定的单项 Linux 离线测试。参数为空，须用户点击。不可改用终端。",
+    parameters: { type: "object", properties: {} },
+  },
   workspace_listDir: {
     name: "workspace_listDir",
     description: "列出指定目录下的文件和文件夹",
@@ -282,6 +288,13 @@ export const toolPermissions: Record<string, ToolPermission> = {
     allowInChat: true,
     allowInAgent: true,
   },
+  isolated_test: {
+    level: "execute",
+    risk: "high",
+    requireConfirmation: true,
+    allowInChat: false,
+    allowInAgent: true,
+  },
   terminal_execute: {
     level: "execute",
     risk: "high",
@@ -362,6 +375,8 @@ export function isToolCallBlocked(
   toolName: string,
   args: Record<string, unknown>,
 ): { blocked: boolean; reason?: string } {
+  if (typeof args.path === "string" && protectedFile(args.path))
+    return { blocked: true, reason: "受保护的文件不可访问" };
   const perm = toolPermissions[toolName];
   if (!perm) return { blocked: false };
   if (perm.blockedPaths && args.path) {
@@ -380,16 +395,8 @@ export function isToolCallBlocked(
 }
 
 export function getToolsForMode(mode: "chat" | "agent" | "plan" | "debug"): ToolSchema[] {
-  // 按模式获取可用工具
   return Object.entries(workspaceTools)
-    .filter(([name]) => {
-      const perm = toolPermissions[name];
-      if (mode === "chat") return perm?.allowInChat;
-      if (mode === "agent") return perm?.allowInAgent;
-      if (mode === "plan") return perm?.allowInChat && !perm?.requireConfirmation; // Plan 模式只读
-      if (mode === "debug") return perm?.allowInChat; // Debug 模式允许读取
-      return false;
-    })
+    .filter(([name]) => name !== "isolated_test" && MODE_TOOLS[mode].includes(name))
     .map(([, schema]) => schema);
 }
 

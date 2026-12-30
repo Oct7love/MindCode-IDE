@@ -15,7 +15,13 @@ interface DiffBlockProps {
   /** null：改之前的内容没有留下来，没法显示差异 */
   oldContent: string | null;
   newContent: string;
-  status: "正在写入…" | "已写入工作区（待审阅）" | "已写入工作区" | "已保留修改" | "已还原修改";
+  status:
+    | "正在写入…"
+    | "已写入工作区（待审阅）"
+    | "已写入工作区"
+    | "已写入工作区 · 无可用快照"
+    | "已保留修改"
+    | "已还原修改";
   maxHeight?: number;
 }
 

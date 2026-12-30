@@ -13,6 +13,7 @@ import { pathSegments, resolveWorkspacePath } from "../utils/paths";
 import { isToolCallBlocked } from "../../core/ai/tools/schemas";
 import { getLSPClient } from "../../core/lsp/client";
 import type { DocumentSymbol } from "../../core/lsp/types";
+import { useFileStore } from "../stores/useFileStore";
 import type { EncodingId } from "../../shared/types/encoding";
 
 // ==================== Types ====================
@@ -63,9 +64,18 @@ export interface ToolCallRecord {
   checkpointId?: string;
 }
 
+export interface WriteApproval {
+  workspace: string | null;
+  path: string;
+  content: string;
+  original: string | null;
+  encoding?: EncodingId;
+}
+
 export interface CheckpointEntry {
   id: string;
   filePath: string;
+  workspace?: string | null;
   originalContent: string;
   writtenContent?: string;
   /** 原来的编码；读的时候没说就是 UTF-8 */
@@ -77,13 +87,7 @@ export interface CheckpointEntry {
 /** 解码时遇到不认识的字节，会换成这个字符 */
 const UNREADABLE = "\uFFFD";
 
-/** 换行符换成和原来的文件一样的 */
-function withLineEndingsOf(original: string, content: string): string {
-  const all = original.match(/\n/g)?.length ?? 0;
-  if (all === 0) return content;
-  const windows = original.match(/\r\n/g)?.length ?? 0;
-  return content.replace(/\r?\n/g, windows > all - windows ? "\r\n" : "\n");
-}
+import { withLineEndingsOf } from "../../shared/agentPermissions";
 
 /** 从 unknown error 中安全提取 message */
 function getErrorMessage(e: unknown): string {
@@ -123,13 +127,42 @@ export class AgentToolService {
   setContext(opts: {
     workspaceRoot: string | null;
     getActiveFile?: () => { path: string; content: string } | null;
-  }) {
+  }): void {
     this.workspaceRoot = opts.workspaceRoot;
     if (opts.getActiveFile) this.getActiveFile = opts.getActiveFile;
   }
 
-  /** 主执行入口 */
-  async execute(name: string, args: ToolArgs): Promise<ToolResult> {
+  async checkReview(args: ToolArgs): Promise<string> {
+    const error = this.preflight(args);
+    if (error) return error;
+    const path = argString(args, "path");
+    const previous = this.getCheckpoints()
+      .reverse()
+      .find((cp) => cp.filePath === this.resolvePath(path));
+    if (previous) {
+      const current = await this.createCheckpoint(path);
+      if (
+        !current ||
+        current.originalContent !== previous.writtenContent ||
+        current.encoding !== previous.encoding
+      )
+        return "文件有变化，请先审阅之前的修改";
+    }
+    return this.preflight(args);
+  }
+  private preflight(args: ToolArgs): string {
+    const file = this.resolvePath(argString(args, "path"));
+    if (useFileStore.getState().openFiles.some((f) => f.path === file && f.isDirty))
+      return "编辑器有未保存的修改，请先保存";
+    if (this.checkpoints.size >= 50) return "待审阅记录已满，请先处理已有修改再写入";
+    return "";
+  }
+  async execute(
+    name: string,
+    args: ToolArgs,
+    approval?: WriteApproval,
+    commit?: () => Promise<ToolResult>,
+  ): Promise<ToolResult> {
     const startTime = Date.now();
 
     // 1. 安全检查
@@ -143,14 +176,54 @@ export class AgentToolService {
 
     // 2. 检查点（写入操作前备份）
     const path = name === "workspace_writeFile" ? argString(args, "path") : "";
+    const root = this.workspaceRoot;
     const checkpoint = path ? await this.createCheckpoint(path) : undefined;
+    if (approval) {
+      // 只允许在用户刚审阅过的文件版本上应用这一次差异。新建也必须再次确认文件不存在。
+      const exists = !checkpoint ? await window.mindcode?.fs?.exists?.(approval.path) : undefined;
+      if (
+        !path ||
+        root !== approval.workspace ||
+        approval.path !== this.resolvePath(path) ||
+        approval.content !== args.content ||
+        approval.original !== (checkpoint?.originalContent ?? null) ||
+        approval.encoding !== checkpoint?.encoding ||
+        (!checkpoint && (!exists?.success || exists.data !== false))
+      )
+        return { success: false, error: "待写入的文件或内容已变化，请重新预览并确认" };
+    }
+    if (path && root !== this.workspaceRoot)
+      return { success: false, error: "项目已切换，请重新确认" };
+    if (checkpoint) {
+      checkpoint.workspace = root;
+      if (this.checkpoints.size >= 50)
+        return { success: false, error: "待审阅记录已满，请先处理已有修改再写入" };
+      const prev = this.getCheckpoints()
+        .reverse()
+        .find((cp) => cp.filePath === checkpoint.filePath);
+      if (
+        prev &&
+        (prev.writtenContent !== checkpoint.originalContent ||
+          prev.encoding !== checkpoint.encoding)
+      )
+        return { success: false, error: "上次写入后文件已有变化，请先审阅之前的修改" };
+    }
 
     // 3. 执行工具（带重试）
     let result: ToolResult;
     let attempts = 0;
     while (attempts <= MAX_RETRY_COUNT) {
       try {
-        result = await this.executeHandler(name, args, checkpoint);
+        if (commit) {
+          const reason = this.preflight(args);
+          if (!approval || reason) return { success: false, error: reason || "未确认文件版本" };
+          if (checkpoint)
+            checkpoint.writtenContent = withLineEndingsOf(
+              checkpoint.originalContent,
+              approval.content,
+            );
+          result = await commit();
+        } else result = await this.executeHandler(name, args, checkpoint);
         break;
       } catch (e: unknown) {
         attempts++;
@@ -162,7 +235,7 @@ export class AgentToolService {
           break;
         }
         // 只对临时错误重试
-        if (!this.isRetryable(e)) {
+        if (path || name === "terminal_execute" || !this.isRetryable(e)) {
           result = { success: false, error: getErrorMessage(e) };
           break;
         }
@@ -176,8 +249,8 @@ export class AgentToolService {
     // 只有成功写入后才出现待审阅项，避免把正在写入或失败的文件列为可还原。
     const checkpointId = result.success ? checkpoint?.id : undefined;
     if (checkpoint && checkpointId) {
-      const oldest = this.checkpoints.keys().next().value;
-      if (this.checkpoints.size >= 50 && oldest) this.confirmCheckpoint(oldest);
+      if (checkpoint.writtenContent !== undefined)
+        this.syncEditor(checkpoint.filePath, checkpoint.writtenContent, checkpoint.encoding);
       this.checkpoints.set(checkpointId, checkpoint);
       this.reviewListeners.forEach((notify) => notify([checkpointId], "written"));
     }
@@ -202,6 +275,12 @@ export class AgentToolService {
       const latest = related.at(-1);
       const now = await window.mindcode?.fs?.readFile?.(filePath, latest?.encoding);
       if (
+        this.checkpoints.get(checkpointId) !== checkpoint ||
+        (checkpoint.workspace !== undefined && checkpoint.workspace !== this.workspaceRoot) ||
+        useFileStore.getState().openFiles.some((f) => f.path === filePath && f.isDirty) ||
+        this.getCheckpoints()
+          .filter((cp) => cp.filePath === filePath)
+          .at(-1) !== latest ||
         !now?.success ||
         now.lossless === false ||
         now.data !== latest?.writtenContent ||
@@ -211,6 +290,7 @@ export class AgentToolService {
       }
       const result = await this.put(filePath, originalContent, encoding);
       if (result.success) {
+        this.syncEditor(filePath, originalContent, encoding);
         const ids = related.map((cp) => cp.id);
         ids.forEach((id) => this.checkpoints.delete(id));
         this.reviewListeners.forEach((notify) => notify(ids, "restored"));
@@ -279,6 +359,14 @@ export class AgentToolService {
     return undefined;
   }
 
+  // 不能仅依赖文件监听。短时间内的保存与还原可能被合并成一次通知。
+  private syncEditor(path: string, content: string, encoding?: EncodingId): void {
+    const store = useFileStore.getState();
+    const file = store.openFiles.find((f) => f.path === path && !f.isPreview);
+    if (file && !file.isDirty && file.content !== content)
+      store.reloadFromDisk(file.id, content, encoding);
+  }
+
   private async put(path: string, text: string, encoding?: EncodingId): Promise<ToolResult> {
     const write = window.mindcode?.fs?.writeFile;
     if (!write) return { success: false, error: "写入失败" };
@@ -319,6 +407,8 @@ export class AgentToolService {
     if (typeof content !== "string") return { success: false, error: "写入失败" };
     const path = this.resolvePath(argString(args, "path"));
 
+    if (useFileStore.getState().openFiles.some((f) => f.path === path && f.isDirty))
+      return { success: false, error: "文件有未保存的编辑，请先处理后重新确认" };
     if (!original) {
       const result = await this.put(path, content);
       if (result.success || !/ENOENT/.test(result.error ?? "")) return result;
@@ -742,7 +832,7 @@ export class AgentToolService {
   }
 
   /** 截断过大的工具结果 */
-  private truncateResult(result: ToolResult): ToolResult {
+  truncateResult(result: ToolResult): ToolResult {
     if (!result.success || !result.data) return result;
 
     const serialized = typeof result.data === "string" ? result.data : JSON.stringify(result.data);

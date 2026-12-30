@@ -158,13 +158,48 @@ describe("AssistantMessage", () => {
     expect(screen.getAllByText("已停止")).toHaveLength(1);
   });
 
+  it("停止隔离测试时单独说明清理进度，收到最终状态后不再提示等待", () => {
+    const content = "开始测试\n\n[已停止后续请求]";
+    const call = {
+      id: "t",
+      name: "isolated_test",
+      args: {},
+      status: "running",
+      approvalLog: {
+        decision: "approved",
+        reason: "测试与本次要求一致",
+        test: {
+          path: "math.test.mjs",
+          files: ["math.test.mjs"],
+          bytes: 12,
+          digest: "a",
+          review: true,
+        },
+        stopping: true,
+        time: 0,
+        reviews: 1,
+      },
+    };
+    const view = (status: "running" | "failed"): React.JSX.Element => (
+      <AssistantMessage message={message({ content, toolCalls: [{ ...call, status }] })} isLast />
+    );
+    const { container, rerender } = render(view("running"));
+    expect(container.textContent).toContain("已停止后续对话，等待测试副本清理完成。");
+    expect(container.textContent).not.toContain("[已停止后续请求]");
+    expect(screen.getByTestId("md").textContent).toBe("开始测试");
+    rerender(view("failed"));
+    expect(container.textContent).not.toContain("等待测试副本清理完成");
+    expect(container.textContent).toContain("已停止后续对话。");
+    expect(container.textContent).not.toContain("副本已清理");
+  });
+
   it("被中断的回复：正文里去掉 [已停止] 标记，另起一行说明", () => {
     const container = renderMessage({ content: "写到一半\n\n[已停止]" });
     expect(screen.getByTestId("md").textContent?.trim()).toBe("写到一半");
     expect(container.querySelector(".message-interrupted")?.textContent).toBe("已手动停止生成");
   });
 
-  it("计划卡片保留 .message-plan，用图标不用字形，超过 4 项时说明还有几项", () => {
+  it("计划卡片保留 .message-plan，用图标不用字形，完整展示 6 项", () => {
     const container = renderMessage({
       plan: {
         title: "实施计划",
@@ -173,8 +208,8 @@ describe("AssistantMessage", () => {
     });
     const plan = container.querySelector(".message-plan") as HTMLElement;
     expect(plan.textContent).toContain("实施计划");
-    expect(plan.querySelectorAll(".plan-task")).toHaveLength(4);
-    expect(plan.textContent).toContain("还有 2 项");
+    expect(plan.querySelectorAll(".plan-task")).toHaveLength(6);
+    expect(plan.textContent).toContain("步骤 6");
     expect(iconGlyphs(plan.textContent ?? "")).toEqual([]);
   });
 

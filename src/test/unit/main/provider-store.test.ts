@@ -66,9 +66,11 @@ describe("供应商配置", () => {
     restarted.save({ ...rows[1], name: "新名称", apiKey: "" });
     expect(restarted.resolve(b.id).apiKey).toBe(relay.apiKey);
     restarted.save({ ...rows[1], apiKey: "replacement" });
-    expect(restarted.resolve(b.id).apiKey).toBe("replacement");
-    restarted.remove(rows[1].id);
     expect(() => restarted.resolve(b.id)).toThrow(/变更/);
+    const updated = providerOptions([restarted.list()[1]])[0];
+    expect(restarted.resolve(updated.id).apiKey).toBe("replacement");
+    restarted.remove(rows[1].id);
+    expect(() => restarted.resolve(updated.id)).toThrow(/变更/);
     expect(readdirSync(dir).filter((f) => f.endsWith(".key"))).toHaveLength(1);
   });
   it("改地址或协议不能借用原有密钥测试、获取列表或保存", () => {

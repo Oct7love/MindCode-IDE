@@ -1,3 +1,4 @@
+import { manualBridge } from "../approvalFixture";
 /**
  * 对话视图的整条链路：发送 → 模型要求写文件 → 对话流里出现确认 → 允许后才写盘。
  * 引擎、store、工具服务都是真的，只替换 window.mindcode。
@@ -49,8 +50,10 @@ const card = async (name: string): Promise<HTMLElement> => {
   return found;
 };
 
-import { useFixtureProviders } from "../providerFixture";
+import { agentToolService } from "../../../renderer/services/agentToolService";
+import { choices, useFixtureProviders } from "../providerFixture";
 beforeEach(() => {
+  agentToolService.getCheckpoints().forEach((cp) => agentToolService.confirmCheckpoint(cp.id));
   useFixtureProviders();
   vi.useFakeTimers({ toFake: ["performance"] });
   requests = [];
@@ -60,6 +63,7 @@ beforeEach(() => {
   Element.prototype.scrollIntoView = vi.fn();
   Element.prototype.scrollTo = vi.fn();
   vi.stubGlobal("mindcode", {
+    agentApproval: manualBridge(),
     ai: {
       chatStreamWithTools: (_m: string, messages: never, _t: unknown, cb: Callbacks) => {
         requests.push({ messages, cb });
@@ -172,5 +176,94 @@ describe("引用标签", () => {
       [...el.querySelectorAll(".unified-msg-ref")].map((tag) => tag.textContent),
     );
     expect(shown).toEqual([["a.ts"], [], ["a.ts", "b.ts"]]);
+  });
+});
+
+describe("任务交接", () => {
+  const tasks = [
+    { id: "one", label: "补测试", files: ["a.ts"] },
+    { id: "two", label: "调整编码", dependsOn: ["one"] },
+    { id: "three", label: "更新文档" },
+  ];
+  async function plan(): Promise<void> {
+    useAIStore.getState().setMode("plan");
+    render(<UnifiedChatView />);
+    await send("给个计划");
+    await answer(JSON.stringify({ title: "导出", tasks }));
+  }
+  it("只发选中任务，保留草稿，阻止遗漏依赖和重复提交", async () => {
+    await plan();
+    const draft = screen.getByLabelText("给 AI 的消息");
+    fireEvent.change(draft, { target: { value: "尚未发送的草稿" } });
+    act(() =>
+      useAIStore.getState().addContext({
+        id: "other",
+        type: "file",
+        label: "其它引用",
+        data: { path: "/ws/other", content: "未选择的引用" },
+      }),
+    );
+    fireEvent.click(screen.getByLabelText(/选择任务 2/));
+    const prepare = screen.getByRole("button", { name: "交给 Agent" });
+    expect((prepare as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.click(screen.getByLabelText(/选择任务 1/));
+    fireEvent.click(prepare);
+    fireEvent.keyDown(draft, { key: "Enter" });
+    expect(requests).toHaveLength(1);
+    fireEvent.click(screen.getByText("取消交接"));
+    expect(useAIStore.getState().mode).toBe("plan");
+    fireEvent.click(prepare);
+    const run = screen.getByRole("button", { name: "发送选中任务" });
+    fireEvent.click(run);
+    fireEvent.click(run);
+    await waitFor(() => expect(requests).toHaveLength(2));
+    const content = requests[1].messages.at(-1)!.content;
+    expect(content).toContain("补测试");
+    expect(content).toContain("调整编码");
+    expect(content).not.toMatch(/更新文档|尚未发送|未选择的引用/);
+    expect((draft as HTMLTextAreaElement).value).toBe("尚未发送的草稿");
+    expect(useAIStore.getState().contexts).toHaveLength(1);
+    await answer("已收到");
+  });
+  it("只保留最新一份有效计划可选，异常响应不覆盖旧卡", async () => {
+    await plan();
+    fireEvent.click(screen.getByLabelText(/选择任务 1/));
+    await send("改一下");
+    await answer('{"tasks":[');
+    expect(screen.getByText(/计划更新未完成/)).toBeTruthy();
+    await send("再改一次");
+    await answer(JSON.stringify({ title: "新计划", tasks: tasks.slice(0, 1) }));
+    expect(screen.getAllByRole("checkbox")).toHaveLength(1);
+    expect((screen.getByRole("checkbox") as HTMLInputElement).checked).toBe(false);
+    expect(screen.getByText("只读")).toBeTruthy();
+  });
+  it("改变勾选时作废旧交接，切换项目后阻止已有摘要发送", async () => {
+    await plan();
+    fireEvent.click(screen.getByLabelText(/选择任务 1/));
+    fireEvent.click(screen.getByText("交给 Agent"));
+    fireEvent.click(screen.getByLabelText(/选择任务 3/));
+    expect(screen.queryByText("发送选中任务")).toBeNull();
+    fireEvent.click(screen.getByText("交给 Agent"));
+    act(() => useFileStore.setState({ workspaceRoot: "/other" }));
+    expect(screen.getByRole<HTMLButtonElement>("button", { name: "发送选中任务" }).disabled).toBe(
+      true,
+    );
+    expect(requests).toHaveLength(1);
+  });
+  it("切到另一账号不允许从原来源交接", async () => {
+    await plan();
+    const ai = useAIStore.getState();
+    act(() =>
+      useAIStore.setState({
+        modelByMode: {
+          ...ai.modelByMode,
+          agent: choices.find((m) => m.providerId === "openai")!.id,
+        },
+      }),
+    );
+    fireEvent.click(screen.getByLabelText(/选择任务 1/));
+    fireEvent.click(screen.getByRole("button", { name: "交给 Agent" }));
+    expect(screen.queryByText("发送选中任务")).toBeNull();
+    expect(requests).toHaveLength(1);
   });
 });

@@ -5,19 +5,14 @@
  * 发送、排队与重试都使用各自选定的目标
  */
 import { useCallback, useRef, useEffect } from "react";
+import { parsePlanReply } from "../planReply";
 import { contextRefs } from "../contextRefs";
 import { splitThinking } from "../replyText";
 import { toolLabel } from "../aiIcons";
-import { CONFIRMED_TOOLS, REJECTED, STOPPED } from "../toolSteps";
+import { CONFIRMED_TOOLS, STOPPED } from "../toolSteps";
 import { createNamedLogger } from "../../../utils/logger";
 import type { Message } from "../../../stores";
-import type {
-  AIMode,
-  Plan,
-  ToolCallStatus,
-  ThinkingUIData,
-  ImageAttachment,
-} from "../../../stores";
+import type { AIMode, ToolCallStatus, ThinkingUIData, ImageAttachment } from "../../../stores";
 import { useAIStore } from "../../../stores";
 import { useFileStore } from "../../../stores";
 import { optionFor, useProviderStore } from "../../../stores/useProviderStore";
@@ -28,7 +23,7 @@ import {
   parseThinkingOutput,
 } from "../../../../core/ai/thinking-prompt";
 import type { ChatMessage, ToolCallInfo } from "@shared/types/ai";
-import { agentToolService } from "../../../services/agentToolService";
+import { agentToolService, type WriteApproval } from "../../../services/agentToolService";
 import { collectCodebaseContext, formatCodebaseContext } from "../../../services/indexService";
 import { messageCompressor } from "../../../../core/ai/messageCompressor";
 import {
@@ -47,48 +42,11 @@ function getContextWindow(model: string): number {
   return getModel(optionFor(model)?.model ?? model)?.contextWindow ?? 200000;
 }
 
-// 模式工具权限映射 - 对标 Cursor 的模式差异化设计
-const MODE_TOOLS: Record<AIMode, string[]> = {
-  chat: [
-    "workspace_listDir",
-    "workspace_readFile",
-    "workspace_search",
-    "codebase_semantic",
-    "editor_getActiveFile",
-    "git_status",
-    "git_diff",
-  ], // Ask: 只读 + 语义搜索
-  plan: [
-    "workspace_listDir",
-    "workspace_readFile",
-    "workspace_search",
-    "codebase_semantic",
-    "editor_getActiveFile",
-    "git_status",
-    "git_diff",
-  ], // Plan: 只读
-  agent: [
-    "workspace_listDir",
-    "workspace_readFile",
-    "workspace_writeFile",
-    "workspace_search",
-    "codebase_semantic",
-    "editor_getActiveFile",
-    "terminal_execute",
-    "git_status",
-    "git_diff",
-  ], // Agent: 完整
-  debug: [
-    "workspace_listDir",
-    "workspace_readFile",
-    "workspace_search",
-    "codebase_semantic",
-    "editor_getActiveFile",
-    "terminal_execute",
-    "git_status",
-    "git_diff",
-  ], // Debug: 只读+执行
-};
+import {
+  protectedFile,
+  MODE_TOOLS,
+  type TaskPermission,
+} from "../../../../shared/agentPermissions";
 
 // 支持图片/视觉的模型列表（来自模型目录）
 const VISION_CAPABLE_MODELS = modelsWith("vision");
@@ -180,15 +138,21 @@ interface ToolResult {
 
 interface PendingConfirm {
   call: ToolCallStatus;
-  resolve: (ok: boolean) => void;
+  resolve: (ok: boolean | WriteApproval) => void;
 }
 
 interface ChatEngineOptions {
+  onTestInvalid?: (reason: string, path: string) => void;
   onPendingConfirm: (confirm: PendingConfirm | null) => void;
 }
 
 /** 一次发送。回复只属于发起它的对话：写入都带对话 id，被切走或被新的发送取代后就作废 */
+import { ApprovalSession } from "../../../services/approvalSession";
 interface Run {
+  approvals?: ApprovalSession;
+  rehearsal?: boolean;
+  invalid?: string;
+  target?: string;
   conversationId: string;
   /** 用户按了停止 */
   stopped: boolean;
@@ -223,6 +187,7 @@ function withThinking(run: Run, thinking: string): Pick<Message, "thinkingConten
 }
 
 export function useChatEngine(options: ChatEngineOptions) {
+  const { onTestInvalid } = options;
   const {
     mode: currentMode,
     model: currentModel,
@@ -239,7 +204,6 @@ export function useChatEngine(options: ChatEngineOptions) {
     setIsThinking,
     updateLastMessage,
     updateLastMessageToolCall,
-    setPlan,
     enqueueMessage,
     dequeueMessage,
     clearMessageQueue,
@@ -262,6 +226,7 @@ export function useChatEngine(options: ChatEngineOptions) {
   const unshown = useRef<string | null>(null);
 
   const startRun = useCallback((conversationId: string): Run => {
+    runRef.current?.approvals?.cancel();
     runRef.current?.cancel?.();
     const run: Run = {
       conversationId,
@@ -297,6 +262,7 @@ export function useChatEngine(options: ChatEngineOptions) {
             images: next.images,
             mode: next.mode,
             target: next.target,
+            project: next.project,
             contexts: contextRefs(next.contexts),
           },
           run.conversationId,
@@ -313,13 +279,54 @@ export function useChatEngine(options: ChatEngineOptions) {
       if (!reply) return;
       const { text, thinking } = splitThinking(run.text, false);
       const kept = text || reply.content;
+      const stopped = reply.toolCalls?.some(
+        (t) =>
+          (t.name === "terminal_execute" || t.name === "isolated_test") && t.status === "running",
+      )
+        ? "[已停止后续请求]"
+        : "[已停止]";
       updateLastMessage(
-        kept ? `${kept}\n\n[已停止]` : "[已停止]",
+        run.invalid ? kept : kept ? kept + "\n\n" + stopped : stopped,
         {
           ...withThinking(run, thinking),
           ...(reply.toolCalls && {
             toolCalls: reply.toolCalls.map((tc) =>
-              tc.status === "pending" ? { ...tc, status: "failed" as const, error: STOPPED } : tc,
+              run.invalid &&
+              tc.name === "isolated_test" &&
+              tc.approvalLog &&
+              !tc.approvalLog.testResult &&
+              (tc.status !== "running" || !tc.approvalLog.testStage)
+                ? {
+                    ...tc,
+                    status: "failed" as const,
+                    error: run.invalid,
+                    approvalLog: {
+                      ...tc.approvalLog,
+                      decision: "cancelled" as const,
+                      expired: true,
+                      reason: run.invalid,
+                    },
+                  }
+                : tc.status === "running" &&
+                    (tc.name === "terminal_execute" || tc.name === "isolated_test") &&
+                    tc.approvalLog &&
+                    !tc.approvalLog.execution
+                  ? { ...tc, approvalLog: { ...tc.approvalLog, stopping: true } }
+                  : tc.status === "pending"
+                    ? {
+                        ...tc,
+                        approvalLog:
+                          tc.approvalLog?.decision === "reviewing" || tc.approvalLog?.test
+                            ? {
+                                ...tc.approvalLog,
+                                decision: "cancelled" as const,
+                                reason: "任务已停止",
+                              }
+                            : tc.approvalLog,
+                        status: "failed" as const,
+                        error: STOPPED,
+                      }
+                    : tc,
             ),
           }),
         },
@@ -332,6 +339,7 @@ export function useChatEngine(options: ChatEngineOptions) {
   /** 放弃一次发送：停掉请求和确认框，把半截回复留在它自己的对话里 */
   const abandonRun = useCallback(
     (run: Run): void => {
+      run.approvals?.cancel();
       runRef.current = null;
       unshown.current = null;
       if (!run.done && !run.stopped) {
@@ -495,21 +503,19 @@ export function useChatEngine(options: ChatEngineOptions) {
       workspaceRoot,
       getActiveFile: () => {
         const f = getActiveFile();
-        return f ? { path: f.path, content: f.content } : null;
+        return f && !protectedFile(f.path) ? { path: f.path, content: f.content } : null;
       },
     });
   }, [workspaceRoot, getActiveFile]);
 
   const executeTool = useCallback(
-    async (name: string, args: Record<string, unknown>): Promise<ToolResult> => {
-      return await agentToolService.execute(name, args);
-    },
+    (name: string, args: Record<string, unknown>) => agentToolService.execute(name, args),
     [],
   );
 
   // 工具确认 Promise
   const confirmTool = useCallback(
-    (run: Run, call: ToolCallStatus): Promise<boolean> => {
+    (run: Run, call: ToolCallStatus): Promise<boolean | WriteApproval> => {
       return new Promise((resolve) => {
         run.dismissConfirm = () => {
           options.onPendingConfirm(null);
@@ -527,50 +533,19 @@ export function useChatEngine(options: ChatEngineOptions) {
     [options],
   );
 
-  // 解析计划
-  const parsePlan = useCallback((text: string): Plan | null => {
-    const jsonMatch =
-      text.match(/```json\s*([\s\S]*?)\s*```/) ||
-      text.match(/\{[\s\S]*"title"[\s\S]*"tasks"[\s\S]*\}/);
-    if (!jsonMatch) return null;
-    try {
-      const json = jsonMatch[1] || jsonMatch[0];
-      const parsed = JSON.parse(json);
-      return {
-        id: Date.now().toString(),
-        title: parsed.title || "开发计划",
-        goal: parsed.goal || "",
-        status: "draft",
-        version: 1,
-        assumptions: parsed.assumptions || [],
-        risks: parsed.risks || [],
-        milestones: (parsed.milestones || []).map((m: Record<string, string>, i: number) => ({
-          id: m.id || `m${i}`,
-          label: m.label || String(m),
-          estimated: m.estimated || "",
-          completed: false,
-        })),
-        tasks: (parsed.tasks || []).map((t: Record<string, string>, i: number) => ({
-          id: t.id || `t${i}`,
-          label: t.label || String(t),
-          completed: false,
-        })),
-      };
-    } catch {
-      return null;
-    }
-  }, []);
-
   // 生成系统提示词 - 带可见推理协议
   const getSystemPrompt = useCallback(
     (mode: AIMode, model: string) => {
-      const activeFile = getActiveFile();
+      const active = getActiveFile();
+      const activeFile = active && !protectedFile(active.path) ? active : undefined;
       const modelInfo = optionFor(model) ?? MODELS.find((m) => m.id === model) ?? MODELS[0];
 
       // 上下文信息
-      const context = workspaceRoot
-        ? `[工作区: ${workspaceRoot}${activeFile ? `, 当前文件: ${activeFile.path}` : ""}]`
-        : "[未打开工作区]";
+      const context = !modelInfo.toolCapable
+        ? "[无工具权限，仅依据用户提供的资料，不声称读过项目]"
+        : workspaceRoot
+          ? `[工作区: ${workspaceRoot}${activeFile ? `, 当前文件: ${activeFile.path}` : ""}]`
+          : "[未打开工作区]";
 
       // 身份信息
       const identityNote = `(你是 ${modelInfo.name}，由 ${DEVELOPERS[modelInfo.family]} 开发。仅在被问到时才说明身份。)`;
@@ -595,14 +570,14 @@ export function useChatEngine(options: ChatEngineOptions) {
         case "chat":
           return `编程助手。${context} ${identityNote}
 ${thinkingProtocol}
-直接简洁回答，不自我介绍。${toolGuide}`;
+直接简洁回答，不自我介绍。未读取文件时不得声称已核实项目内容。${toolGuide}`;
 
         case "plan":
           return `项目架构师。${context} ${identityNote}
 ${thinkingProtocol}
-分析需求，输出 JSON 计划：
+缺少关键条件时先用普通文字提问。制定计划时只输出 JSON，步骤使用唯一编号，依赖引用任务编号，files 为影响文件路径，acceptance 为可验证的验收条件。
 \`\`\`json
-{"title":"","goal":"","tasks":[{"id":"t1","label":"","files":[]}],"risks":[]}
+{"title":"","goal":"","tasks":[{"id":"t1","label":"","files":[],"dependsOn":[],"acceptance":""}],"risks":[]}
 \`\`\`
 ${toolGuide}`;
 
@@ -637,7 +612,7 @@ ${workspaceRoot ? `你可以读写文件、搜索代码、执行终端命令。$
         case "debug":
           return `调试专家。${context} ${identityNote}
 ${thinkingProtocol}
-分析错误根因，给出修复方案。${workspaceRoot ? `可查看源码和 git diff。${toolGuide}` : ""}`;
+先查证据，区分已核实的事实和推测。提议命令前说明用途和可能影响。用户拒绝后不重复申请，不声称已验证。给出修复建议。${workspaceRoot ? `可查看源码和 git diff。${toolGuide}` : ""}`;
 
         default:
           return `助手。${context} ${identityNote}
@@ -655,7 +630,8 @@ ${thinkingProtocol}`;
   // 构建 Thinking UI 模式的用户消息
   const buildThinkingUIUserMessage = useCallback(
     (userRequest: string, model: string) => {
-      const activeFile = getActiveFile();
+      const active = getActiveFile();
+      const activeFile = active && !protectedFile(active.path) ? active : undefined;
       const modelInfo = optionFor(model) ?? MODELS.find((m) => m.id === model) ?? MODELS[0];
 
       return buildThinkingUserPrompt({
@@ -675,7 +651,7 @@ ${thinkingProtocol}`;
 
   // 获取工具定义 - 根据模式和工作区状态过滤可用工具
   const getTools = useCallback(
-    (mode: AIMode) => {
+    (mode: AIMode, test?: TaskPermission["test"]) => {
       // 没有工作区时，不提供文件系统相关的工具
       if (!workspaceRoot) {
         log.info("无工作区，不提供工具");
@@ -778,7 +754,22 @@ ${thinkingProtocol}`;
       ];
       // 根据当前模式过滤工具
       const allowedTools = MODE_TOOLS[mode] || [];
-      return allTools.filter((t) => allowedTools.includes(t.name));
+      if (test)
+        allTools.push({
+          name: "isolated_test",
+          description:
+            "只申请本次已选的离线测试 " +
+            test.path +
+            (test.autoRun
+              ? "。参数必须为空对象，独立审核明确通过后自动启动一次。"
+              : "。参数必须为空对象。等待用户点击，不得改用终端。"),
+          parameters: { type: "object", properties: {} },
+        });
+      if (test?.rehearsal || test?.autoRun)
+        return allTools.filter((t) => t.name === "isolated_test");
+      return allTools.filter(
+        (t) => allowedTools.includes(t.name) && (!test || t.name !== "terminal_execute"),
+      );
     },
     [workspaceRoot],
   );
@@ -796,6 +787,8 @@ ${thinkingProtocol}`;
       images?: ImageAttachment[],
       retryId?: string,
       queued?: { target: string; mode: AIMode; contexts: typeof contexts },
+      permission?: TaskPermission,
+      rehearsal?: ApprovalSession,
     ): Promise<boolean | undefined> {
       const previous = retryId ? getCurrentConversation()?.messages.at(-2) : undefined;
       const model = queued?.target ?? previous?.target ?? currentModel;
@@ -816,13 +809,23 @@ ${thinkingProtocol}`;
 
       // 排队时同时保留图片附件。
       if (isLoading && !queued) {
-        enqueueMessage(userContent, [...contexts], mode, images);
+        enqueueMessage(userContent, [...contexts], mode, images, workspaceRoot);
         return true; // 返回 true 表示已入队
       }
 
       const conversationId = useAIStore.getState().activeConversationId;
       if (!conversationId) return;
       const run = startRun(conversationId);
+      run.target = model;
+      run.rehearsal = !!rehearsal;
+      const effective: TaskPermission =
+        !retryId && permission && mode === "agent"
+          ? permission
+          : {
+              policy: "manual",
+              files: [],
+              test: !retryId && !queued && mode === "debug" ? permission?.test : undefined,
+            };
 
       const history = getCurrentConversation()?.messages ?? [];
       const prior = history.at(-2);
@@ -843,25 +846,69 @@ ${thinkingProtocol}`;
       const messages = retryId ? history.slice(0, -2) : history;
 
       // 添加用户消息（包含图片）
-      addMessage({
-        role: "user",
-        content: userContent || "(图片)",
-        target: model,
-        mode,
-        contexts: contextRefs(refs),
-        images: images && images.length > 0 ? images : undefined,
-      });
+      addMessage(
+        {
+          role: "user",
+          content: userContent || "(图片)",
+          target: model,
+          approvalMode: mode === "agent" ? effective.policy : undefined,
+          project: workspaceRoot,
+          mode,
+          contexts: contextRefs(refs),
+          images: images && images.length > 0 ? images : undefined,
+        },
+        conversationId,
+        rehearsal?.messageId,
+      );
       retryContext.current = {
         id: getCurrentConversation()?.messages.at(-1)?.id ?? "",
         items: refs,
         root: workspaceRoot,
       };
+      if (workspaceRoot && (mode === "agent" || mode === "debug"))
+        run.approvals =
+          rehearsal ??
+          new ApprovalSession({
+            ...effective,
+            conversation: conversationId,
+            message: retryContext.current.id,
+            root: workspaceRoot,
+            mode,
+            target: model,
+            intent: userContent,
+          });
       setLoading(true);
       setStreamingText("");
 
+      if (run.approvals && effective.test) {
+        run.approvals.onInvalid = (reason, path) => {
+          if (!isCurrent(run) || run.done || run.stopped) return;
+          run.invalid = reason;
+          run.stopped = true;
+          closeInterrupted(run);
+          run.cancel?.();
+          run.dismissConfirm?.();
+          parkQueue(run);
+          setStreamingText("");
+          setLoading(false);
+          onTestInvalid?.(reason, path);
+        };
+      }
       let systemPrompt = getSystemPrompt(mode, model);
+      if (effective.test)
+        systemPrompt +=
+          "\n结果字段含义：stale 仅表示输入版本已变化，false 表示仍对应当前版本。cleaned 仅表示副本已清理。二者互相独立，禁止从 stale 推断清理状态。只依据实际摘要报告结果，旧版本或清理未知不能称为通过。";
+      if (effective.test?.autoRun)
+        systemPrompt +=
+          "\n本条仅可使用空参数申请一次已选的 isolated_test。独立审核明确通过后由应用自动启动一次，其余由应用决定。禁止追加操作或重试。";
+      else if (rehearsal)
+        systemPrompt +=
+          "\n本条为审批演练，只可申请所选的 isolated_test 一次。演练不自动执行，必须等待用户点击；以工具摘要为准，旧结果和清理未知不能称为通过。";
+      else if (effective.test)
+        systemPrompt +=
+          "\n用户仅为本条消息选择了隔离测试。需要测试时只申请 isolated_test 一次，传入空对象，不能改用终端。审核建议不能代替用户点击，结果过期或清理未知时不能声称已通过。";
       const modelInfo = optionFor(model) ?? MODELS.find((m) => m.id === model) ?? MODELS[0];
-      const tools = getTools(mode);
+      const tools = getTools(mode, effective.test);
       // 是否会使用工具（基于用户选择的主模型）
       const willUseTools = tools.length > 0 && !!modelInfo.toolCapable;
       run.usesTools = willUseTools;
@@ -869,7 +916,7 @@ ${thinkingProtocol}`;
       // @codebase 上下文注入 — 自动收集相关代码
       // 在 Agent 模式下始终注入；在 Chat 模式下当消息包含 @codebase 时注入
       const shouldInjectContext = mode === "agent" || /(@codebase|@代码库)/i.test(userContent);
-      if (shouldInjectContext && workspaceRoot) {
+      if (shouldInjectContext && workspaceRoot && !effective.test) {
         try {
           const codebaseCtx = await collectCodebaseContext(userContent, {
             maxSnippets: 8,
@@ -946,6 +993,10 @@ ${thinkingProtocol}`;
       const write = (target: Run, content: string, extra?: Partial<Message>): void => {
         if (isCurrent(target)) updateLastMessage(content, extra, target.conversationId);
       };
+      const completeReply = (content: string, extra: Partial<Message>) => {
+        const result = mode === "plan" ? parsePlanReply(content) : {};
+        write(run, content, { ...extra, ...result });
+      };
       const fail = (target: Run, error: string, structured = false): void => {
         if (!isCurrent(target) || target.stopped || target.done) return;
         const { text, thinking } = splitThinking(target.text, false);
@@ -970,13 +1021,14 @@ ${thinkingProtocol}`;
       /** 收尾：清掉共用的流式状态，再处理排队的消息 */
       const finish = (target: Run, reset: () => void): void => {
         if (!isCurrent(target)) return;
+        target.approvals?.cancel();
         target.done = true;
         target.cancel = null;
         if (isVisible(target)) {
           reset();
           setLoading(false);
         }
-        processQueue(target);
+        if (!target.stopped) processQueue(target);
       };
       const resetStream = (): void => {
         setStreamingText("");
@@ -995,6 +1047,18 @@ ${thinkingProtocol}`;
             if (!isVisible(finished)) return;
             const next = useAIStore.getState().messageQueue[0];
             if (!next) return;
+            if (
+              next.project !== undefined &&
+              next.project !== useFileStore.getState().workspaceRoot
+            ) {
+              parkQueue(finished);
+              addMessage({
+                role: "assistant",
+                content: "项目已切换，排队消息尚未发送。",
+                isError: true,
+              });
+              return;
+            }
             if (useProviderStore.getState().loaded && !optionFor(next.target)) {
               parkQueue(finished);
               addMessage({
@@ -1017,9 +1081,20 @@ ${thinkingProtocol}`;
           return false;
         }
         addMessage(
-          { role: "assistant", content: "", mode, target: model, isError: false },
+          {
+            role: "assistant",
+            content: "",
+            mode,
+            target: model,
+            rehearsal: !!effective.test?.rehearsal,
+            autoTrial: !!effective.test?.autoRun,
+            approvalMode: mode === "agent" ? effective.policy : undefined,
+            project: workspaceRoot,
+            isError: false,
+          },
           run.conversationId,
         );
+        const replyId = currentReply(run)?.id;
         let iterations = 0;
         let answered = false;
 
@@ -1091,7 +1166,7 @@ ${thinkingProtocol}`;
               finalSuffix += getModelInfoSuffix(model, modelInfo.name);
             }
             const { text, thinking } = splitThinking(responseText);
-            write(run, text + finalSuffix, withThinking(run, thinking));
+            completeReply(text + finalSuffix, withThinking(run, thinking));
             resetThinkingState();
             answered = true;
             break;
@@ -1129,21 +1204,64 @@ ${thinkingProtocol}`;
               updateLastMessageToolCall(call.id, { status: "failed", error }, run.conversationId);
               apiMessages.push({ role: "tool", toolCallId, content: JSON.stringify({ error }) });
             };
+            if (effective.test?.autoRun && (previous.length !== 0 || calls.length !== 1)) {
+              refuse("本次仅允许一次单项测试申请，未启动");
+              continue;
+            }
             // 模型可能点名一个没给它的工具（例如读到的文件里藏着指令）：没给的一律不执行
             if (!tools.some((tool) => tool.name === call.name)) {
               refuse(`当前模式不能使用“${toolLabel(call.name)}”`);
               continue;
             }
+            const started = (): void =>
+              updateLastMessageToolCall(
+                call.id,
+                { status: "running" },
+                run.conversationId,
+                replyId,
+              );
+            let result: ToolResult;
+            let haltCommand = false;
             if (CONFIRMED_TOOLS.includes(call.name)) {
-              const confirmed = await confirmTool(run, call);
-              if (!accepts(run)) break; // 等待确认时切走了，状态已经标好
-              if (!confirmed) {
-                refuse(REJECTED);
+              if (!run.approvals) {
+                refuse("请先打开项目");
                 continue;
               }
+              result = await run.approvals.perform(
+                call,
+                () => confirmTool(run, call),
+                (approvalLog) => {
+                  if (
+                    approvalLog.testResult &&
+                    (!approvalLog.testResult.cleaned ||
+                      ["timeout", "limit", "cancelled", "unknown"].includes(
+                        approvalLog.testResult.outcome,
+                      ))
+                  )
+                    haltCommand = true;
+                  if (approvalLog.execution && approvalLog.execution.state !== "finished")
+                    haltCommand = true;
+                  updateLastMessageToolCall(call.id, { approvalLog }, run.conversationId, replyId);
+                },
+                started,
+              );
+              if (
+                !accepts(run) &&
+                (result.error === STOPPED || (call.name === "isolated_test" && !result.data))
+              ) {
+                if (call.name === "isolated_test")
+                  updateLastMessageToolCall(
+                    call.id,
+                    { status: "failed", error: run.invalid || "已停止" },
+                    run.conversationId,
+                    replyId,
+                  );
+                break;
+              }
+            } else {
+              started();
+              result = await executeTool(call.name, call.args);
             }
-            updateLastMessageToolCall(call.id, { status: "running" }, run.conversationId);
-            const result = await executeTool(call.name, call.args);
             updateLastMessageToolCall(
               call.id,
               {
@@ -1153,11 +1271,28 @@ ${thinkingProtocol}`;
                 checkpointId: result.checkpointId,
               },
               run.conversationId,
+              replyId,
             );
+            if (haltCommand && accepts(run)) {
+              closeInterrupted(run);
+              run.stopped = true;
+              parkQueue(run);
+              break;
+            }
             apiMessages.push({
               role: "tool",
               toolCallId,
-              content: JSON.stringify(result.success ? result.data : { error: result.error }),
+              content: JSON.stringify(
+                result.success || (call.name === "isolated_test" && result.data)
+                  ? call.name === "isolated_test" && result.data
+                    ? {
+                        ...(result.data as object),
+                        fieldGuide:
+                          "stale 为输入版本是否已变化，cleaned 为副本是否已清理。两个字段独立。",
+                      }
+                    : result.data
+                  : { error: result.error },
+              ),
             });
           }
         }
@@ -1168,10 +1303,18 @@ ${thinkingProtocol}`;
           );
         }
         finish(run, () => setStreamingText(""));
-      } else if (useThinkingUIMode) {
+      } else if (useThinkingUIMode && mode !== "plan") {
         // === Thinking UI 模式：使用结构化 JSON 输出 ===
         addMessage(
-          { role: "assistant", content: "", mode, target: model, isError: false },
+          {
+            role: "assistant",
+            content: "",
+            mode,
+            target: model,
+            approvalMode: mode === "agent" ? effective.policy : undefined,
+            project: workspaceRoot,
+            isError: false,
+          },
           run.conversationId,
         );
         resetThinkingUI();
@@ -1212,7 +1355,15 @@ ${thinkingProtocol}`;
       } else {
         // === 传统模式：使用 <thinking> 标签 ===
         addMessage(
-          { role: "assistant", content: "", mode, target: model, isError: false },
+          {
+            role: "assistant",
+            content: "",
+            mode,
+            target: model,
+            approvalMode: mode === "agent" ? effective.policy : undefined,
+            project: workspaceRoot,
+            isError: false,
+          },
           run.conversationId,
         );
         resetThinkingState();
@@ -1221,17 +1372,12 @@ ${thinkingProtocol}`;
           onComplete: (fullText: string) => {
             if (!accepts(run)) return;
             const { text: cleanedText, thinking } = splitThinking(fullText);
-            const plan = mode === "plan" ? parsePlan(cleanedText) : null;
             let suffix = "";
             // 如果是询问模型身份的问题，追加实际模型信息
             if (askingModelIdentity) {
               suffix += getModelInfoSuffix(model, modelInfo.name);
             }
-            write(run, cleanedText + suffix, {
-              ...(plan ? { plan } : {}),
-              ...withThinking(run, thinking),
-            });
-            if (plan && isVisible(run)) setPlan(plan);
+            completeReply(cleanedText + suffix, withThinking(run, thinking));
             finish(run, resetStream);
           },
           onError: (error: string) => {
@@ -1259,15 +1405,17 @@ ${thinkingProtocol}`;
       updateLastMessageToolCall,
       executeTool,
       confirmTool,
-      parsePlan,
-      setPlan,
       enqueueMessage,
       dequeueMessage,
       getCurrentConversation,
       startRun,
+      closeInterrupted,
       isCurrent,
       isVisible,
       parkQueue,
+      resetThinkingState,
+      showReply,
+      onTestInvalid,
       // Thinking UI 相关依赖
       useThinkingUIMode,
       handleThinkingUIToken,
@@ -1284,15 +1432,44 @@ ${thinkingProtocol}`;
     const run = runRef.current;
     if (run && !run.done && !run.stopped) {
       closeInterrupted(run);
+      run.approvals?.cancel();
       run.stopped = true;
+      parkQueue(run);
       run.cancel?.();
       run.dismissConfirm?.();
     }
     setStreamingText("");
     resetThinkingState();
     setLoading(false);
-  }, [closeInterrupted, setStreamingText, resetThinkingState, setLoading]);
+  }, [closeInterrupted, parkQueue, setStreamingText, resetThinkingState, setLoading]);
 
+  useEffect(
+    () =>
+      useProviderStore.subscribe((s) => {
+        const run = runRef.current;
+        if (run?.approvals && !run.done && s.loaded && !s.options.some((o) => o.id === run.target))
+          handleStop();
+      }),
+    [handleStop],
+  );
+  useEffect(() => {
+    const run = runRef.current;
+    if (
+      run?.rehearsal &&
+      !run.done &&
+      !run.stopped &&
+      (run.target !== currentModel ||
+        currentMode !== "agent" ||
+        activeConversationId !== run.conversationId)
+    )
+      handleStop();
+  }, [currentMode, currentModel, activeConversationId, handleStop]);
+  useEffect(
+    () => () => {
+      runRef.current?.approvals?.cancel();
+    },
+    [],
+  );
   // 打开了另一个项目：正在用工具的任务到此为止，接着做就会读写到新项目里
   const projectRef = useRef(workspaceRoot);
   useEffect(() => {
@@ -1305,6 +1482,7 @@ ${thinkingProtocol}`;
     const current = useAIStore.getState();
     const history = current.getCurrentConversation()?.messages;
     const previous = history?.at(-2);
+    if (previous?.project !== undefined && previous.project !== workspaceRoot) return;
     if (current.isLoading || history?.at(-1)?.id !== id || previous?.role !== "user") return;
 
     void handleSend(

@@ -6,7 +6,7 @@
  */
 import React, { useState } from "react";
 import { useFileStore, type ToolCallStatus } from "../../stores";
-import { agentToolService } from "../../services/agentToolService";
+import { agentToolService, type WriteApproval } from "../../services/agentToolService";
 import { resolveWorkspacePath, splitPath } from "../../utils/paths";
 import { WriteFileToolBlock } from "./WriteFileToolBlock";
 import "./ToolBlock.css";
@@ -31,9 +31,13 @@ export const ApplyCode: React.FC<ApplyCodeProps> = ({ request, onCancel }) => {
     Pick<ToolCallStatus, "status" | "error"> & { checkpointId?: string }
   >({ status: "pending" });
 
-  const write = async (): Promise<void> => {
+  const write = async (approval?: WriteApproval): Promise<void> => {
     setState({ status: "running" });
-    const result = await agentToolService.execute("workspace_writeFile", { path, content });
+    const result = await agentToolService.execute(
+      "workspace_writeFile",
+      { path, content },
+      approval,
+    );
     const { success, error, checkpointId } = result;
     setState({ status: success ? "success" : "failed", error, checkpointId });
     settle(success);
@@ -53,7 +57,7 @@ export const ApplyCode: React.FC<ApplyCodeProps> = ({ request, onCancel }) => {
       {...state}
       confirm={
         state.status === "pending"
-          ? { callId: "apply", onAllow: () => void write(), onReject: reject }
+          ? { callId: "apply", onAllow: (approval) => void write(approval), onReject: reject }
           : undefined
       }
     />

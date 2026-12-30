@@ -219,6 +219,7 @@ export class ClaudeProvider extends BaseAIProvider {
     let stopReason: string | undefined;
     let refusalCategory: string | undefined;
     let sawEvent = false;
+    let invalidTextStream = false;
     let rawHead = "";
 
     try {
@@ -260,14 +261,19 @@ export class ClaudeProvider extends BaseAIProvider {
         buffer = lines.pop() || "";
 
         for (const line of lines) {
-          if (line.startsWith("data: ")) {
-            const data = line.slice(6).trim();
+          if (line.startsWith("data:")) {
+            const data = line.slice(5).trim();
             if (data === "[DONE]") continue;
             if (!data) continue;
 
             try {
               const parsed = JSON.parse(data);
               sawEvent = true;
+              if (
+                parsed.content_block?.type === "tool_use" ||
+                parsed.delta?.type === "input_json_delta"
+              )
+                invalidTextStream = true;
               const eventError = streamEventError(parsed);
               if (eventError) {
                 res.destroy(eventError);
@@ -284,7 +290,8 @@ export class ClaudeProvider extends BaseAIProvider {
                 callbacks.onToken(token);
               }
             } catch {
-              // 忽略解析错误
+              // 普通对话仍允许部分正文，独立审核要求整条流完整。
+              invalidTextStream = true;
             }
           }
         }
@@ -300,6 +307,13 @@ export class ClaudeProvider extends BaseAIProvider {
         });
         if (stopError) {
           callbacks.onError(stopError);
+          return;
+        }
+        if (
+          callbacks.onIncomplete &&
+          (invalidTextStream || stopReason !== "end_turn" || buffer.trim())
+        ) {
+          callbacks.onIncomplete();
           return;
         }
         callbacks.onComplete(fullText);

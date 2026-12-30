@@ -16,6 +16,7 @@ const TOOLS: Record<string, { Icon: Icon; label: string; verb?: string }> = {
   workspace_search: { Icon: McIcons.Search, label: "搜索" },
   codebase_semantic: { Icon: McIcons.Search, label: "语义搜索" },
   editor_getActiveFile: { Icon: McIcons.File, label: "当前文件" },
+  isolated_test: { Icon: McIcons.Check, label: "隔离测试", verb: "测试" },
   terminal_execute: { Icon: McIcons.Terminal, label: "终端", verb: "运行" },
   git_status: { Icon: McIcons.GitBranch, label: "Git 状态" },
   git_diff: { Icon: McIcons.Diff, label: "Git 差异" },

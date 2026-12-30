@@ -1,3 +1,4 @@
+import type { ApprovalRequest, ApprovalResponse } from "../agentPermissions";
 /**
  * IPC 类型契约 —— main/renderer 的类型安全桥梁
  *
@@ -558,6 +559,7 @@ export const INVOKE_CHANNELS = [
   "log:getBuffer",
   "log:export",
   // AI
+  "agent:approval",
   "providers:list",
   "providers:save",
   "providers:remove",
@@ -690,6 +692,7 @@ export const EVENT_CHANNELS = [
   "terminal:exit",
   "theme:change",
   "fs:fileChanged",
+  "agent:testProgress",
   "lsp:notification",
   "index:progress",
   "index:fileIndexed",
@@ -729,6 +732,7 @@ export interface IPCInvokeChannelMap {
   "log:export": { params: []; result: string };
 
   // AI
+  "agent:approval": { params: [ApprovalRequest]; result: ApprovalResponse };
   "providers:list": { params: []; result: IPCResult<{ rows: ProviderView[]; notice: string }> };
   "providers:save": { params: [ProviderDraft]; result: IPCResult<ProviderView[]> };
   "providers:remove": { params: [string]; result: IPCResult<ProviderView[]> };
@@ -910,6 +914,7 @@ export interface IPCEventChannelMap {
   "terminal:exit": TerminalExitEvent;
   "theme:change": string;
   "fs:fileChanged": { filePath: string; type: string };
+  "agent:testProgress": { run: string; stage: "running" | "cleaning" | "revoked" };
   "lsp:notification": LSPNotificationData;
   "index:progress": IndexProgress;
   "index:fileIndexed": IndexFileEvent;

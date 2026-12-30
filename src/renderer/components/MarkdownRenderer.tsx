@@ -680,7 +680,7 @@ export const CodeBlock: React.FC<CodeBlockProps> = memo(
           {filename && <span className="code-block-filename">{filename}</span>}
           {applied && (
             <span className="code-block-applied-badge">
-              <McIcons.Check size={13} /> 已应用
+              <McIcons.Check size={13} /> 已写入
             </span>
           )}
           <div className="code-block-actions">
@@ -689,11 +689,11 @@ export const CodeBlock: React.FC<CodeBlockProps> = memo(
               <button
                 className={`code-block-btn code-block-btn--accept ${applying ? "applying" : ""}`}
                 onClick={handleApply}
-                title="把这段代码写入文件"
+                title="先查看目标文件和差异，确认后才写入"
                 disabled={applying}
               >
                 <McIcons.Insert size={13} />
-                <span>{applying ? "等待确认" : "应用"}</span>
+                <span>{applying ? "等待确认" : "预览差异并应用"}</span>
               </button>
             )}
             {/* Copy 按钮 */}

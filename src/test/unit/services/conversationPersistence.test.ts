@@ -72,6 +72,22 @@ describe("conversationPersistence", () => {
       ]);
     });
 
+    it("中断的本机命令不恢复授权，区分未批准与执行结果未知", () => {
+      const toolCalls = ["pending", "running"].map((status, i) => ({
+        id: String(i),
+        name: "terminal_execute",
+        args: {},
+        status,
+        approvalLog: { decision: "manual", stopping: true },
+      }));
+      const message = { id: "m1", role: "assistant", content: "", timestamp: 0, toolCalls };
+      localStorage.setItem(STORAGE_KEY, JSON.stringify([{ id: "c1", messages: [message] }]));
+      expect(loadConversations(makeFallback())[0].messages[0].toolCalls).toMatchObject([
+        { status: "failed", approvalLog: { reason: "已取消，未执行", stopping: false } },
+        { status: "failed", error: "应用中断，命令执行结果未知", approvalLog: { stopping: false } },
+      ]);
+    });
+
     it("JSON 损坏返回 fallback", () => {
       localStorage.setItem(STORAGE_KEY, "{invalid json!!!");
       const fallback = makeFallback();

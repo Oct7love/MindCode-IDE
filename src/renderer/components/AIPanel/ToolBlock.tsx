@@ -104,6 +104,19 @@ export const ToolBlock: React.FC<ToolBlockProps> = memo(
       );
     }
 
+    if (confirm && name === "isolated_test")
+      return (
+        <ToolConfirmCard
+          confirm={confirm}
+          title="仅本次运行隔离测试"
+          allowLabel="运行隔离测试"
+          rejectLabel="取消"
+        >
+          <p className="tool-confirm-note">
+            Linux ARM64 · 只读副本 · 禁止联网 · 不回写项目。仅向对话模型返回结果摘要。
+          </p>
+        </ToolConfirmCard>
+      );
     if (confirm) {
       const command = name === "terminal_execute" ? argStr(args.command) : "";
       if (command) {
@@ -115,6 +128,9 @@ export const ToolBlock: React.FC<ToolBlockProps> = memo(
                 在{revealHidden(describeCwd(dir, workspaceRoot))}中运行
               </div>
             )}
+            <p className="tool-confirm-note">
+              影响未知，可能改动项目或联网。无系统隔离，仅允许本次命令。也能访问项目外文件，独立后台进程可能继续运行。
+            </p>
             <pre className="tool-confirm-command mc-scroll">
               <span className="tool-confirm-prompt">$ </span>
               {revealHidden(command)}
